@@ -54,7 +54,7 @@ local production-mode stack: two API containers (`ENVIRONMENT=production`, edge 
 | IDOR | `backend/tests/test_projects.py` and others | 24/24: 14 reads and 7 writes on another team's project all 404 |
 | SSRF | `backend/tests/agents/test_web_tool.py`, `test_github_paths.py` | 29/29 after the fix (metadata, loopback, private ranges, decimal/hex/octal IPs, IPv6-mapped, `user@host`, `file:`/`gopher:`; GitHub `..` paths) |
 | Upload paths | `backend/tests/test_submissions.py` | 11/11: traversal names, NUL name, wrong type, 21 MB, nothing kept on disk |
-| Shared rate limit | `backend/tests/test_rate_limit.py` (two engines, one database) | 5/5 while alternating between two API instances |
+| Shared rate limit | `backend/tests/test_rate_limit.py` (two engines, one database) | 8/8 while alternating between two API instances: per account and address, per account over 40+ addresses, the owner on another address still signs in, spraying, sign-ups, agent runs |
 | Account export/delete | `backend/tests/test_account.py` | 11/11 |
 | CSRF/CORS/cookies | - | 5/5: cross-site posts 401, no CORS allow headers, no cookies |
 | Admin authz | `backend/tests/test_faculty.py` and others | 14/14 against the documented role matrix |
@@ -75,6 +75,11 @@ local production-mode stack: two API containers (`ENVIRONMENT=production`, edge 
 | A starting instance marked every "running" agent run as failed | during a deploy overlap, the old instance's live runs were shown as failed | only runs older than the grace period are closed |
 | Unknown keys in request bodies were ignored | mass-assignment risk if a field is added later | `extra="forbid"` everywhere |
 | Bidi/zero-width characters in names, titles and agent text | spoofed file names and links | stripped on the API and in the markdown renderer |
+| A request path starting with `//` | the edge sent the request (with the edge secret, in the local/fallback mode) to the host named in the path | the target is built on the fixed origin |
+| A NUL inside a login email | each variant had its own per-account rate-limit key while Postgres still found the account | control characters refused in emails |
+| One address guessing a password badly on purpose | locked the real owner out (429) | strict limit per account and address, looser per account |
+| IPv6 clients | each of the 2^64 addresses in a /64 had its own limits | an IPv6 /64 counts as one client |
+| Two admins deleting themselves at once | both could pass the last-admin check | the admin rows are locked during the check |
 
 ## 5. Accepted risks
 
