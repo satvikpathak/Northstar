@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { LandingHero, type HeroNavItem, type HeroStat } from "@/components/landing/landing-hero";
+import { TryDemo } from "@/components/landing/try-demo";
 import { AGENT_ORDER, AGENTS } from "@/lib/agents";
-import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/config";
+import { DEMO_ACCOUNTS } from "@/lib/config";
 
 const GITHUB_URL = "https://github.com/satvikpathak/ProjectPilot";
 const REFERENCE_URL = "https://www.linkedin.com/posts/rinkitadhana_worked-on-this-landing-page-animation-activity-7537563024732151808-XBEr";
@@ -68,7 +69,7 @@ export default function LandingPage() {
         <section id="about" className="scroll-mt-20 py-16 sm:py-24">
           <p className="label-muted">About</p>
           <p className="mt-4 max-w-4xl text-[clamp(1.5rem,3.2vw,2.75rem)] leading-[1.08] font-medium tracking-[-0.025em] text-balance">
-            Your final-year project, mentored every week. Five agents refine the scope, find real datasets and papers, plan milestones against the
+            Tessa mentors your final-year project every week. Five agents refine the scope, find real datasets and papers, plan milestones against the
             deadline and review progress against the faculty checklist. Then they keep checking in on their own.
           </p>
         </section>
@@ -151,22 +152,15 @@ export default function LandingPage() {
 
         <Section id="docs" index="05" title="Try it">
           <p className="max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-            Every demo account uses the password <code className="font-mono text-foreground">{DEMO_PASSWORD}</code>.
+            There are {DEMO_ACCOUNTS.length} seeded demo roles: student, faculty and admin. Sign in, or start your own project.
           </p>
-          <dl className="mt-10 grid border-t sm:grid-cols-3">
-            {DEMO_ACCOUNTS.map((a) => (
-              <div key={a.email} className="border-b py-5 sm:pr-6">
-                <dt className="label-muted capitalize">{a.role}</dt>
-                <dd className="mt-1 font-mono text-[13px]">{a.email}</dd>
-              </div>
-            ))}
-          </dl>
           <div className="mt-8 flex flex-wrap items-center gap-3 text-sm">
-            <Link href="/login" className="inline-flex h-9 items-center rounded-full bg-foreground px-4 text-background transition-opacity hover:opacity-85">
-              Sign in to the demo
+            <TryDemo className="inline-flex h-9 items-center rounded-full bg-foreground px-4 text-background transition-opacity hover:opacity-85 disabled:opacity-60" />
+            <Link href="/login" className="inline-flex h-9 items-center rounded-full border border-foreground/70 px-4 transition-colors hover:bg-foreground hover:text-background">
+              Sign in
             </Link>
             <Link href="/register" className="inline-flex h-9 items-center rounded-full border border-foreground/70 px-4 transition-colors hover:bg-foreground hover:text-background">
-              Create an account
+              Start a project
             </Link>
           </div>
         </Section>
