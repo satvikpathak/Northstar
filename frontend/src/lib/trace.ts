@@ -153,10 +153,11 @@ export class TraceBuilder {
         cur.items.push({ kind: "proposal", id: nid(), proposalId: ev.data.proposal_id, proposalKind: ev.data.kind, title: ev.data.title });
         break;
       case "usage":
+        // Each usage event carries the run's running total so far, not this turn's share: replace, never add.
         cur.usage = {
-          input_tokens: (cur.usage?.input_tokens ?? 0) + (ev.data.input_tokens ?? 0),
-          output_tokens: (cur.usage?.output_tokens ?? 0) + (ev.data.output_tokens ?? 0),
-          cost_usd: (cur.usage?.cost_usd ?? 0) + (ev.data.cost_usd ?? 0),
+          input_tokens: ev.data.input_tokens ?? 0,
+          output_tokens: ev.data.output_tokens ?? 0,
+          cost_usd: ev.data.cost_usd ?? 0,
         };
         break;
       case "run_finished": {
