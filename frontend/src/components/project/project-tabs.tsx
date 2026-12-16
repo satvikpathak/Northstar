@@ -37,7 +37,7 @@ export function ProjectTabs({ projectId, badges }: { projectId: string; badges?:
           >
             <Icon className="size-3.5" />
             {t.label}
-            {!!count && <span className="rounded-full bg-primary/12 px-1.5 text-[10px] font-semibold text-primary tabular-nums">{count}</span>}
+            {!!count && <span className="rounded-full bg-foreground px-1.5 text-[10px] font-semibold text-background tabular-nums">{count}</span>}
           </Link>
         );
       })}

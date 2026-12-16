@@ -44,7 +44,7 @@ export function VersionHistory({ versions }: { versions: ScopeVersion[] }) {
                     aria-current={active ? "true" : undefined}
                   >
                     <span className="grid size-7 shrink-0 place-items-center rounded-md border bg-card">
-                      {v.created_by === "user" ? <UserRound className="size-3.5" /> : <Bot className="size-3.5 text-violet-500" />}
+                      {v.created_by === "user" ? <UserRound className="size-3.5" /> : <Bot className="size-3.5 text-muted-foreground" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 text-sm font-medium">
