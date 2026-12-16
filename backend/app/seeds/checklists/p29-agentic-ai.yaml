@@ -1,0 +1,63 @@
+# Checklist for agentic AI applications (LLM agents that call tools). Item ids are stable; never reuse an id.
+slug: p29-agentic-ai
+name: Agentic AI application
+description: >-
+  For projects that build LLM agents: how the agents are structured, how their tools are
+  designed, where humans stay in control, how agent quality is evaluated, and how safety,
+  cost, latency and tracing are handled.
+is_default: false
+items:
+  - id: ag-use-case
+    title: Use case justifies an agent
+    stage: proposal
+    weight: 1
+    description: The team explains why the task needs autonomy and tool use rather than a single prompt or fixed workflow.
+    evidence: A comparison with a simpler non-agent design and the reason it is not enough.
+  - id: ag-architecture
+    title: Agent architecture
+    stage: proposal
+    weight: 3
+    description: Agents, their responsibilities and how control passes between them are designed explicitly.
+    evidence: An architecture diagram with each agent's role, the orchestration pattern (single loop, orchestrator and specialists, graph) and stop conditions.
+  - id: ag-tool-design
+    title: Tool design
+    stage: midterm
+    weight: 3
+    description: Tools have narrow purposes, typed input schemas, clear descriptions and useful error messages.
+    evidence: Tool definitions with JSON schemas, input validation, and tests for each tool including failure cases.
+  - id: ag-human-in-loop
+    title: Human in the loop
+    stage: midterm
+    weight: 2
+    description: Side-effecting or high-stakes actions wait for human approval, and users can correct the agent.
+    evidence: An approval step in the UI or API for actions that change data, with the agent's proposal shown before it is applied.
+  - id: ag-evaluation
+    title: Evaluation of agent quality
+    stage: midterm
+    weight: 3
+    description: Agent behaviour is measured with a repeatable evaluation set, not only spot checks.
+    evidence: An eval set of tasks with expected outcomes or rubrics, scores per agent version, and an LLM-as-judge or human grading protocol.
+  - id: ag-safety
+    title: Safety and guardrails
+    stage: final
+    weight: 2
+    description: The system handles prompt injection, unsafe requests, hallucinated facts and runaway loops.
+    evidence: Step limits, allow-listed tools, output validation, source verification for cited facts, and red-team test cases.
+  - id: ag-cost-latency
+    title: Cost and latency tracking
+    stage: final
+    weight: 2
+    description: Token usage, cost and response time are measured per run and kept within a budget.
+    evidence: Per-run token and cost records, a latency summary, and the use of caching or smaller models where suitable.
+  - id: ag-observability
+    title: Observability and tracing
+    stage: final
+    weight: 2
+    description: Every agent run can be inspected step by step after the fact.
+    evidence: Stored traces of model calls, tool calls with inputs and outputs, errors and timings, viewable in the app or a tracing tool.
+  - id: ag-prompt-config
+    title: Prompts and configuration managed
+    stage: final
+    weight: 1
+    description: Prompts, model choices and limits are versioned and changeable without code edits.
+    evidence: Prompts stored in config or a database with history, and a record of which version produced each result.

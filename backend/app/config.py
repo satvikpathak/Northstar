@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     upload_dir: str = "./data/uploads"
     max_upload_mb: int = 20
+    faculty_invite_code: str = "faculty-demo"  # required to self-register as faculty
 
     anthropic_api_key: str | None = None
     default_model: str = "claude-opus-5-5"
@@ -25,6 +26,10 @@ class Settings(BaseSettings):
     checkin_cron: str = "0 9 * * MON"  # weekly autonomous check-in
     scheduler_enabled: bool = True
     seed_demo: bool = True
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() in ("production", "prod")
 
     @property
     def cors_origin_list(self) -> list[str]:
