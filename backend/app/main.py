@@ -31,10 +31,13 @@ from app.api import (
     submissions,
 )
 from app.api.agents_routes import router as agents_router
+from app.api.insights import router as ml_router
 from app.config import Settings, get_settings, production_problems
 from app.db import engine, init_db, startup_lock
 from app.edge import EdgeMiddleware
 from app.logging_setup import configure_logging
+from app.ml.schema import upgrade_ml_tables
+from app.ml.warmup import start_warmup
 from app.seeds.loader import seed_checklists, seed_demo
 from app.services import spend_ledger
 from app.services.rate_limit import limit_agent_runs_by_ip
@@ -49,6 +52,7 @@ def bootstrap_database(current: Settings) -> None:
     with startup_lock():
         init_db()
         upgrade_agent_tables(engine)
+        upgrade_ml_tables(engine)
         spend_ledger.backfill_from_runs(engine)  # once, when the spend ledger is new; under the ledger lock
         with Session(engine) as session:
             # Runs older than the grace cannot still be streaming anywhere (see fail_interrupted_runs).
@@ -93,6 +97,8 @@ async def lifespan(app: FastAPI):
         if current.interrupted_run_grace_s > 0
         else None
     )
+    if current.ml_warmup:
+        start_warmup()  # the model loads in the background; requests fall back until it is ready
     yield
     if sweeper is not None:
         sweeper.cancel()
@@ -147,6 +153,7 @@ def create_app() -> FastAPI:
         submissions.router,
         faculty.router,
         ops.router,
+        ml_router,
     ):
         app.include_router(_router)
 

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, History, PencilLine, Sparkles, Target, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useProjectId } from "@/components/project/use-project-id";
+import { NoveltyCard } from "@/components/ml/novelty-card";
 import { ScopeDocument } from "@/components/scope/scope-document";
 import { ScopeEditor } from "@/components/scope/scope-editor";
 import { ScopeProposalReview } from "@/components/scope/scope-proposal-review";
@@ -190,6 +191,7 @@ export function ScopeView() {
         </div>
       )}
       {body}
+      {current && !editing && <NoveltyCard projectId={id} />}
       {runner.drawer}
     </div>
   );

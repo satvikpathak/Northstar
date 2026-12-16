@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search, Users } from "lucide-react";
 import { HealthChart } from "@/components/faculty/health-chart";
 import { HealthBadge } from "@/components/health";
+import { SimilarProjectsPanel } from "@/components/ml/similar-projects-panel";
 import { RoleGate } from "@/components/require-auth";
 import { scoreColor } from "@/components/score-ring";
 import { EmptyState, ErrorState, PageHeader } from "@/components/states";
@@ -141,6 +142,8 @@ function FacultyOverview() {
           <HealthChart counts={counts} />
         </CardContent>
       </Card>
+
+      <SimilarProjectsPanel />
 
       <Card>
         <div className="flex flex-col gap-2 border-b p-4 md:flex-row md:items-center">
