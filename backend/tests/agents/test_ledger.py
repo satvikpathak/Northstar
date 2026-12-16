@@ -515,3 +515,89 @@ def test_concurrent_backfill_copies_each_run_once(tmp_path):
     assert sorted(counts) == [0, 0, 1]
     with Session(engine) as s:
         assert global_cost_today(s) == pytest.approx(1.25)
+
+
+# ---------------------------------------------------------------- round 5: one logical call, bounded attempts
+
+
+def _fallback_400(retries=0):
+    import anthropic
+    import httpx
+
+    req = httpx.Request(
+        "POST", "https://api.anthropic.com/v1/messages", headers={"x-stainless-retry-count": str(retries)}
+    )
+    return anthropic.BadRequestError(
+        "fallbacks: this beta is not available", response=httpx.Response(400, request=req), body=None
+    )
+
+
+def test_the_real_client_never_retries_on_its_own(monkeypatch):
+    from app.agents import llm
+
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", "test-key-not-real")
+    monkeypatch.setattr(llm, "_cached", None)
+    llm.set_client_factory(None)
+    assert llm.get_client().max_retries == 0  # one logical call = at most the attempts it reserved for
+
+
+async def test_an_overloaded_attempt_is_sent_once_and_keeps_its_reservation(session, project):
+    # A real SDK client over a mock transport (no network): with SDK retries on, a 529 followed by a success
+    # would have billed two attempts and settled only the second.
+    import httpx2 as httpx  # the SDK build here takes httpx2 clients
+
+    from app.agents import llm
+
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.url.path)
+        return httpx.Response(
+            529, json={"type": "error", "error": {"type": "overloaded_error", "message": "x"}}
+        )
+
+    client = llm._build_client(
+        "test-key-not-real", http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    )
+    runtime = AgentRuntime(client_factory=lambda: client)
+    events = [e async for e in runtime.run("mentor", project_id=project.id, task="hi")]
+    assert events[-1]["data"]["status"] == "failed"
+    assert sent.count("/v1/messages") == 1  # the message request went out once
+    assert sent.count("/v1/messages/count_tokens") == 1  # the count too
+    (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert row.actual_usd == row.reserved_usd > 0.3
+
+
+async def test_an_ambiguous_fallback_attempt_is_not_forgotten_by_the_plain_request(session, project):
+    # Codex's sequence: an ambiguous beta attempt, the SDK retry gets the "fallbacks" 400, then the plain
+    # request gets a first-attempt 401. The beta leg may have been billed, so the call is not free, and the
+    # plain request is not sent after a 400 that was not a definite first-attempt rejection.
+    fake = FakeAnthropic(_fallback_400(retries=1), _api_error(401))
+    runtime = AgentRuntime(client_factory=lambda: fake)
+    events = [e async for e in runtime.run("mentor", project_id=project.id, task="hi")]
+    assert events[-1]["data"]["status"] == "failed"
+    assert fake.paths == ["beta"]
+    (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert row.actual_usd == row.reserved_usd > 0.3
+
+
+async def test_two_definite_rejections_are_free(session, project):
+    fake = FakeAnthropic(_fallback_400(), _api_error(401))
+    runtime = AgentRuntime(client_factory=lambda: fake)
+    events = [e async for e in runtime.run("mentor", project_id=project.id, task="hi")]
+    assert events[-1]["data"]["status"] == "failed"
+    assert fake.paths == ["beta", "messages"]
+    (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert row.actual_usd == 0.0
+
+
+async def test_a_definite_fallback_rejection_then_an_ambiguous_plain_request_keeps_the_reservation(
+    session, project
+):
+    fake = FakeAnthropic(_fallback_400(), _api_error(529))
+    runtime = AgentRuntime(client_factory=lambda: fake)
+    events = [e async for e in runtime.run("mentor", project_id=project.id, task="hi")]
+    assert events[-1]["data"]["status"] == "failed"
+    assert fake.paths == ["beta", "messages"]
+    (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert row.actual_usd == row.reserved_usd > 0.3
