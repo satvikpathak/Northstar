@@ -400,11 +400,13 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       points[o + 2] = alpha;
     }
 
-    if (docked && parked === s.n && !dockedReached) {
+    // Hand over to the crisp text logo as soon as most grains have landed, and fade the grains out into it, so the
+    // docked state is always the legible small wordmark, never a cloud of grains.
+    if (docked && parked >= s.n * C.dock.handover && !dockedReached) {
       dockedReached = true;
       opts.onDocked?.(true);
     }
-    if (dockedReached) dockFade = Math.max(0, dockFade - dt / 0.18);
+    if (dockedReached) dockFade = Math.max(0, dockFade - dt / C.dock.fadeOut);
 
     // Sleep when every particle rests exactly home and the brush is not pushing (a resting cursor never pushes).
     if (introDone && !docked && settled === s.n && !brush.active) {

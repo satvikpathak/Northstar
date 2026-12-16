@@ -49,7 +49,7 @@
   animation: curtain-out 0.4s ease-out both;
 }
 
-/* ---- hero layer: wordmark, about column, stats -------------------------------------------------------------- */
+/* ---- hero layer: wordmark, clarity line, call to action -------------------------------------------------------------- */
 .hero {
   position: fixed;
   inset: 0;
@@ -109,8 +109,19 @@
   line-height: 1.35;
   color: color-mix(in oklab, var(--foreground) 72%, transparent);
 }
-.clarity .mobileCta {
-  display: none;
+/* The one call to action, under the two lines. */
+.cta {
+  margin-top: 1.3em;
+}
+.cta .pill {
+  min-height: 44px;
+  height: auto;
+  padding: 0 1.15em;
+  font-size: 0.72em;
+  font-weight: 500;
+}
+.cta .pill:disabled {
+  opacity: 0.6;
 }
 .word > span,
 .logoText > span {
@@ -121,39 +132,6 @@
 }
 .root[data-mode="static"][data-docked="true"] .word {
   opacity: 0;
-}
-
-.about {
-  position: absolute;
-  top: calc(var(--bar) + var(--edge));
-  left: 76vw;
-  width: min(17.7vw, 22em);
-  min-width: 15em;
-  line-height: 1.15;
-  color: color-mix(in srgb, var(--foreground) 86%, transparent);
-}
-.about p {
-  margin: 0 0 1.2em;
-}
-
-.stats {
-  position: absolute;
-  font-weight: 500;
-  right: var(--edge);
-  bottom: var(--edge);
-  margin: 0;
-  display: grid;
-  grid-template-columns: auto auto;
-  column-gap: 2.2em;
-  line-height: 1.25;
-}
-.stats dt {
-  color: var(--muted-foreground);
-}
-.stats dd {
-  margin: 0;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .fadeOnDock {
@@ -236,10 +214,11 @@
     opacity 0.15s ease,
     visibility 0s linear 0.15s;
 }
+/* Fades in while the last grains land and fade out (config dock.fadeOut), so the two cross-fade. */
 .root[data-logo="on"] .logo {
   opacity: 1;
   visibility: visible;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.25s ease;
 }
 .logoText {
   display: block;
@@ -274,10 +253,6 @@
   /* A phone gets its own composition, not a shrunken desktop: the wordmark as wide as the screen, the line that
      says what this is, one call to action, and nothing else above the fold. Stats live in the Proof section, links
      in the menu. */
-  .about,
-  .stats {
-    display: none;
-  }
   .wordWrap {
     padding-bottom: 22vh;
   }
@@ -291,13 +266,9 @@
     font-size: 17px;
     line-height: 1.3;
   }
-  .clarity .mobileCta {
-    display: inline-flex;
+  .cta .pill {
     min-height: 48px;
-    margin-top: 1.4em;
-    padding: 0 1.25em;
     font-size: 15px;
-    font-weight: 500;
   }
 }
 

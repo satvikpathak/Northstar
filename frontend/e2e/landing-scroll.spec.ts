@@ -72,17 +72,17 @@ test.describe("landing scroll", () => {
     });
   }
 
-  test("corner chrome steps aside once the sections start, and comes back at the top", async ({ page }) => {
+  test("the hero copy steps aside once the sections start, and comes back at the top", async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto("/");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
-    const stats = page.getByLabel(/in numbers/);
-    await expect(stats).toBeVisible();
+    const clarity = page.getByText("Autonomous academic project mentor.");
+    await expect(clarity).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, innerHeight));
-    await expect(stats).toBeHidden();
+    await expect(clarity).toBeHidden();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(stats).toBeVisible();
+    await expect(clarity).toBeVisible();
   });
 
   for (const [w, h] of [

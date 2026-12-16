@@ -36,15 +36,17 @@ export interface SiteNavProps {
   inert?: boolean;
   /** Extra content at the bottom of the phone menu (project links, demo entry, notices). */
   menuExtra?: React.ReactNode;
+  /** Slide away while scrolling down. The landing keeps the bar (and its docked wordmark) in place. */
+  hideOnScroll?: boolean;
   className?: string;
 }
 
 /**
  * The one top bar for the landing and the app. Monochrome; transparent over the hero, then a frosted surface with a
  * hairline once the page scrolls; slides away while scrolling down and returns on the way up; the active link is
- * underlined. Under 768 px it collapses to the logo and a menu button that opens a full-screen menu.
+ * underlined (hideOnScroll=false keeps it in place). Under 768 px it collapses to the logo and a menu button that opens a full-screen menu.
  */
-export function SiteNav({ links, active, logo, cta, signIn, right, transparentAtTop = false, style, inert, menuExtra, className }: SiteNavProps) {
+export function SiteNav({ links, active, logo, cta, signIn, right, transparentAtTop = false, style, inert, menuExtra, hideOnScroll = true, className }: SiteNavProps) {
   const [scrolled, setScrolled] = React.useState(false);
   const [hidden, setHidden] = React.useState(false);
   const [open, setOpen] = React.useState(false);
@@ -60,7 +62,7 @@ export function SiteNav({ links, active, logo, cta, signIn, right, transparentAt
         setScrolled(y > 8);
         const dy = y - lastY;
         if (Math.abs(dy) > 6) {
-          setHidden(dy > 0 && y > 120);
+          setHidden(hideOnScroll && dy > 0 && y > 120);
           lastY = y;
         }
       });
@@ -71,7 +73,7 @@ export function SiteNav({ links, active, logo, cta, signIn, right, transparentAt
       window.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [hideOnScroll]);
 
   const solid = scrolled || !transparentAtTop;
 
