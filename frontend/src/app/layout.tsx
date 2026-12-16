@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
+import { Suspense } from "react";
 import { GeistMono } from "geist/font/mono";
 import { Providers } from "@/components/providers";
+import { RouteProgress } from "@/components/route-progress";
+import { WakingBanner } from "@/components/waking-banner";
 import "./globals.css";
 
 /**
@@ -44,11 +48,18 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+// Reading the request headers makes every page render per request, so each response carries its own CSP nonce
+// (src/middleware.ts). next-themes needs it for its inline theme script.
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" suppressHydrationWarning className={`${funnel.variable} ${GeistMono.variable} ${unbounded.variable}`}>
       <body className="min-h-dvh font-sans">
-        <Providers>{children}</Providers>
+        <Suspense fallback={null}>
+          <RouteProgress />
+        </Suspense>
+        <Providers nonce={nonce}>{children}</Providers>
+        <WakingBanner />
       </body>
     </html>
   );

@@ -61,7 +61,7 @@ export function ScopeProposalReview({
                 <Badge variant="info">Scope proposal #{proposal.id}</Badge>
                 <span className="text-xs text-muted-foreground">{timeAgo(proposal.created_at)}</span>
                 {proposal.run_id && (
-                  <Link href={`/runs/${proposal.run_id}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                  <Link prefetch={false} href={`/runs/${proposal.run_id}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                     How it was made <ExternalLink className="size-3" />
                   </Link>
                 )}

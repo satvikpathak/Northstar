@@ -1,3 +1,5 @@
+import pytest
+
 from app.models import Role
 from tests.conftest import PASSWORD
 
@@ -76,3 +78,14 @@ def test_demo_invite_code_is_refused_in_production(client, monkeypatch):
     assert _register(client, role="faculty", invite_code="faculty-demo").status_code == 403
     monkeypatch.setattr(get_settings(), "faculty_invite_code", "a-real-secret")
     assert _register(client, role="faculty", invite_code="a-real-secret").status_code == 201
+
+
+@pytest.mark.parametrize(
+    "email", ["ali\x00ce@uni.edu", "alice@uni.edu\x00", "ali\x1bce@uni.edu", "alice@u\x7fni.edu"]
+)
+def test_control_characters_in_an_email_are_refused(client, email):
+    """Each variant would get its own per-account rate-limit key while Postgres (NULs dropped) still finds
+    alice: a way around the per-account login limit. They are not valid addresses, so they are refused."""
+    assert client.post("/api/auth/login", json={"email": email, "password": "x" * 8}).status_code == 422
+    body = {"email": email, "name": "A", "password": "password123"}
+    assert client.post("/api/auth/register", json=body).status_code == 422

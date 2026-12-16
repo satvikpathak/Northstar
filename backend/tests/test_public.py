@@ -30,7 +30,11 @@ def _project(session, owner_id: int, title: str) -> Project:
 
 
 def _dataset_run(
-    session, project_id: int, names: list[tuple[str, int]], parent: int | None = None
+    session,
+    project_id: int,
+    names: list[tuple[str, int]],
+    parent: int | None = None,
+    cost_usd: float = 0.02,
 ) -> AgentRun:
     run = AgentRun(
         project_id=project_id,
@@ -38,6 +42,7 @@ def _dataset_run(
         status="done",
         finished_at=datetime.now(UTC),
         parent_run_id=parent,
+        cost_usd=cost_usd,  # a real model answered (the scripted model records $0)
     )
     session.add(run)
     session.commit()
@@ -145,3 +150,15 @@ def test_no_examples_while_the_scripted_model_runs(client, session, make_user, m
 def test_public_endpoints_need_no_login(client):
     assert client.get("/api/public/stats").status_code == 200
     assert client.get("/api/public/agents").status_code == 200
+
+
+def test_no_example_from_a_run_that_cost_nothing(client, session, make_user, monkeypatch):
+    """A run the scripted model answered (it records $0) never becomes a "Recent example", even on a demo stack
+    that no longer runs the scripted model."""
+    _demo_stack(monkeypatch)
+    demo = make_user("student@demo.edu", Role.student)
+    project = _project(session, demo.id, "crop disease detection")
+    _dataset_run(session, project.id, [("CannedSet", 99)], cost_usd=0.0)
+    body = client.get("/api/public/agents").json()
+    assert all(a["example"] is None for a in body["agents"])
+    assert "CannedSet" not in str(body)

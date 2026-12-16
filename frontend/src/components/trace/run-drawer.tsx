@@ -48,7 +48,7 @@ export function RunDrawer({
             <RunStatusBadge status={streaming ? "running" : stream.status === "error" ? "failed" : stream.status === "aborted" ? "failed" : (root?.status ?? "done")} />
             {root?.model && <span className="font-mono text-[11px] text-muted-foreground">{root.model}</span>}
             {root?.runId && (
-              <Link href={`/runs/${root.runId}`} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
+              <Link prefetch={false} href={`/runs/${root.runId}`} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
                 Every step <ExternalLink className="size-3" />
               </Link>
             )}

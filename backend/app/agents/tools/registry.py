@@ -27,6 +27,8 @@ BUILTIN_TOOL_MODULES: tuple[str, ...] = (
     "app.agents.tools.review",
     "app.agents.tools.planning",
     "app.agents.tools.delegate",
+    "app.agents.tools.evidence",
+    "app.agents.tools.classify",
 )
 
 

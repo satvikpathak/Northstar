@@ -194,6 +194,25 @@ async def test_run_checkin_falls_back_when_the_model_fails(session, project):
     assert nudge.data["source"] == "template"
 
 
+@pytest.mark.parametrize("kind,charged", [("connection", True), (429, False)])
+async def test_checkin_model_failure_charges_only_ambiguous_errors(session, project, kind, charged):
+    from app.models import ModelCallLedger
+
+    from .test_ledger import _api_error
+
+    ensure_agent_configs(session)
+    llm.set_client_factory(lambda: FakeAnthropic(_api_error(kind)))
+
+    async def counter(url, since):
+        return 2
+
+    nudge = await run_checkin(session, project, commit_counter=counter)
+    assert nudge.data["source"] == "template"
+    (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert row.status == "settled"
+    assert (row.actual_usd == row.reserved_usd > 0) if charged else row.actual_usd == 0.0
+
+
 async def test_run_all_checkins_claims_each_project_once(session, project, monkeypatch):
     calls = []
 
@@ -248,3 +267,19 @@ async def test_failed_checkin_releases_the_claim(session, project, monkeypatch):
     assert await scheduler_mod.run_all_checkins() == 0
     session.expire_all()
     assert session.get(Project, project.id).last_checkin_at is None  # the next run will retry
+
+
+async def test_checkin_without_a_mentor_config_uses_the_configured_model(session, project, monkeypatch):
+    """No typed model name: a missing mentor config falls back to DEFAULT_MODEL."""
+    from app.config import get_settings
+    from app.services.checkin import llm_message
+
+    monkeypatch.setattr(get_settings(), "default_model", "claude-haiku-5-5")
+    facts = await gather_facts(session, project, commit_counter=_zero_commits)
+    await llm_message(session, project, facts, assess_health(facts), FakeAnthropic(turn(text("Keep going."))))
+    run = session.exec(select(AgentRun).where(AgentRun.trigger == "checkin")).one()
+    assert run.model == "claude-haiku-5-5"
+
+
+async def _zero_commits(url, since):
+    return 0

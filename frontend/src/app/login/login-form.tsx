@@ -49,7 +49,7 @@ export function LoginForm() {
       footer={
         <>
           New here?{" "}
-          <Link href="/register" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link prefetch={false} href="/register" className="font-medium text-foreground underline-offset-4 hover:underline">
             Create an account
           </Link>
         </>

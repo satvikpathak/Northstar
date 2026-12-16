@@ -13,7 +13,7 @@ export function Wordmark({ className }: { className?: string }) {
 
 export function Logo({ href = "/", className }: { href?: string; className?: string }) {
   return (
-    <Link
+    <Link prefetch={false}
       href={href}
       aria-label="Northstar"
       className={cn("touch-target flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background", className)}

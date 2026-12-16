@@ -366,7 +366,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
                 {/* The one call to action. Signed-in users go to their dashboard; without the demo, to sign-up. */}
                 <div className={styles.cta}>
                   {authed ? (
-                    <Link href={homeFor(user.role)} className={styles.pill}>
+                    <Link prefetch={false} href={homeFor(user.role)} className={styles.pill}>
                       Open dashboard
                     </Link>
                   ) : !demo.known ? (
@@ -377,7 +377,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
                   ) : demo.on ? (
                     <TryDemo className={styles.pill}>Try the demo</TryDemo>
                   ) : (
-                    <Link href="/register" className={styles.pill}>
+                    <Link prefetch={false} href="/register" className={styles.pill}>
                       Start a project
                     </Link>
                   )}
@@ -411,7 +411,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         inert={navInert}
         menuExtra={<TryDemo className="inline-flex min-h-11 items-center text-base font-medium">Try the demo →</TryDemo>}
         logo={
-          <Link href="/" className={styles.logo} aria-label="Northstar, back to top" onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" })}>
+          <Link prefetch={false} href="/" className={styles.logo} aria-label="Northstar, back to top" onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" })}>
             {/* The particles dock into this element: the engine measures it. */}
             <span ref={logoRef} className={styles.logoText} aria-hidden>
               <span>north</span>

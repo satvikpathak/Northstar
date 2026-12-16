@@ -1,0 +1,56 @@
+# AI/ML project essentials: four things every project with an AI/ML component should show.
+# Item ids are stable; never reuse an id.
+slug: nndl-lab-guidelines
+name: AI/ML project essentials
+description: >-
+  The essentials of a project with an AI/ML component: a meaningful AI/ML
+  capability, a justified choice of open-source models and/or hosted model APIs, documented
+  dataset sources, model licences, API dependencies and hosting requirements, and a working MVP
+  that fits the lab period.
+is_default: false
+items:
+  - id: nndl-ml-capability
+    title: Meaningful AI/ML capability
+    stage: any
+    weight: 4
+    description: >-
+      The project includes a real AI/ML capability that does work itself. A static website or a thin
+      interface that only forwards prompts to an LLM is not sufficient.
+    evidence: >-
+      A description of the model or learning component the team built, trained, fine-tuned or runs
+      (for example embeddings, a classifier, a ranking or retrieval model), what it computes, where it
+      is used in the system, and measured results such as accuracy, F1, nDCG or recall on an
+      evaluation set.
+  - id: nndl-model-choice
+    title: Model choice justified (open-source, hosted API or both)
+    stage: proposal
+    weight: 2
+    description: >-
+      The team states which open-source models and which hosted model APIs it uses, or a combination,
+      and why each one fits the task, the budget and the hardware.
+    evidence: >-
+      A list of every model with its provider or source and size, the reason it was chosen over
+      alternatives (quality, cost, latency, running on CPU or GPU, privacy), and what each model does
+      in the system.
+  - id: nndl-dependencies
+    title: Dataset sources, model licences, API dependencies and hosting identified
+    stage: midterm
+    weight: 3
+    description: >-
+      Every dataset source, model licence and external API dependency is identified, together with the
+      expected hosting requirements.
+    evidence: >-
+      A dependencies section or document listing each dataset with its source link and licence, each
+      model with its licence, each external API with what is called, authentication, rate limits and
+      terms, and the hosting requirements: CPU or GPU, RAM, storage, database and network, with
+      measured or estimated costs.
+  - id: nndl-mvp-scope
+    title: Working MVP scoped to the lab period
+    stage: final
+    weight: 3
+    description: >-
+      A working minimum viable product that fits the lab period: the core flow runs end to end, and
+      the scope says what is in the MVP and what is a stretch goal or out of scope.
+    evidence: >-
+      A demo or instructions to run the MVP, a scope statement with the MVP features marked as done,
+      stretch goals and out-of-scope items listed separately, and a timeline that fits the lab weeks.

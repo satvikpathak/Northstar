@@ -95,7 +95,7 @@ export function SiteNav({ links, active, logo, cta, signIn, right, transparentAt
 
         <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
           {links.map((l) => (
-            <Link
+            <Link prefetch={false}
               key={l.href}
               href={l.href}
               aria-current={active && l.match === active ? "true" : undefined}
@@ -110,13 +110,13 @@ export function SiteNav({ links, active, logo, cta, signIn, right, transparentAt
         <div className="hidden items-center gap-4 md:flex">
           <ThemeToggle />
           {signIn && (
-            <Link href="/login" className="nav-underline text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Link prefetch={false} href="/login" className="nav-underline text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
               Sign in
             </Link>
           )}
           {right}
           {cta && (
-            <Link
+            <Link prefetch={false}
               href={cta.href}
               className="inline-flex h-9 items-center rounded-full bg-foreground px-4 text-sm font-medium text-background transition-opacity duration-300 outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
@@ -145,7 +145,7 @@ export function SiteNav({ links, active, logo, cta, signIn, right, transparentAt
               </div>
               <nav aria-label="Primary" className="flex flex-1 flex-col justify-center gap-1 px-6">
                 {links.map((l, i) => (
-                  <Link
+                  <Link prefetch={false}
                     key={l.href}
                     href={l.href}
                     onClick={() => setOpen(false)}
@@ -167,13 +167,13 @@ export function SiteNav({ links, active, logo, cta, signIn, right, transparentAt
                 <ThemeToggle />
                 <div className="flex items-center gap-4">
                   {signIn && (
-                    <Link href="/login" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center text-base font-medium">
+                    <Link prefetch={false} href="/login" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center text-base font-medium">
                       Sign in
                     </Link>
                   )}
                   {right}
                   {cta && (
-                    <Link href={cta.href} onClick={() => setOpen(false)} className="inline-flex h-11 items-center rounded-full bg-foreground px-5 text-base font-medium text-background">
+                    <Link prefetch={false} href={cta.href} onClick={() => setOpen(false)} className="inline-flex h-11 items-center rounded-full bg-foreground px-5 text-base font-medium text-background">
                       {cta.label}
                     </Link>
                   )}

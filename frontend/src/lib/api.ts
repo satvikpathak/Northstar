@@ -1,6 +1,7 @@
 import { API_BASE, MOCK } from "./config";
 import { emitUnauthorized, getToken } from "./token";
 import { readAgentEvents } from "./sse";
+import { markRetrying, trackRequest } from "./waking";
 import type {
   AgentConfig,
   AgentConfigUpdate,
@@ -104,18 +105,75 @@ function errorMessage(status: number, body: unknown): string {
   return `Request failed (${status})`;
 }
 
+/** How long a GET keeps retrying while the API wakes up (src/lib/waking.ts), and the longest single wait. */
+export const WAKE_GIVE_UP_MS = 90_000;
+const WAKE_MAX_WAIT_MS = 10_000;
+const WAKE_DEFAULT_WAIT_MS = 5_000;
+
+/** The wait before retrying a waking_up answer: its Retry-After (seconds), capped; 5 s when missing or invalid. */
+export function wakeDelayMs(retryAfter: string | null): number {
+  const seconds = Number(retryAfter);
+  if (!retryAfter || !Number.isFinite(seconds) || seconds <= 0) return WAKE_DEFAULT_WAIT_MS;
+  return Math.min(seconds * 1000, WAKE_MAX_WAIT_MS);
+}
+
+/** The edge answers 503 {code: "waking_up"} while the sleeping API starts; any other 503 is a real error. */
+async function isWakingUp(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const body: unknown = await res.clone().json();
+    return !!body && typeof body === "object" && (body as { code?: unknown }).code === "waking_up";
+  } catch {
+    return false;
+  }
+}
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException("Aborted", "AbortError"));
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 async function send(method: Method, path: string, opts: RequestOptions = {}): Promise<Response> {
   let res: Response;
+  const started = Date.now();
+  // Shows the "waking up" banner if the answer takes long (for a stream: until its first bytes arrive).
+  const done = trackRequest();
   try {
-    res = await fetch(buildUrl(path, opts.query), {
-      method,
-      headers: headers(opts),
-      body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
-      signal: opts.signal,
-    });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new ApiError(0, errorMessage(0, null));
+    for (;;) {
+      try {
+        res = await fetch(buildUrl(path, opts.query), {
+          method,
+          headers: headers(opts),
+          body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+          signal: opts.signal,
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") throw err;
+        throw new ApiError(0, errorMessage(0, null));
+      }
+      // Only reads are retried: repeating a write could apply it twice. A write gets the friendly message below.
+      if (method !== "GET" || !(await isWakingUp(res))) break;
+      const delay = wakeDelayMs(res.headers.get("Retry-After"));
+      if (Date.now() - started + delay > WAKE_GIVE_UP_MS) break;
+      const stop = markRetrying();
+      try {
+        await wait(delay, opts.signal);
+      } finally {
+        stop();
+      }
+    }
+  } finally {
+    done();
   }
   if (!res.ok) {
     let body: unknown = null;

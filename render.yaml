@@ -1,0 +1,53 @@
+# Render Blueprint for the Northstar API (https://render.com/docs/blueprint-spec).
+# Created once from the Render Dashboard (New > Blueprint > this repo); see docs/DEPLOYMENT.md, "Owner steps".
+#
+# Free web service: 0.1 CPU, 512 MB RAM (measured peak of the API with the embedding model: 378 MiB), sleeps
+# after 15 minutes without traffic, 750 free instance hours per workspace per month. The Cloudflare edge
+# Worker's cron calls /api/health every 14 minutes so it stays awake (one service all month = 744 hours).
+# Only the edge Worker talks to this service: every route except /api/health refuses requests without
+# EDGE_SECRET (backend/app/edge.py). The database is Neon, not Render Postgres (free Render Postgres expires
+# after 30 days).
+services:
+  - type: web
+    name: northstar-api            # URL: https://northstar-api.onrender.com
+    runtime: docker
+    plan: free
+    region: singapore          # same region as the Neon database (aws-ap-southeast-1): several queries per request
+    # Repository root as the build context: the image also needs training/artifacts (the trained models' weights).
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health   # no database, exempt from the edge secret
+    autoDeployTrigger: checksPass  # deploy main only after GitHub checks (CI) pass
+    buildFilter:
+      paths:
+        - backend/**
+        - training/artifacts/**
+        - .dockerignore
+      ignoredPaths:
+        - backend/tests/**
+    envVars:
+      # Fixed settings (not secret).
+      - { key: ENVIRONMENT, value: production }
+      - { key: PORT, value: "8080" }                   # Render does not set PORT; the image listens on $PORT (8080)
+      - { key: SEED_DEMO, value: "false" }
+      - { key: SCHEDULER_ENABLED, value: "false" }     # the edge Worker's weekly cron calls /api/cron/checkin
+      - { key: KEEP_UPLOAD_FILES, value: "false" }     # the free disk is lost on restart; the text is in the DB
+      - { key: INTERRUPTED_RUN_GRACE_S, value: "960" } # a zero-downtime deploy must not fail the old instance's live run
+      - { key: CORS_ORIGINS, value: "" }               # same origin through the Worker: no CORS
+      - { key: LOG_JSON, value: "true" }
+      # Every streaming agent run holds a connection while the model answers: room for several at once (the Neon
+      # pooler takes thousands of client connections).
+      - { key: DB_POOL_SIZE, value: "5" }
+      - { key: DB_MAX_OVERFLOW, value: "10" }
+      # Spend guards for the one Claude API key (MAX_DAILY_COST_USD_GLOBAL caps all projects together).
+      - { key: MAX_DAILY_COST_USD_GLOBAL, value: "3.0" }
+      - { key: MAX_DAILY_COST_USD_PER_PROJECT, value: "1.0" }
+      - { key: MAX_RUNS_PER_HOUR_PER_USER, value: "10" }
+      - { key: AGENT_RUN_RATE_LIMIT_IP, value: "10" }
+      # Secrets: Render asks for each value once, when the Blueprint is created (sync: false). Never commit them.
+      - { key: DATABASE_URL, sync: false }          # Neon pooled URL with ?sslmode=require
+      - { key: JWT_SECRET, sync: false }            # 32+ random characters
+      - { key: EDGE_SECRET, sync: false }           # 32+ random characters; the same value as the Worker secret
+      - { key: CRON_SECRET, sync: false }           # 32+ random characters; the same value as the Worker secret
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: FACULTY_INVITE_CODE, sync: false }   # anything but the public demo code

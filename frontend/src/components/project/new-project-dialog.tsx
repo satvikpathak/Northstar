@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { qk, useChecklists } from "@/lib/queries";
 import type { ProjectInput } from "@/lib/types";
 import { addDays, startOfToday, toISODate } from "@/lib/utils";
+import { startRouteProgress } from "@/lib/route-progress";
 
 const initial = () => ({
   title: "",
@@ -66,6 +67,7 @@ export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
       qc.invalidateQueries({ queryKey: qk.projects });
       toast.success("Project created", { description: "Next: let the Scope Refiner sharpen your idea." });
       onOpenChange(false);
+      startRouteProgress();
       router.push(`/projects/${project.id}`);
     },
     onError: (err) => toast.error("Could not create project", { description: err.message }),

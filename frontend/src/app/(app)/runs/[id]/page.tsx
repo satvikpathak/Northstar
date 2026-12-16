@@ -60,7 +60,7 @@ export default function RunDetailPage() {
 
   const back = (
     <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
-      <Link href={projectId ? `/projects/${projectId}/activity` : "/dashboard"}>
+      <Link prefetch={false} href={projectId ? `/projects/${projectId}/activity` : "/dashboard"}>
         <ArrowLeft /> {projectId ? "Project activity" : "Back"}
       </Link>
     </Button>
@@ -108,7 +108,7 @@ export default function RunDetailPage() {
               </div>
               {r.task && <p className="mt-1 text-sm text-muted-foreground">{r.task}</p>}
               {r.parent_run_id != null && (
-                <Link href={`/runs/${r.parent_run_id}`} className="mt-1 inline-block text-xs text-primary underline-offset-4 hover:underline">
+                <Link prefetch={false} href={`/runs/${r.parent_run_id}`} className="mt-1 inline-block text-xs text-primary underline-offset-4 hover:underline">
                   Asked by another agent: see its steps
                 </Link>
               )}

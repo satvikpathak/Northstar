@@ -7,25 +7,30 @@ import { toast } from "sonner";
 import { DatasetCard } from "@/components/datasets/dataset-card";
 import { PaperList } from "@/components/datasets/paper-list";
 import { useProjectId } from "@/components/project/use-project-id";
+import { PredictedLabels } from "@/components/trained/predicted-labels";
 import { EmptyState, ErrorState, SectionTitle } from "@/components/states";
 import { DEFAULT_TASKS, useRunAgent } from "@/components/trace/use-run-agent";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { qk } from "@/lib/queries";
+import { useMlScores } from "@/lib/ml";
+import { qk, useProject } from "@/lib/queries";
 import type { DatasetCandidate, DatasetStatus, Paper } from "@/lib/types";
 
 type Filter = "all" | DatasetStatus;
 
 export default function DatasetsPage() {
   const id = useProjectId();
+  const scores = useMlScores(id);
   const qc = useQueryClient();
   const runner = useRunAgent(id);
   const [filter, setFilter] = React.useState<Filter>("all");
 
   const datasets = useQuery({ queryKey: qk.datasets(id), queryFn: () => api.datasets.list(id) });
   const papers = useQuery({ queryKey: qk.papers(id), queryFn: () => api.papers.list(id) });
+  const project = useProject(id);
+  const projectText = [project.data?.title, project.data?.idea].filter(Boolean).join(". ");
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: qk.project(id) });
@@ -90,6 +95,8 @@ export default function DatasetsPage() {
         </Button>
       </div>
 
+      <PredictedLabels model="task_types" text={projectText} />
+
       <section aria-labelledby="ds-heading">
         {/* Fixed height: the filter tabs appear once data loads and must not push the list down. */}
         <div className="mb-3 flex flex-col gap-3 sm:min-h-9 sm:flex-row sm:items-center sm:justify-between">
@@ -133,6 +140,7 @@ export default function DatasetsPage() {
           <div className="grid gap-4 md:grid-cols-2">
             {shown.map((ds) => (
               <DatasetCard
+                breakdown={scores.data?.datasets[String(ds.id)]}
                 key={ds.id}
                 ds={ds}
                 pending={(setStatus.isPending && setStatus.variables?.did === ds.id) || (removeDataset.isPending && removeDataset.variables === ds.id)}

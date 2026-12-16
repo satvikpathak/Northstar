@@ -8,11 +8,11 @@ export function TryIt(props: SectionProps) {
     <SectionFrame {...props} headline="Bring a rough idea.">
       <p className={styles.lead}>Create an account, describe your project in a sentence, and the Mentor takes it from there.</p>
       <div className={styles.actions}>
-        <Link href="/register" className={styles.primary}>
+        <Link prefetch={false} href="/register" className={styles.primary}>
           Start a project
         </Link>
         <TryDemo className={styles.link} />
-        <Link href="/login" className={styles.link}>
+        <Link prefetch={false} href="/login" className={styles.link}>
           Sign in
         </Link>
       </div>

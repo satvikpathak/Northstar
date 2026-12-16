@@ -259,7 +259,7 @@ export function SeeItWork(props: SectionProps) {
             Open it →
           </TryDemo>
         ) : (
-          <Link
+          <Link prefetch={false}
             ref={openRef as React.Ref<HTMLAnchorElement>}
             href={current.to.includes("{project}") ? "/login" : `/login?next=${encodeURIComponent(current.to)}`}
             className={styles.link}

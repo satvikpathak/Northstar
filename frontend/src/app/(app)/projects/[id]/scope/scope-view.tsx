@@ -6,10 +6,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, History, PencilLine, Sparkles, Target, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useProjectId } from "@/components/project/use-project-id";
+import { NoveltyCard } from "@/components/ml/novelty-card";
 import { ScopeDocument } from "@/components/scope/scope-document";
 import { ScopeEditor } from "@/components/scope/scope-editor";
 import { ScopeProposalReview } from "@/components/scope/scope-proposal-review";
 import { VersionHistory } from "@/components/scope/version-history";
+import { PredictedLabels } from "@/components/trained/predicted-labels";
 import { EmptyState, ErrorState } from "@/components/states";
 import { DEFAULT_TASKS, useRunAgent } from "@/components/trace/use-run-agent";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { qk } from "@/lib/queries";
+import { qk, useProject } from "@/lib/queries";
 import type { ScopeFields, ScopeProposal, ScopeVersion } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
 
@@ -64,6 +66,8 @@ export function ScopeView() {
   const [tab, setTab] = React.useState("current");
 
   const versions = useQuery({ queryKey: qk.scope(id), queryFn: () => api.scope.list(id) });
+  const project = useProject(id);
+  const projectText = [project.data?.title, project.data?.idea].filter(Boolean).join(". ");
   const proposals = useQuery({ queryKey: qk.proposals(id), queryFn: () => api.proposals.list(id) });
 
   const save = useMutation({
@@ -179,6 +183,7 @@ export function ScopeView() {
   return (
     <div className="grid gap-6">
       {header}
+      <PredictedLabels model="research_area" text={projectText} />
       {proposals.isError && (
         <ErrorState error={proposals.error} onRetry={() => proposals.refetch()} title="Couldn't load proposals" className="py-6" />
       )}
@@ -190,6 +195,7 @@ export function ScopeView() {
         </div>
       )}
       {body}
+      {current && !editing && <NoveltyCard projectId={id} />}
       {runner.drawer}
     </div>
   );

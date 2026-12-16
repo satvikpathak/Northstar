@@ -1,7 +1,11 @@
 """Settings from environment variables (see .env.example)."""
 
+import os
+from collections.abc import Mapping
 from functools import lru_cache
+from urllib.parse import parse_qs, urlparse
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,10 +30,138 @@ class Settings(BaseSettings):
     # Cost and abuse guard (0 or less turns a cap off); exceeding one returns 429 before a run starts.
     max_daily_cost_usd_per_project: float = 5.0  # model spend per project per UTC day
     max_runs_per_hour_per_user: int = 30  # agent runs a user may start in any rolling hour
+    # Model spend across ALL projects and users per UTC day: protects the one API key once the site is public.
+    max_daily_cost_usd_global: float = 3.0
+    # Output cap of every agent model call. The spend ledger reserves each call's worst case before sending it
+    # (this many output tokens on the call and on a possible refusal fallback attempt:
+    # 16,000 x ($20 + $25)/M = $0.72 on Opus 5.5, before input), so a larger value leaves less of the daily
+    # caps usable.
+    # The largest real agent turn measured so far used ~7,300 output tokens; a turn that hits the cap stops
+    # with a clear error (stop_reason max_tokens) instead of running a half-written tool call.
+    agent_max_tokens: int = 16000
+
+    # Production edge (docs/DEPLOYMENT.md). EDGE_SECRET: the Cloudflare Worker sends it on every request; with
+    # it set, requests without it are refused (only GET /api/health is exempt). CRON_SECRET: bearer for
+    # /api/cron/*.
+    edge_secret: str = ""
+    cron_secret: str = ""
+    log_json: bool | None = None  # JSON log lines (Cloud Logging); default on in production
+    keep_upload_files: bool = True  # False on Render: its disk is lost on restart; the text is in the DB
+    # Startup closes 'running' runs only if older than this (0 = all); production: above the request timeout
+    interrupted_run_grace_s: int = 0
+
+    # Database pool. Small on purpose: max instances x (size + overflow) must stay far under the pooler limit,
+    # and connections are recycled before Neon drops idle ones (its compute suspends after 5 idle minutes).
+    db_pool_size: int = 5  # 0 = no pool: every connection closes when its request ends
+    db_max_overflow: int = 5
+    db_pool_recycle_s: int = 240
+
+    # Shared (database-backed) rate limits with fixed windows. 0 or less turns a limit off.
+    auth_rate_window_s: int = 600
+    auth_rate_limit_ip: int = 30  # login attempts per client IP per window
+    auth_rate_limit_email: int = 10  # login attempts per account email AND client address per window
+    # per account email over all addresses: stops guessing spread over many addresses, but one address alone
+    # cannot lock the owner out
+    auth_rate_limit_email_global: int = 50
+    register_rate_limit_ip: int = 5  # accounts created per client IP per hour
+    register_rate_limit_ip_day: int = 20  # ... and per UTC day
+    agent_run_rate_limit_ip: int = 20  # agent runs started per client IP per hour, across all accounts
 
     checkin_cron: str = "0 9 * * MON"  # weekly autonomous check-in
     scheduler_enabled: bool = True
     seed_demo: bool = True
+
+    # ---- Local ML layer (backend/app/ml). Every retrieval and ranking parameter lives here, once. ----
+    # Each field is read when the ML code runs (through app.ml.settings), never copied at import time.
+    # Override any of them with the upper-case env var, e.g. ML_EVIDENCE_TOP_K=5, then restart the API.
+    # The Evaluation page (/evals) shows the values the running server uses.
+
+    # Embedding model
+    ml_encoder: str = Field(
+        "fastembed", description="fastembed = local ONNX model; hash = no-model test encoder"
+    )
+    ml_embed_model: str = Field(
+        "BAAI/bge-small-en-v1.5", description="Embedding model (MIT licence, 384 dims)"
+    )
+    ml_embed_cache_dir: str | None = Field(
+        None, description="Where the model files are (Docker: /opt/models)"
+    )
+    ml_allow_model_download: bool = Field(
+        False,
+        description="Download the model at run time if it is not cached (development only; the image has it)",
+    )
+    # One ONNX thread and small batches keep peak memory near 265 MiB (measured; 290+ MiB with batch 32) and
+    # leave the CPU to the API on a 0.1-CPU host.
+    ml_embed_threads: int | None = Field(1, description="ONNX Runtime CPU threads (empty = automatic)")
+    ml_embed_batch_size: int = Field(4, description="Texts embedded per batch")
+    ml_warmup: bool = Field(True, description="Load the embedding model in the background at start-up")
+    ml_model_wait_seconds: float = Field(
+        2.0, description="How long a request waits for a model still loading before it falls back"
+    )
+    ml_background_wait_seconds: float = Field(
+        180.0, description="How long a background task waits for a model still loading"
+    )
+    ml_workers: int = Field(
+        2,
+        description="Concurrent embedding-model calls in the process, and the threads that run agent ML work "
+        "off the event loop",
+    )
+
+    # Evidence retrieval for the reviewer (the RAG part): chunk the submission, embed, search.
+    # 150 words: largest Recall@1 gain over chance among the sizes compared (evals/results/evidence.json).
+    ml_chunk_words: int = Field(150, description="Chunk size in words (about 200 tokens)")
+    ml_chunk_max_tokens: int = Field(
+        512, description="Model tokens per chunk at most (bge-small's window; longer chunks are shrunk)"
+    )
+    ml_chunk_overlap_words: int = Field(30, description="Words shared by neighbouring chunks")
+    ml_evidence_top_k: int = Field(
+        3, description="Passages find_evidence returns when the agent gives no top_k"
+    )
+    ml_evidence_min_score: float = Field(0.0, description="Drop passages whose hybrid score is below this")
+    ml_evidence_w_semantic: float = Field(
+        0.70, description="Passage score = this x cosine + (1 - this) x BM25 (max-normalised)"
+    )
+
+    # Hybrid reranker for datasets and papers: fit = w_semantic*semantic + w_lexical*BM25 + w_prior*prior.
+    # The defaults are the best point of the in-sample weight sweep on the gold set (so that score is
+    # optimistic); the held-out estimate is the leave-one-idea-out selection, which picked the same weights in
+    # 7 of 8 folds. Both numbers and the a-priori 0.60/0.25/0.15 are in evals/results/reranker.json.
+    ml_w_semantic: float = Field(0.70, description="Reranker weight of embedding similarity")
+    ml_w_lexical: float = Field(0.20, description="Reranker weight of BM25 keyword match")
+    ml_w_prior: float = Field(
+        0.10, description="Reranker weight of metadata (link, licence, popularity, year)"
+    )
+    ml_sim_floor: float = Field(0.40, description="Cosine at or below this counts as 0 similarity")
+    ml_sim_ceil: float = Field(0.85, description="Cosine at or above this counts as full similarity")
+
+    # Novelty: closeness = mean(best similarity, mean of the top-k similarities) to saved related work.
+    # Calibrated within field (evals/results/novelty.json): low_at is the cut between same-task and
+    # same-field different-task paper sets; high_below sits under the lowest same-task closeness, so Medium
+    # is the range where the two overlap and the score cannot tell.
+    ml_novelty_top_k: int = Field(3, description="Related works averaged for the novelty closeness")
+    ml_novelty_low_at: float = Field(0.825, description="Closeness at or above this = very close work (Low)")
+    ml_novelty_high_below: float = Field(0.74, description="Closeness below this = no close work (High)")
+
+    # Similar projects: just above the closest different-project pair in the gold set (0.772).
+    ml_similar_threshold: float = Field(
+        0.78, description="Project pairs at or above this similarity are flagged"
+    )
+    ml_similar_max_projects: int = Field(
+        2000, description="Newest projects compared for similarity (bounds the faculty pair matrix)"
+    )
+
+    # Checklist pre-classifier. signal = keyword coverage, scaled best-chunk similarity, or their mean
+    # ("combined"); evals/run_evals.py compares the three with leave-one-report-out cross-validation, and a
+    # nested selection picked coverage in 5 of 6 folds. The embedding model still finds the best-matching
+    # passage the prior points the reviewer to.
+    ml_prior_signal: str = Field(
+        "coverage", description="Pre-classifier signal: coverage, similarity or combined (their mean)"
+    )
+    ml_prior_met_at: float = Field(0.30, description="Signal at or above this = likely met")
+    ml_prior_missing_below: float = Field(0.16, description="Signal below this = likely missing")
+    ml_prior_in_checklist: bool = Field(
+        True, description="Show the prior to the reviewer agent (off: measure the LLM without the hint)"
+    )
 
     @property
     def is_production(self) -> bool:
@@ -38,6 +170,41 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+MIN_SECRET_LEN = 32
+DEFAULT_JWT_SECRETS = {"change-me-in-production", "change-me", "changeme", "secret"}
+SAFE_SSLMODES = {"require", "verify-ca", "verify-full"}
+
+
+def production_problems(settings: Settings, env: Mapping[str, str] | None = None) -> list[str]:
+    """Why this configuration must not serve production traffic (empty = fine). Never includes the values."""
+    env = os.environ if env is None else env
+    problems: list[str] = []
+    if not settings.is_production:
+        if env.get("RENDER"):  # Render sets RENDER=true: a deploy that forgot ENVIRONMENT=production
+            problems.append("running on Render but ENVIRONMENT is not production")
+        return problems
+    if settings.jwt_secret in DEFAULT_JWT_SECRETS or len(settings.jwt_secret) < MIN_SECRET_LEN:
+        problems.append(f"JWT_SECRET is a default or shorter than {MIN_SECRET_LEN} characters")
+    if len(settings.edge_secret) < MIN_SECRET_LEN:
+        problems.append(f"EDGE_SECRET is missing or shorter than {MIN_SECRET_LEN} characters")
+    if settings.seed_demo:
+        problems.append("SEED_DEMO is on (the demo accounts have a public password); set SEED_DEMO=false")
+    if settings.max_daily_cost_usd_global <= 0:
+        problems.append("MAX_DAILY_COST_USD_GLOBAL is 0 or below (no cap on the total Claude spend)")
+    if env.get("LLM_FAKE", "").strip().lower() in ("1", "true", "yes", "on"):
+        problems.append("LLM_FAKE is on (scripted fake model)")
+    if settings.ml_encoder.strip().lower() == "hash":  # every production ML score must come from the model
+        problems.append("ML_ENCODER is hash (the no-model test encoder); use fastembed")
+    url = settings.database_url
+    if url.startswith("sqlite"):
+        problems.append("DATABASE_URL is SQLite; production needs Postgres")
+    elif url.startswith(("postgres://", "postgresql")):
+        sslmode = parse_qs(urlparse(url).query).get("sslmode", [""])[0]
+        if sslmode not in SAFE_SSLMODES:
+            problems.append("DATABASE_URL must set sslmode=require (or verify-full)")
+    return problems
 
 
 @lru_cache
