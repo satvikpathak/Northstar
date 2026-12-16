@@ -100,8 +100,10 @@ def test_uids_are_distinct_and_stable_for_unsafe_keys():
             status="todo",
         )
 
-    first = build_calendar(project, [ms(1, "A/B"), ms(2, "A-B")])
-    replanned = build_calendar(project, [ms(7, "A/B"), ms(8, "A-B")])  # new database ids
+    keys = ["A/B", "A-B", "x-412f42", "M1"]  # "x-412f42" would collide with the encoded "A/B"
+    first = build_calendar(project, [ms(i, k) for i, k in enumerate(keys)])
+    replanned = build_calendar(project, [ms(i + 10, k) for i, k in enumerate(keys)])  # new database ids
     uids = [line for line in _unfold(first) if line.startswith("UID:")]
-    assert len(set(uids)) == 2
+    assert len(set(uids)) == 4
+    assert "UID:projectpilot-1-M1@projectpilot" in uids
     assert uids == [line for line in _unfold(replanned) if line.startswith("UID:")]

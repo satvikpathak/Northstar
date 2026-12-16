@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf.errors import DependencyError, PdfReadError
 
 log = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ def extract_pdf_text(path: str | Path, max_chars: int = MAX_CHARS, max_pages: in
         total = len(reader.pages)
     except PdfExtractionError:
         raise
-    except (PdfReadError, OSError, ValueError, KeyError, TypeError) as exc:
+    except (PdfReadError, DependencyError, OSError, ValueError, KeyError, TypeError) as exc:
         raise PdfExtractionError(f"Could not read the PDF: {exc}") from exc
 
     chunks: list[str] = []
@@ -51,7 +51,7 @@ def extract_pdf_text(path: str | Path, max_chars: int = MAX_CHARS, max_pages: in
         body = f"[page {number}]\n{text or '(no extractable text on this page)'}"
         if used + len(body) > max_chars:
             room = max_chars - used
-            if room > 0:
+            if room > len(f"[page {number}]\n"):  # keep a partial page only if some of its text fits
                 chunks.append(body[:room])
                 pages_done = number  # this page is partly kept
             truncated_reason = f"character limit of {max_chars} reached"

@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
     with Session(engine) as session:
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
         if get_settings().seed_demo:
-            if get_settings().environment == "production":
+            if get_settings().is_production:
                 # The demo accounts have a public password; never create them on a production database.
                 log.warning("SEED_DEMO is ignored when ENVIRONMENT=production")
             else:

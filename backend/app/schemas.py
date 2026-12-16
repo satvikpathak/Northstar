@@ -510,6 +510,13 @@ class PlanMilestoneIn(BaseModel):
     slack_days: RoundedInt = Field(default=0, ge=0)
     checklist_item_ids: list[str] = Field(default_factory=list, max_length=100)
 
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Milestone title must not be blank")
+        return value.strip()
+
     @model_validator(mode="after")
     def _dates(self) -> PlanMilestoneIn:
         if self.due_date < self.start_date:
