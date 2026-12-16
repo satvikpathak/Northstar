@@ -1,11 +1,53 @@
 "use client";
 
+import * as React from "react";
 import { ThemeProvider } from "next-themes";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider } from "@/lib/auth";
+import { ApiError } from "@/lib/api";
+
+function makeClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 15_000,
+        refetchOnWindowFocus: false,
+        retry: (count, err) => {
+          if (err instanceof ApiError && err.status >= 400 && err.status < 500) return false;
+          return count < 1;
+        },
+      },
+    },
+  });
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const [client] = React.useState(makeClient);
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      {children}
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <TooltipProvider>{children}</TooltipProvider>
+        </AuthProvider>
+        <ThemedToaster />
+      </QueryClientProvider>
     </ThemeProvider>
+  );
+}
+
+function ThemedToaster() {
+  return (
+    <Toaster
+      position="bottom-right"
+      closeButton
+      toastOptions={{
+        classNames: {
+          toast: "!rounded-lg !border !border-border !bg-popover !text-popover-foreground !shadow-lg",
+          description: "!text-muted-foreground",
+        },
+      }}
+    />
   );
 }
