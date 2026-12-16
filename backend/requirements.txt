@@ -1,0 +1,14 @@
+anthropic>=1.0
+fastapi>=0.115
+uvicorn[standard]>=0.32
+sqlmodel>=0.0.22
+pydantic-settings>=2.6
+psycopg[binary]>=3.2
+httpx>=0.28
+pypdf>=5.1
+python-multipart>=0.0.18
+pyjwt>=2.10
+bcrypt>=4.2
+apscheduler>=3.11,<4
+pyyaml>=6.0
+sse-starlette>=2.1
