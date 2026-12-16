@@ -16,7 +16,7 @@ from app.ml.evidence import index_submission
 from app.ml.service import paper_text, project_text, rescore_project, scores_stale
 from app.ml.settings import get_ml_settings
 from app.ml.store import ensure_items
-from app.ml.warmup import wait_for_model
+from app.ml.warmup import run_when_ready, wait_for_model
 from app.models import Paper, Project, Submission
 
 log = logging.getLogger(__name__)
@@ -36,6 +36,11 @@ def refresh_project_in_session(session: Session, project: Project) -> None:
 
 
 def refresh_project_ml(project_id: int) -> None:
+    """Background task: refresh one project's ML state (detached while the model is still loading)."""
+    run_when_ready(_refresh_project_ml, project_id)
+
+
+def _refresh_project_ml(project_id: int) -> None:
     """Background task: refresh one project in its own session. Never raises (it only delays a cache hit)."""
     from app.db import engine  # local import: keeps the module importable without a database
 
@@ -65,6 +70,11 @@ def schedule_index(submission_id: int) -> None:
 
 
 def index_submission_ml(submission_id: int) -> None:
+    """Background task after an upload: index in a detached thread (embedding a long PDF takes a while)."""
+    run_when_ready(_index_submission_ml, submission_id, detach=True)
+
+
+def _index_submission_ml(submission_id: int) -> None:
     """Background task after an upload: chunk and embed the submission so the review finds it indexed.
 
     Waits for the start-up warm-up. Never raises; a failure is shown as index_status "failed" and the

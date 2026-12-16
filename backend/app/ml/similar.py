@@ -174,6 +174,15 @@ def stale_project_ids(session: Session, limit: int | None = None) -> list[int]:
 
 
 def refresh_project_vectors(project_ids: list[int] | None = None) -> int:
+    """Background task: (re)compute project embeddings (detached while the model is still loading).
+
+    Returns how many were refreshed, or 0 when the work was handed to a waiting thread."""
+    from app.ml.warmup import run_when_ready
+
+    return run_when_ready(_refresh_project_vectors, project_ids) or 0
+
+
+def _refresh_project_vectors(project_ids: list[int] | None = None) -> int:
     """Background step: (re)compute and store the embeddings of these projects (or of every stale one).
 
     Opens its own session; never raises (a failure only delays the similar-project view). Returns how many
