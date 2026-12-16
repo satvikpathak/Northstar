@@ -24,21 +24,26 @@ TEXT = {
             "balanced than arXiv itself; metrics on the natural distribution may differ.",
             "Labels are the categories authors chose to list; cross-listing is inconsistent, so some "
             "'false positives' are plausible categories the authors did not list.",
-            "Short project ideas are shorter than abstracts; predictions on one-sentence ideas are less certain.",
+            "Short project ideas are shorter than abstracts; predictions on one-sentence ideas are less "
+            "certain.",
             "English only (the embedding model is English).",
         ],
     },
     "task_types": {
         "title": "Model B - dataset task-type predictor (Hugging Face task categories)",
-        "use": "Predict which Hugging Face task categories a project needs, so ProjectPilot's dataset scout can "
-        "search the Hub with the right task filters and rank candidate datasets by task match. Advisory only.",
-        "input": "Repository name, pretty name and card excerpt of a Hub dataset (training); project text (use).",
+        "use": "Predict which Hugging Face task categories a project needs, so ProjectPilot's dataset "
+        "scout can search the Hub with the right task filters and rank candidate datasets by task match. "
+        "Advisory only.",
+        "input": "Repository name, pretty name and card excerpt of a Hub dataset (training); "
+        "project text (use).",
         "limits": [
             "Labels are the task categories uploaders declared; many cards declare too few or loosely chosen "
             "tasks, which caps the reachable scores.",
             "Trained on dataset descriptions, used on project descriptions: a domain shift.",
-            "Rare tasks (around 100-300 training datasets) score far lower than common ones; see the per-label table.",
-            "The split is by author, so scores reflect new uploaders; near-duplicate templated cards were capped.",
+            "Rare tasks (around 100-300 training datasets) score far lower than common ones; see the "
+            "per-label table.",
+            "The split is by author, so scores reflect new uploaders; near-duplicate templated cards "
+            "were capped.",
         ],
     },
 }
@@ -133,7 +138,8 @@ def main() -> None:
             )
     lines += [
         "",
-        f"Calibration (expected calibration error over all sample x label probabilities): raw {m['ece_raw']:.4f}, "
+        "Calibration (expected calibration error over all sample x label probabilities): "
+        f"raw {m['ece_raw']:.4f}, "
         f"after temperature scaling {m['ece_temperature_scaled']:.4f}.",
         "",
         "Per-label precision, recall, F1 and support: `metrics_test.json`; plots in `plots/`.",

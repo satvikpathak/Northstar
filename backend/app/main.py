@@ -11,7 +11,18 @@ from app.agents import fake_llm, llm
 from app.agents.runtime import fail_interrupted_runs
 from app.agents.schema import upgrade_agent_tables
 from app.agents.seed import ensure_agent_configs
-from app.api import auth, checklists, datasets, faculty, plan, projects, proposals, scope, submissions
+from app.api import (
+    auth,
+    checklists,
+    datasets,
+    faculty,
+    plan,
+    projects,
+    proposals,
+    scope,
+    submissions,
+    trained_models,
+)
 from app.api.agents_routes import router as agents_router
 from app.config import get_settings
 from app.db import engine, init_db
@@ -64,6 +75,7 @@ for _router in (
     proposals.router,
     submissions.router,
     faculty.router,
+    trained_models.router,
 ):
     app.include_router(_router)
 

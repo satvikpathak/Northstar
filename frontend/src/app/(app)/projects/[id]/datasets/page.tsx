@@ -7,13 +7,14 @@ import { toast } from "sonner";
 import { DatasetCard } from "@/components/datasets/dataset-card";
 import { PaperList } from "@/components/datasets/paper-list";
 import { useProjectId } from "@/components/project/use-project-id";
+import { PredictedLabels } from "@/components/trained/predicted-labels";
 import { EmptyState, ErrorState, SectionTitle } from "@/components/states";
 import { DEFAULT_TASKS, useRunAgent } from "@/components/trace/use-run-agent";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { qk } from "@/lib/queries";
+import { qk, useProject } from "@/lib/queries";
 import type { DatasetCandidate, DatasetStatus, Paper } from "@/lib/types";
 
 type Filter = "all" | DatasetStatus;
@@ -26,6 +27,8 @@ export default function DatasetsPage() {
 
   const datasets = useQuery({ queryKey: qk.datasets(id), queryFn: () => api.datasets.list(id) });
   const papers = useQuery({ queryKey: qk.papers(id), queryFn: () => api.papers.list(id) });
+  const project = useProject(id);
+  const projectText = [project.data?.title, project.data?.idea].filter(Boolean).join(". ");
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: qk.project(id) });
@@ -89,6 +92,8 @@ export default function DatasetsPage() {
           {!runner.isRunning && <Sparkles />} Find datasets
         </Button>
       </div>
+
+      <PredictedLabels model="task_types" text={projectText} />
 
       <section aria-labelledby="ds-heading">
         <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

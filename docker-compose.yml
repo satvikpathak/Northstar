@@ -5,7 +5,7 @@ services:
     environment:
       DATABASE_URL: postgresql://pilot:pilot@db:5432/projectpilot
     ports: ["8000:8000"]
-    volumes: ["./backend:/app"]
+    volumes: ["./backend:/app", "./training/artifacts:/opt/trained:ro"]
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     depends_on: [db]
   db:
