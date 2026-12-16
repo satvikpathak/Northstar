@@ -195,6 +195,10 @@ export default function AdminChecklistsPage() {
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [base, setBase] = React.useState<Draft | null>(null);
   const [showErrors, setShowErrors] = React.useState(false);
+  const draftRef = React.useRef<Draft | null>(null);
+  React.useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
 
   const list = React.useMemo(() => checklists.data ?? [], [checklists.data]);
   const dirty = !!draft && !!base && !sameDraft(draft, base);
@@ -235,11 +239,16 @@ export default function AdminChecklistsPage() {
         return prev.some((c) => c.id === saved.id) ? prev.map((c) => (c.id === saved.id ? saved : c)) : [...prev, saved];
       });
       const d = fromChecklist(saved);
-      setSelected(saved.id);
-      // Keep edits made while the request was in flight (but adopt the new id so the next save updates).
-      setDraft((cur) => (cur === submitted || !cur ? d : { ...cur, id: saved.id }));
-      setBase(d);
-      setShowErrors(false);
+      // Only touch the editor if the user is still on the checklist that was saved.
+      const cur = draftRef.current;
+      const stillHere = cur === submitted || (cur !== null && cur.id === submitted.id);
+      if (stillHere) {
+        setSelected(saved.id);
+        // Keep edits made while the request was in flight (but adopt the new id so the next save updates).
+        setDraft((c) => (c === submitted || !c ? d : { ...c, id: saved.id }));
+        setBase(d);
+        setShowErrors(false);
+      }
       toast.success("Checklist saved", { description: "New reviews use the updated items and weights." });
     },
     onError: (e) => toast.error("Could not save checklist", { description: e.message }),
