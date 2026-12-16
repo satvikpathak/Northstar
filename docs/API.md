@@ -85,8 +85,8 @@ opening the stream:
 A value of 0 or less turns a cap off. All three read the spend ledger (`model_call_ledger`), not `agent_run`:
 
 - Every model call (agent turns and the check-in nudge) first reserves its worst-case cost: the request size
-  estimated at 3 characters per token at the cache-write price, plus `max_tokens` output (64,000 for the
-  agents, so at least $1.28 per Opus 5.5 call). The check and the reservation run in one short transaction
+  estimated at 3 characters per token at the cache-write price, plus `max_tokens` output (`AGENT_MAX_TOKENS`,
+  default 16,000, for the agents, so at least $0.32 per Opus 5.5 call). The check and the reservation run in one short transaction
   under a lock (a process lock, plus `pg_advisory_xact_lock` on Postgres or `BEGIN IMMEDIATE` on a SQLite
   file), so concurrent runs are admitted one call at a time and never pass a cap together. A call that would
   pass a cap is not sent: the run stops with status `failed` and the cap's message (the check-in falls back
@@ -105,7 +105,7 @@ Because a reservation is the worst case, a cap admits a new call only while spen
 fits. The 429 check before a run uses the least its first call can reserve (`max_tokens` output at the agent
 model's price), so a run that could not make even one call is refused up front instead of starting and
 failing. The first start after this ledger was added seeds it once from today's `agent_run` costs and the last
-hour's run starts. with the defaults, new agent calls stop once roughly $1.40 to $1.70 of the $3.00 global budget is spent
+hour's run starts. with the defaults, new agent calls stop once roughly $2.30 to $2.70 of the $3.00 global budget is spent
 (the reservation grows with the conversation). With the defaults the global cap is below the project cap,
 so the global cap is the one a single busy project meets first.
 

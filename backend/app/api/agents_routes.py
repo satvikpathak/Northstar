@@ -15,11 +15,12 @@ from sse_starlette.sse import EventSourceResponse
 
 from app.agents import llm
 from app.agents.pricing import ALLOWED_MODELS
-from app.agents.runtime import MAX_TOKENS, AgentRuntime
+from app.agents.runtime import AgentRuntime
 from app.agents.seed import EFFORTS, load_seed_agents, reset_agent
 from app.agents.tools.project import resolve_checklist
 from app.agents.tools.registry import all_tools, list_tools
 from app.auth import can_access_project, get_current_user, get_project_for_user, require_role
+from app.config import get_settings
 from app.db import engine, get_session
 from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
 from app.services import spend_ledger
@@ -171,12 +172,13 @@ def failed_reply(reason: str | None) -> str:
 
 
 def enforce_run_limits(
-    session: Session, project_id: int, user: User, agent: str = "mentor", max_tokens: int = MAX_TOKENS
+    session: Session, project_id: int, user: User, agent: str = "mentor", max_tokens: int | None = None
 ) -> None:
     """429 (before any stream opens) when a daily budget has no room for the run's first model call, or the
     user's hourly runs are used up."""
     cfg = session.get(AgentConfig, agent)
-    first_call = spend_ledger.least_reservation(cfg.model if cfg else "", max_tokens)
+    tokens = get_settings().agent_max_tokens if max_tokens is None else max_tokens
+    first_call = spend_ledger.least_reservation(cfg.model if cfg else "", tokens)
     problem = run_limit_exceeded(session, project_id, user.id, next_call=first_call)
     if problem is not None:
         raise HTTPException(

@@ -25,13 +25,13 @@ from app.agents.pricing import TokenUsage, call_usage
 from app.agents.seed import ensure_agent_configs
 from app.agents.tools.project import project_state, resolve_checklist
 from app.agents.tools.registry import ToolContext, ToolError, get_tool, tool_definitions, validate_input
+from app.config import get_settings
 from app.db import engine
 from app.models import AgentConfig, AgentRun, AgentStep, Project, Review, Submission, utcnow
 from app.services import spend_ledger
 
 log = logging.getLogger(__name__)
 
-MAX_TOKENS = 64000
 MAX_DELEGATION_DEPTH = 2  # mentor (0) -> specialist (1) -> specialist (2), never deeper
 TOOL_RESULT_CHARS = 30000  # what the model sees per tool result
 TRACE_OUTPUT_CHARS = 20000  # what the SSE stream / trace stores per tool result
@@ -319,7 +319,7 @@ class AgentRuntime:
         for turn in range(cfg.max_steps):
             request: dict[str, Any] = {
                 "model": cfg.model,
-                "max_tokens": MAX_TOKENS,
+                "max_tokens": get_settings().agent_max_tokens,
                 "system": system,
                 "messages": messages,
                 "thinking": {"type": "adaptive", "display": "summarized"},

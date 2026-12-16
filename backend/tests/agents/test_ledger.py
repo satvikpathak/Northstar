@@ -105,7 +105,7 @@ async def test_an_interrupted_call_is_charged_its_reservation(session, project):
 
     (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
     assert row.status == "settled"
-    assert row.reserved_usd > 1.0  # 64k output tokens at $20/M alone is $1.28
+    assert row.reserved_usd > 0.32  # 16k output tokens at $20/M alone is $0.32
     assert row.actual_usd == row.reserved_usd
     assert global_cost_today(session) == pytest.approx(row.reserved_usd)
 
@@ -218,10 +218,10 @@ def _spend(project_id, usd):
 def test_a_run_without_room_for_its_first_call_is_refused_before_it_starts(
     client, session, project, student, monkeypatch
 ):
-    # $4.00 of the project's $5.00 is spent; the mentor's first call reserves at least $1.28 (64k output
+    # $4.80 of the project's $5.00 is spent; the mentor's first call reserves at least $0.32 (16k output
     # tokens at $20/M), so the run could not make one call: 429 up front, not a stream that fails at once.
     monkeypatch.setattr(get_settings(), "max_daily_cost_usd_global", 0)
-    session.add(_spend(project.id, 4.0))
+    session.add(_spend(project.id, 4.8))
     session.commit()
     fake = FakeAnthropic(turn(text("never")))
     llm.set_client_factory(lambda: fake)
@@ -234,7 +234,7 @@ def test_a_run_without_room_for_its_first_call_is_refused_before_it_starts(
 
 
 def test_the_global_cap_refuses_a_run_that_cannot_fit_its_first_call(client, session, project, student):
-    session.add(_spend(None, 2.0))  # $2.00 + at least $1.28 > $3.00
+    session.add(_spend(None, 2.8))  # $2.80 + at least $0.32 > $3.00
     session.commit()
     llm.set_client_factory(lambda: FakeAnthropic(turn(text("never"))))
     res = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
@@ -278,7 +278,7 @@ async def test_an_error_after_the_api_accepted_the_call_keeps_the_reservation(se
     events = [e async for e in runtime.run("mentor", project_id=project.id, task="hi")]
     assert events[-1]["data"]["status"] == "failed"
     (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
-    assert row.status == "settled" and row.actual_usd == row.reserved_usd > 1.0
+    assert row.status == "settled" and row.actual_usd == row.reserved_usd > 0.32
 
 
 def test_a_failed_lock_releases_the_connection_and_the_process_lock(tmp_path, monkeypatch):
