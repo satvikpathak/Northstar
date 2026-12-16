@@ -71,6 +71,9 @@ async def test_plain_answer_streams_and_persists(session, project, agents):
     assert call["thinking"] == {"type": "adaptive", "display": "summarized"}
     assert call["output_config"] == {"effort": "medium"}
     assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
+    # Top-level automatic caching moves a breakpoint to the end of the conversation on every turn, so a
+    # tool loop reads its growing history from the cache instead of paying full input price for it again.
+    assert call["cache_control"] == {"type": "ephemeral"}
     assert "temperature" not in call and "tool_choice" not in call
     assert [t["name"] for t in call["tools"]] == ["delegate", "get_project_state"]
     assert all(t["strict"] is True for t in call["tools"])
