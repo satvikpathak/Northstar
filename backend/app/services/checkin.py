@@ -38,6 +38,7 @@ from app.agents.tools.github import commits_since
 from app.agents.tools.project import today as project_today
 from app.agents.tools.registry import ToolError
 from app.models import AgentConfig, AgentRun, Health, Milestone, Nudge, Project, ProjectStatus, Review, utcnow
+from app.services.usage_limits import project_budget_exceeded
 
 log = logging.getLogger(__name__)
 
@@ -250,6 +251,7 @@ async def llm_message(
     facts: CheckinFacts,
     assessment: HealthAssessment,
     client: Any,
+    user_id: int | None = None,
 ) -> str:
     """Ask the mentor's model for the nudge text; the call is recorded as an agent run (trigger=checkin)."""
     cfg = session.get(AgentConfig, "mentor")
@@ -264,7 +266,12 @@ async def llm_message(
         ensure_ascii=False,
     )
     run = AgentRun(
-        project_id=project.id, agent="mentor", trigger="checkin", model=model, task="Write the check-in nudge"
+        project_id=project.id,
+        agent="mentor",
+        trigger="checkin",
+        model=model,
+        task="Write the check-in nudge",
+        user_id=user_id,
     )
     session.add(run)
     session.commit()
@@ -306,15 +313,19 @@ async def run_checkin(
     *,
     on: date | None = None,
     commit_counter: CommitCounter | None = None,
+    user_id: int | None = None,
 ) -> Nudge:
     """Run one check-in for ``project``: facts, health, nudge text; stores a Nudge and updates the project."""
     facts = await gather_facts(session, project, on=on, commit_counter=commit_counter)
     assessment = assess_health(facts)
     body = template_message(facts, assessment)
     source = "template"
-    if llm.llm_configured():
+    over_budget = project_budget_exceeded(session, project.id)
+    if over_budget is not None:
+        log.info("Check-in nudge for project %s uses the template: %s", project.id, over_budget.message)
+    elif llm.llm_configured():
         try:
-            body = await llm_message(session, project, facts, assessment, llm.get_client())
+            body = await llm_message(session, project, facts, assessment, llm.get_client(), user_id)
             source = "llm"
         except Exception as exc:  # the deterministic message is always a valid fallback
             log.warning("Check-in nudge for project %s fell back to the template: %s", project.id, exc)

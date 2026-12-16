@@ -116,6 +116,7 @@ class AgentRuntime:
         depth: int = 0,
         ancestry: tuple[str, ...] = (),
         session: Session | None = None,
+        user_id: int | None = None,
     ) -> AsyncIterator[Event]:
         """Run one agent to completion, yielding SSE events. Never raises for model or tool failures."""
         own_session = session is None
@@ -131,6 +132,7 @@ class AgentRuntime:
             parent_run_id,
             depth,
             ancestry,
+            user_id,
         )
         try:
             async for event in inner:
@@ -154,6 +156,7 @@ class AgentRuntime:
         parent_run_id: int | None,
         depth: int,
         ancestry: tuple[str, ...],
+        user_id: int | None = None,
     ) -> AsyncIterator[Event]:
         cfg = db.get(AgentConfig, agent_key)
         if cfg is None:
@@ -165,6 +168,7 @@ class AgentRuntime:
             project_id=project_id,
             agent=agent_key,
             parent_run_id=parent_run_id,
+            user_id=user_id,
             trigger=trigger,
             model=cfg.model if cfg else "",
             task=task,
@@ -504,6 +508,7 @@ class AgentRuntime:
             depth=ctx.depth + 1,
             ancestry=chain,
             session=ctx.session,
+            user_id=state.run.user_id,
         )
         try:
             async with aclosing(child):

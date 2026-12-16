@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 from sse_starlette.sse import EventSourceResponse
 
+from app.agents import llm
 from app.agents.pricing import ALLOWED_MODELS
 from app.agents.runtime import AgentRuntime
 from app.agents.seed import EFFORTS, load_seed_agents, reset_agent
@@ -22,6 +23,7 @@ from app.auth import can_access_project, get_current_user, get_project_for_user,
 from app.db import engine, get_session
 from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
 from app.services.checkin import run_checkin
+from app.services.usage_limits import run_limit_exceeded
 
 router = APIRouter(prefix="/api", tags=["agents"])
 
@@ -162,6 +164,17 @@ def _descendants(session: Session, run_ids: list[int]) -> dict[int, list[AgentRu
     return result
 
 
+def enforce_run_limits(session: Session, project_id: int, user: User) -> None:
+    """429 (before any stream opens) when the project's daily budget or the user's hourly runs are used up."""
+    problem = run_limit_exceeded(session, project_id, user.id)
+    if problem is not None:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            problem.message,
+            headers={"Retry-After": str(problem.retry_after)},
+        )
+
+
 def _load_run(session: Session, run_id: int, user: User) -> AgentRun:
     run = session.get(AgentRun, run_id)
     if run is None:
@@ -192,6 +205,7 @@ async def chat(
     project = get_project_for_user(project_id, session, user)
     if body.agent not in CHAT_AGENTS:
         raise HTTPException(422, f"agent must be one of {', '.join(CHAT_AGENTS)}")
+    enforce_run_limits(session, project.id, user)
     previous = session.exec(
         select(ChatMessage)
         .where(ChatMessage.project_id == project.id)
@@ -207,7 +221,12 @@ async def chat(
     async def events() -> AsyncIterator[dict[str, Any]]:
         top_run: int | None = None
         async for event in runtime.run(
-            body.agent, project_id=project_id, task=body.message.strip(), trigger="chat", history=history
+            body.agent,
+            project_id=project_id,
+            task=body.message.strip(),
+            trigger="chat",
+            history=history,
+            user_id=user.id,
         ):
             data = event["data"]
             if event["type"] == "run_started" and top_run is None:
@@ -276,7 +295,10 @@ async def run_agent(
         )
     if agent not in RUN_AGENTS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown agent '{agent}'")
-    return _stream(runtime.run(agent, project_id=project.id, task=body.task.strip(), trigger="api"))
+    enforce_run_limits(session, project.id, user)
+    return _stream(
+        runtime.run(agent, project_id=project.id, task=body.task.strip(), trigger="api", user_id=user.id)
+    )
 
 
 @router.post("/projects/{project_id}/submissions/{submission_id}/review")
@@ -296,6 +318,7 @@ async def review_submission(
     checklist = resolve_checklist(session, project, requested)
     if checklist is None or (requested is not None and checklist.id != requested):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Checklist not found")
+    enforce_run_limits(session, project.id, user)
     review = Review(
         project_id=project.id, submission_id=submission.id, checklist_id=checklist.id, status="running"
     )
@@ -314,7 +337,7 @@ async def review_submission(
         top_run: int | None = None
         try:
             async for event in runtime.run(
-                "reviewer", project_id=project_id, task=task, trigger="review", extra=extra
+                "reviewer", project_id=project_id, task=task, trigger="review", extra=extra, user_id=user.id
             ):
                 if event["type"] == "run_started" and top_run is None:
                     top_run = event["data"]["run_id"]
@@ -347,7 +370,9 @@ async def checkin_now(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     project = get_project_for_user(project_id, session, user)
-    nudge = await run_checkin(session, project)
+    if llm.llm_configured():  # the template-only check-in costs nothing, so it is never limited
+        enforce_run_limits(session, project.id, user)
+    nudge = await run_checkin(session, project, user_id=user.id)
     return {
         "id": nudge.id,
         "project_id": nudge.project_id,

@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 
 # table -> [(column, DDL type with default)]
 ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
-    "agentrun": [("cache_write_tokens", "INTEGER NOT NULL DEFAULT 0")],
+    "agentrun": [("cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"), ("user_id", "INTEGER")],
 }
 
 
