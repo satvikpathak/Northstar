@@ -47,7 +47,10 @@ class FinetuneConfig:
     layer_decay: float = 0.85  # each lower layer: lr x 0.85
     weight_decay: float = 0.01
     warmup_fraction: float = 0.05
-    dropout: float = 0.1
+    dropout: float = 0.1  # before the output layer
+    # dropout inside the encoder: 0, because on this CPU it makes training 3-5x slower (attention dropout
+    # forces a slow attention kernel: 10.5 vs 53.8 samples/s measured); one pass overfits little
+    encoder_dropout: float = 0.0
     eval_every: int = 1500  # steps between validation checks
     eval_rows: int = 20_000
     patience: int = 4  # validation checks without improvement before stopping
@@ -175,7 +178,12 @@ def main() -> None:
     texts_eval = val["text"].iloc[eval_idx].tolist()
 
     tokenizer = AutoTokenizer.from_pretrained(cfg.model_dir)
-    model = FineTunedClassifier(AutoModel.from_pretrained(cfg.model_dir), len(codes), cfg.dropout)
+    encoder = AutoModel.from_pretrained(
+        cfg.model_dir,
+        attention_probs_dropout_prob=cfg.encoder_dropout,
+        hidden_dropout_prob=cfg.encoder_dropout,
+    )
+    model = FineTunedClassifier(encoder, len(codes), cfg.dropout)
     optimiser = torch.optim.AdamW(param_groups(model, cfg))
     steps_per_epoch = math.ceil(len(texts_train) / cfg.batch_size)
     total = steps_per_epoch * cfg.epochs
