@@ -44,7 +44,7 @@ function supportsWebGL2(): boolean {
 /** The dock is scrubbed over this many viewport heights of scroll (the hero stays pinned meanwhile); then the pin
  *  releases and section 01 comes up at normal scroll speed. Must match .spacer in landing.module.css. */
 const HERO_PIN = 0.65;
-// Section 01 follows the hero almost at once (.spacer = 100svh + 5vh) and rises under the travelling word (the canvas
+// Section 01 follows the hero at once (.spacer = 100svh) and rises under the travelling word (the canvas
 // draws above it), so the screen is never near-empty during or after the dock.
 
 function reducedMotion(): boolean {

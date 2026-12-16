@@ -346,10 +346,10 @@
   white-space: nowrap;
 }
 
-/* Space the fixed hero occupies in the scroll flow: one screen and a little. The dock is scrubbed over the first 0.65
+/* Space the fixed hero occupies in the scroll flow: one screen. The dock is scrubbed over the first 0.65
    screens of scroll (HERO_PIN in landing-hero.tsx) while section 01 rises under the travelling word. */
 .spacer {
-  height: calc(100svh + 5vh);
+  height: 100svh;
 }
 
 /* ---- phones ---------------------------------------------------------------------------------------------------- */
