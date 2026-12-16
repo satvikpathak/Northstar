@@ -49,7 +49,10 @@ class Settings(BaseSettings):
     # Shared (database-backed) rate limits with fixed windows. 0 or less turns a limit off.
     auth_rate_window_s: int = 600
     auth_rate_limit_ip: int = 30  # login attempts per client IP per window
-    auth_rate_limit_email: int = 10  # login attempts per account email per window
+    auth_rate_limit_email: int = 10  # login attempts per account email AND client address per window
+    # per account email over all addresses: stops guessing spread over many addresses, but one address alone
+    # cannot lock the owner out
+    auth_rate_limit_email_global: int = 50
     register_rate_limit_ip: int = 5  # accounts created per client IP per hour
     register_rate_limit_ip_day: int = 20  # ... and per UTC day
     agent_run_rate_limit_ip: int = 20  # agent runs started per client IP per hour, across all accounts

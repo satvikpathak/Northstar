@@ -122,3 +122,32 @@ def test_the_per_ip_agent_limit_counts_an_ipv6_64_as_one_client(client, make_use
         res = client.post(f"/api/projects/{make_project(actor).id}/checkin", headers=actor.headers)
         codes.append(res.status_code)
     assert codes[0] != 429 and codes[1] == 429
+
+
+def test_guessing_from_one_address_does_not_lock_the_owner_out(client, student, monkeypatch):
+    """The strict per-account limit counts per (account, address): someone guessing a password from their
+    own address must not lock the real user (another address) out with 429. A looser per-account cap over
+    all addresses still stops guessing spread over many addresses."""
+    from app.api import auth as auth_api
+    from tests.conftest import PASSWORD
+
+    monkeypatch.setattr(get_settings(), "auth_rate_limit_email", 3)
+    monkeypatch.setattr(get_settings(), "auth_rate_limit_email_global", 5)
+    attacker = {"email": student.user.email, "password": "wrong-password"}
+
+    monkeypatch.setattr(auth_api, "client_ip", lambda request: "198.51.100.1")
+    assert [client.post("/api/auth/login", json=attacker).status_code for _ in range(4)] == [
+        401,
+        401,
+        401,
+        429,
+    ]
+
+    monkeypatch.setattr(auth_api, "client_ip", lambda request: "203.0.113.9")
+    owner = {"email": student.user.email, "password": PASSWORD}
+    assert client.post("/api/auth/login", json=owner).status_code == 200
+
+    # Spread over many addresses, the per-account cap (5 here) still applies.
+    for i, expected in enumerate([401, 429]):
+        monkeypatch.setattr(auth_api, "client_ip", lambda request, i=i: f"192.0.2.{i + 1}")
+        assert client.post("/api/auth/login", json=attacker).status_code == expected

@@ -59,13 +59,18 @@ def register(body: RegisterIn, request: Request, session: SessionDep) -> TokenOu
 @router.post("/login", response_model=TokenOut)
 def login(body: LoginIn, request: Request, session: SessionDep) -> TokenOut:
     settings = get_settings()
-    # Every attempt counts, before the password is checked: per address (spraying many accounts) and per
-    # account (guessing one password from many addresses). The counters live in the database (all instances).
+    # Every attempt counts, before the password is checked: per address (spraying many accounts), per account
+    # and address (guessing one password), and per account over all addresses with a looser cap (guessing
+    # from many addresses). A strict per-account limit alone would let anyone lock the owner out on purpose.
+    # The counters live in the database (all instances).
+    ip = client_ip(request)
+    window = settings.auth_rate_window_s
     enforce(
         session,
         [
-            ("login-ip", client_ip(request), settings.auth_rate_limit_ip, settings.auth_rate_window_s),
-            ("login-email", body.email, settings.auth_rate_limit_email, settings.auth_rate_window_s),
+            ("login-ip", ip, settings.auth_rate_limit_ip, window),
+            ("login-email-ip", f"{body.email} {ip}", settings.auth_rate_limit_email, window),
+            ("login-email", body.email, settings.auth_rate_limit_email_global, window),
         ],
     )
     user = session.exec(select(User).where(User.email == body.email)).first()
