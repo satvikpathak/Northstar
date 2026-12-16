@@ -36,6 +36,9 @@ def test_weighted_score_uses_weights_and_skips_na():
     ]
     assert weighted_score(assessed, CHECKLIST_ITEMS) == pytest.approx(83.3)
     assert weighted_score([], CHECKLIST_ITEMS) == 0.0
+    # an item from another stage marked missing must not drag the score down
+    stray = [{"item_id": "problem", "status": "met", "score": 1.0}, {"item_id": "tests", "status": "missing"}]
+    assert weighted_score(stray, CHECKLIST_ITEMS, {"problem", "data"}) == 100.0
 
 
 async def test_read_submission_chunks_text(session, project, submission):
@@ -146,3 +149,38 @@ async def test_assess_item_validation(session, project, submission, review):
     assert out.output["recorded"]["score"] == 0.0  # missing is always 0
     with pytest.raises(ToolError, match="no review in progress"):
         await assess.handler(ctx_for(session, project, "reviewer"), base)
+
+
+async def test_non_applicable_items_become_na_and_finalized_reviews_are_frozen(
+    session, project, submission, review
+):
+    assess = get_tool("assess_item")
+    ctx = rctx(session, project, review, submission)
+    out = await assess.handler(
+        ctx, {"item_id": "tests", "status": "missing", "score": 0, "evidence": "", "feedback": "No tests."}
+    )
+    assert out.output["recorded"]["status"] == "na" and "does not apply" in out.output["note"]
+    for item_id in ("problem", "data"):
+        await assess.handler(
+            ctx,
+            {
+                "item_id": item_id,
+                "status": "met",
+                "score": 1,
+                "evidence": "reviews are noisy",
+                "feedback": "ok",
+            },
+        )
+    args = {
+        "summary": "s",
+        "verdict": "Ready",
+        "strengths": [],
+        "next_actions": [],
+        "schedule_status": "unknown",
+    }
+    done = await get_tool("finalize_review").handler(ctx, args)
+    assert done.output["overall_score"] == 100.0
+    with pytest.raises(ToolError, match="already done"):
+        await assess.handler(
+            ctx, {"item_id": "data", "status": "missing", "score": 0, "evidence": "", "feedback": "x"}
+        )
