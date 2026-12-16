@@ -1,3 +1,5 @@
+/** Read-only scope document: feasibility gauge, objectives, in/out of scope, deliverables, metrics and risks. */
+
 import { CircleCheck, CircleX, Flag, ListChecks, PackageCheck, Ruler, ShieldAlert } from "lucide-react";
 import { Gauge } from "@/components/score-ring";
 import { Badge } from "@/components/ui/badge";

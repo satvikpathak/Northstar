@@ -1,5 +1,7 @@
 "use client";
 
+/** Hooks for the public landing data: stats and agents (no login needed). */
+
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 

@@ -5,6 +5,9 @@ PDF text carries "[page N]" markers (app.services.pdf); pasted text has none and
 A chunk is at most ``chunk_words`` words and, when a token counter is given, at most ``max_tokens`` model
 tokens: bge-small reads 512 tokens and fastembed silently truncates anything longer, so an over-long chunk
 is shrunk until it fits instead of losing its end.
+
+Called by: app.ml.evidence (index_submission) and app.agents.tools.evidence (keyword index).
+Calls: nothing in the app (pure Python).
 """
 
 from __future__ import annotations
@@ -125,6 +128,7 @@ def chunk_text(
         )
         if start + size >= len(words):
             break
+        # The overlap shrinks with a shrunk window (token limit), so no word is skipped between chunks.
         overlap = overlap_words * size // chunk_words if chunk_words else 0
         start += max(size - overlap, 1)
     return chunks

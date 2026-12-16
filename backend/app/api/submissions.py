@@ -1,4 +1,8 @@
-"""Submissions (PDF, GitHub repo, pasted text or a link) and the reviews the Progress Reviewer wrote."""
+"""Submissions (PDF, GitHub repo, pasted text or a link) and the reviews the Progress Reviewer wrote.
+
+Called by: the frontend submit form (components/reviews/submit-form.tsx) through app.main.
+Calls: app.services.pdf (PDF text), app.ml.refresh (evidence index), app.config, app.models.
+"""
 
 import re
 import uuid
@@ -21,7 +25,6 @@ router = APIRouter(prefix="/api", tags=["submissions"])
 
 # Browsers sometimes send PDFs as octet-stream; the %PDF- header check below still applies.
 PDF_CONTENT_TYPES = {"application/pdf", "application/x-pdf", "application/octet-stream"}
-MAX_TEXT_CHARS = 200_000
 PREVIEW_CHARS = 500
 CHUNK = 1024 * 1024
 
@@ -157,8 +160,9 @@ def create_submission(
     elif kind == "text":
         if not text or not text.strip():
             raise _422("kind=text needs non-empty text")
-        if len(text) > MAX_TEXT_CHARS:
-            raise _422(f"text is longer than {MAX_TEXT_CHARS} characters")
+        max_text = get_settings().max_text_chars
+        if len(text) > max_text:
+            raise _422(f"text is longer than {max_text} characters")
         sub.text = text.strip()
         sub.title = sub.title or "Text submission"
     else:  # url

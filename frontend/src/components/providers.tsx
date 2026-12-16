@@ -1,5 +1,7 @@
 "use client";
 
+/** Client providers for the whole app: theme, React Query client, auth and the toaster. */
+
 import * as React from "react";
 import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

@@ -1,4 +1,8 @@
-"""classify_project: run ProjectPilot's own trained neural networks on the project text."""
+"""classify_project: run ProjectPilot's own trained neural networks on the project text.
+
+Called by: the scope and datasets agents (tool classify_project).
+Calls: app.trained_models.service (get_trained_models), app.config.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +10,7 @@ import asyncio
 from typing import Any
 
 from app.agents.tools.registry import ToolContext, ToolError, ToolOutput, obj, string, tool
+from app.config import get_settings
 from app.trained_models.service import get_trained_models
 
 
@@ -29,11 +34,14 @@ async def classify_project(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput
     if len(text) < 3:
         raise ToolError("There is no project text to classify.")
     models = get_trained_models()
+    settings = get_settings()
     output: dict[str, Any] = {}
     for name in ("research_area", "task_types"):
         if models.available(name):
             try:
-                result = await asyncio.to_thread(models.classify, name, text[:8000], 5)
+                result = await asyncio.to_thread(
+                    models.classify, name, text[: settings.trained_models_max_chars]
+                )
             except Exception as exc:  # noqa: BLE001 - e.g. the embedding model cannot load
                 raise ToolError(
                     f"The trained models failed ({type(exc).__name__}); continue without them."

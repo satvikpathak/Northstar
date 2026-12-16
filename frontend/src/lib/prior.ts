@@ -1,3 +1,5 @@
+/** Formats the formula the API reports for a checklist prior. */
+
 import type { ChecklistPrior } from "@/lib/ml";
 
 const fmt = (n: number) => n.toFixed(2);

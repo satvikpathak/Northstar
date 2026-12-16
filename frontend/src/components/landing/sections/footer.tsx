@@ -1,3 +1,5 @@
+/** Landing page footer with the GitHub and reference links. */
+
 import { GITHUB_URL, REFERENCE_URL } from "./data";
 import styles from "./sections.module.css";
 
