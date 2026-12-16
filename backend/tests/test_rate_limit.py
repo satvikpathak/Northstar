@@ -88,10 +88,37 @@ def test_agent_runs_are_limited_per_ip_across_accounts(client, make_user, make_p
         project = make_project(actor)
         res = client.post(f"/api/projects/{project.id}/checkin", headers=actor.headers)
         codes.append(res.status_code)
-    assert codes[:2] != [429, 429] and codes[2] == 429
+    assert 429 not in codes[:2] and codes[2] == 429
 
 
 def test_agent_ip_limit_ignores_reads(client, student, project, monkeypatch):
     monkeypatch.setattr(get_settings(), "agent_run_rate_limit_ip", 1)
     for _ in range(3):
         assert client.get(f"/api/projects/{project.id}/chat", headers=student.headers).status_code == 200
+
+
+def test_ipv6_clients_share_a_bucket_per_64():
+    """One home or server gets a whole IPv6 /64: counting each address alone would give it 2^64 budgets."""
+    from app.services.rate_limit import ip_bucket
+
+    assert (
+        ip_bucket("2001:db8:1:2::1") == ip_bucket("2001:db8:1:2:ffff:ffff:ffff:fffe") == "2001:db8:1:2::/64"
+    )
+    assert ip_bucket("2001:db8:1:3::1") != ip_bucket("2001:db8:1:2::1")
+    assert ip_bucket("203.0.113.7") == "203.0.113.7"
+    assert ip_bucket("::ffff:203.0.113.7") == "203.0.113.7"
+    assert ip_bucket("unknown") == "unknown"
+
+
+def test_the_per_ip_agent_limit_counts_an_ipv6_64_as_one_client(client, make_user, make_project, monkeypatch):
+    from app.services import rate_limit
+
+    monkeypatch.setattr(get_settings(), "agent_run_rate_limit_ip", 1)
+    addresses = iter(["2001:db8:9:9::1", "2001:db8:9:9::2"])
+    monkeypatch.setattr(rate_limit, "client_ip_from_scope", lambda scope: next(addresses))
+    codes = []
+    for i in range(2):
+        actor = make_user(f"v6-{i}@x.edu")
+        res = client.post(f"/api/projects/{make_project(actor).id}/checkin", headers=actor.headers)
+        codes.append(res.status_code)
+    assert codes[0] != 429 and codes[1] == 429
