@@ -11,3 +11,6 @@ Dockerfile
 *.log
 *.tsbuildinfo
 .git
+.open-next
+.wrangler
+.dev.vars
