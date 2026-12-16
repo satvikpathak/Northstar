@@ -27,6 +27,7 @@ from app.agents.tools.project import project_state, resolve_checklist
 from app.agents.tools.registry import ToolContext, ToolError, get_tool, tool_definitions, validate_input
 from app.db import engine
 from app.models import AgentConfig, AgentRun, AgentStep, Project, Review, Submission, utcnow
+from app.services.usage_limits import budget_exceeded, global_budget_exceeded
 
 log = logging.getLogger(__name__)
 
@@ -313,6 +314,15 @@ class AgentRuntime:
         all_text: list[str] = []
 
         for turn in range(cfg.max_steps):
+            # The daily spend caps are checked before every model call, not only when a run starts, so a long
+            # run (or a delegated specialist) stops once the budget is used up instead of running past it.
+            problem = (
+                budget_exceeded(ctx.session, ctx.project.id)
+                if ctx.project is not None and ctx.project.id is not None
+                else global_budget_exceeded(ctx.session)
+            )
+            if problem is not None:
+                raise _RunFailed(problem.message)
             request: dict[str, Any] = {
                 "model": cfg.model,
                 "max_tokens": MAX_TOKENS,
