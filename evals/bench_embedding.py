@@ -62,12 +62,27 @@ def main() -> None:
         "cpus_available": cpus,
         "onnx_threads": s.embed_threads,
         "load_seconds": round(load_s, 2),
-        "rss_mb": {"python_baseline": base, "after_import": after_import, "after_model_load": after_load,
-                   "peak_after_batch": rss_mb("VmHWM")},
-        "batch": {"passages": len(passages), "mean_words": round(words, 1), "best_seconds": round(best, 3),
-                  "passages_per_second": round(len(passages) / best, 1)},
-        "single_query_ms": {"p50": round(lat[len(lat) // 2], 1), "p95": round(lat[int(len(lat) * 0.95) - 1], 1)},
-        "model_files_mb": round(sum(f.stat().st_size for f in Path(s.embed_cache_dir or "/opt/models").rglob("*") if f.is_file()) / 2**20, 1),
+        "rss_mb": {
+            "python_baseline": base,
+            "after_import": after_import,
+            "after_model_load": after_load,
+            "peak_after_batch": rss_mb("VmHWM"),
+        },
+        "batch": {
+            "passages": len(passages),
+            "mean_words": round(words, 1),
+            "best_seconds": round(best, 3),
+            "passages_per_second": round(len(passages) / best, 1),
+        },
+        "single_query_ms": {
+            "p50": round(lat[len(lat) // 2], 1),
+            "p95": round(lat[int(len(lat) * 0.95) - 1], 1),
+        },
+        "model_files_mb": round(
+            sum(f.stat().st_size for f in Path(s.embed_cache_dir or "/opt/models").rglob("*") if f.is_file())
+            / 2**20,
+            1,
+        ),
     }
     out = ROOT / "evals" / "results" / f"bench_{cpus}cpu.json"
     out.write_text(json.dumps(result, indent=1) + "\n")
