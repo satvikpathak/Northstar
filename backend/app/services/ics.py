@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
@@ -41,8 +42,11 @@ def _date(value: date) -> str:
     return value.strftime("%Y%m%d")
 
 
-def _uid_part(value: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_.-]", "-", value) or "x"
+def _uid_part(key: str) -> str:
+    """A UID-safe form of a milestone key that is distinct for distinct keys (unsafe keys are hashed)."""
+    if re.fullmatch(r"[A-Za-z0-9_.-]+", key):
+        return key
+    return "k" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
 
 
 def _description(milestone: Milestone) -> str:

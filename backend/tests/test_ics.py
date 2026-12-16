@@ -79,3 +79,29 @@ def test_build_calendar_all_day_events():
     assert "Download PlantVillage\\nand clean it" in description
     assert "On the critical path" in description
     assert any("Depends on: M1" in line and "Slack: 3 days" in line for line in lines)
+
+
+def test_uids_are_distinct_and_stable_for_unsafe_keys():
+    project = SimpleNamespace(id=1, title="P")
+
+    def ms(mid, key):
+        return SimpleNamespace(
+            id=mid,
+            key=key,
+            title=key,
+            description="",
+            deliverables=[],
+            depends_on=[],
+            effort_hours=0,
+            start_date=date(2026, 1, 1),
+            due_date=date(2026, 1, 2),
+            on_critical_path=False,
+            slack_days=0,
+            status="todo",
+        )
+
+    first = build_calendar(project, [ms(1, "A/B"), ms(2, "A-B")])
+    replanned = build_calendar(project, [ms(7, "A/B"), ms(8, "A-B")])  # new database ids
+    uids = [line for line in _unfold(first) if line.startswith("UID:")]
+    assert len(set(uids)) == 2
+    assert uids == [line for line in _unfold(replanned) if line.startswith("UID:")]

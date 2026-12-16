@@ -243,3 +243,22 @@ def test_plan_payload_tolerates_agent_number_formats():
     plan["milestones"][0]["extra_field_from_agent"] = "ignored"
     parsed = PlanPayload.model_validate(plan)
     assert (parsed.milestones[0].effort_hours, parsed.milestones[0].slack_days) == (13, 2)
+
+
+def test_a_proposal_decided_elsewhere_cannot_be_applied_again(session, student, project):
+    """Simulates the losing side of a race: the row was decided after this request loaded it."""
+    from sqlmodel import Session
+
+    from app.db import engine
+
+    proposal = _proposal(session, project, "plan", _plan())
+    with Session(engine) as other:
+        row = other.get(Proposal, proposal.id)
+        row.status = "rejected"
+        other.add(row)
+        other.commit()
+    assert proposal.status == "draft"  # stale copy, as a concurrent request would hold
+    with pytest.raises(HTTPException) as exc:
+        apply_proposal(session, proposal, student.user)
+    assert exc.value.status_code == 409
+    assert session.exec(select(Milestone)).all() == []

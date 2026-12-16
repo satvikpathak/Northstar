@@ -105,3 +105,37 @@ def test_overview_aggregates_every_project(
     assert empty["last_review"] is None and empty["last_review_score"] is None
 
     assert client.get("/api/faculty/overview", headers=admin.headers).status_code == 200
+
+
+def test_overview_picks_newest_review_by_time_not_id(client, session, student, faculty, project):
+    from datetime import UTC, datetime, timedelta
+
+    sub = Submission(project_id=project.id, kind="text", text="r")
+    session.add(sub)
+    session.commit()
+    now = datetime.now(UTC)
+    session.add(
+        Review(
+            project_id=project.id,
+            submission_id=sub.id,
+            checklist_id=1,
+            status="done",
+            overall_score=80.0,
+            created_at=now,
+        )
+    )
+    session.commit()
+    session.add(
+        Review(
+            project_id=project.id,
+            submission_id=sub.id,
+            checklist_id=1,
+            status="done",
+            overall_score=40.0,
+            created_at=now - timedelta(days=3),
+        )
+    )  # imported, older
+    session.commit()
+    row = client.get("/api/faculty/overview", headers=faculty.headers).json()[0]
+    detail = client.get(f"/api/projects/{project.id}", headers=student.headers).json()
+    assert row["last_review_score"] == detail["latest_review"]["overall_score"] == 80.0
