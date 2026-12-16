@@ -1,4 +1,4 @@
-# Render Blueprint for the Tessa API (https://render.com/docs/blueprint-spec).
+# Render Blueprint for the Northstar API (https://render.com/docs/blueprint-spec).
 # Created once from the Render Dashboard (New > Blueprint > this repo); see docs/DEPLOYMENT.md, "Owner steps".
 #
 # Free web service: 0.1 CPU, 512 MB RAM (measured peak of the API with the embedding model: 378 MiB), sleeps
@@ -9,7 +9,7 @@
 # after 30 days).
 services:
   - type: web
-    name: tessa-api            # URL: https://tessa-api.onrender.com
+    name: northstar-api            # URL: https://northstar-api.onrender.com
     runtime: docker
     plan: free
     region: singapore          # same region as the Neon database (aws-ap-southeast-1): several queries per request
