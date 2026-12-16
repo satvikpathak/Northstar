@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlmodel import Session, col, select
@@ -22,8 +22,8 @@ from app.models import (
 
 
 def today() -> date:
-    """Single place for "today" so tests can pin it."""
-    return date.today()
+    """Today's date in UTC (timestamps are stored in UTC). Single place so tests can pin it."""
+    return datetime.now(UTC).date()
 
 
 def resolve_checklist(

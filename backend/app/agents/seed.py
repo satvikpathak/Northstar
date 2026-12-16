@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from app.models import AgentConfig, utcnow
@@ -45,7 +46,11 @@ def ensure_agent_configs(session: Session) -> list[str]:
             session.add(_apply(AgentConfig(key=key, name=seed["name"], system_prompt=""), seed))
             inserted.append(key)
     if inserted:
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError:  # another process seeded the same rows at the same moment
+            session.rollback()
+            return []
     return inserted
 
 
