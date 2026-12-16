@@ -77,6 +77,13 @@ function ProjectRow({ p, i }: { p: ProjectSummary; i: number }) {
   );
 }
 
+/** "Priya Sharma" -> "Priya"; "Dr. Anil Mehta" -> "Dr. Mehta" (a title goes with the surname). */
+function shortName(name: string) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length > 1 && /^(dr|prof|mr|mrs|ms)\.?$/i.test(parts[0])) return `${parts[0]} ${parts[parts.length - 1]}`;
+  return parts[0];
+}
+
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -93,7 +100,7 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-10">
       <PageHeader
-        title={`${greeting()}, ${user?.name.split(" ")[0] ?? ""}`}
+        title={user ? `${greeting()}, ${shortName(user.name)}` : greeting()}
         description={
           projects.data
             ? `${list.length} project${list.length === 1 ? "" : "s"} · ${unread} unread nudge${unread === 1 ? "" : "s"}${atRisk ? ` · ${atRisk} need attention` : ""}`
