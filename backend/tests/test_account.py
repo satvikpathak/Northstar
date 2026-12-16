@@ -70,3 +70,23 @@ def test_delete_removes_me_and_my_projects_but_not_others(
 def test_last_admin_cannot_delete_themselves(client, admin):
     res = client.request("DELETE", "/api/account", json={"password": PASSWORD}, headers=admin.headers)
     assert res.status_code == 409
+
+
+def test_export_includes_my_agent_runs_in_a_teammates_project(
+    client, student, other_student, make_project, session
+):
+    """A run I started in someone else's project is mine (AgentRun.user_id); a teammate's run there is not."""
+    from app.models import AgentStep
+
+    theirs = make_project(other_student, title="Theirs")
+    session.add(ProjectMember(project_id=theirs.id, user_id=student.id))
+    mine = AgentRun(project_id=theirs.id, agent="mentor", user_id=student.id, task="my task", status="done")
+    other = AgentRun(project_id=theirs.id, agent="mentor", user_id=other_student.id, task="their task")
+    session.add_all([mine, other])
+    session.commit()
+    session.add_all([AgentStep(run_id=mine.id, idx=0, type="text", payload={"text": "my step"})])
+    session.commit()
+    data = client.get("/api/account/export", headers=student.headers).json()
+    assert [r["task"] for r in data["agent_runs_elsewhere"]] == ["my task"]
+    assert [s["run_id"] for s in data["agent_steps_elsewhere"]] == [mine.id]
+    assert "their task" not in str(data)
