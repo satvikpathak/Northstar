@@ -62,10 +62,15 @@ class FastEmbedEncoder:
                     from fastembed import TextEmbedding
 
                     kwargs = {"cache_dir": self._cache_dir, "threads": self._threads}
-                    try:  # the Docker image ships the model; never download at runtime when it is there
+                    try:  # the Docker image ships the model: load it from disk only
                         self._model = TextEmbedding(self.name, local_files_only=True, **kwargs)
-                    except Exception:  # noqa: BLE001 - not cached locally: download once (dev machines)
-                        log.info("Embedding model %s not cached; downloading", self.name)
+                    except Exception as exc:
+                        if not get_ml_settings().allow_model_download:
+                            raise RuntimeError(
+                                f"Embedding model {self.name} is not available locally "
+                                f"(cache_dir={self._cache_dir!r}) and ML_ALLOW_MODEL_DOWNLOAD is off: {exc}"
+                            ) from exc
+                        log.warning("Model %s not cached (%s); downloading (dev setting)", self.name, exc)
                         self._model = TextEmbedding(self.name, **kwargs)
                     self.dim = int(self._model.embedding_size)
         return self._model
