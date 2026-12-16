@@ -1,5 +1,31 @@
-"""The scripted Anthropic stand-in lives in ``app.agents.fake_llm`` (also used by ``LLM_FAKE=1``)."""
+"""The scripted Anthropic stand-in lives in ``app.agents.fake_llm`` (also used by ``LLM_FAKE=1``).
 
-from app.agents.fake_llm import FakeAnthropic, FakeMessages, FakeStream, text, thinking, tool_use, turn
+``client.messages.stream`` and ``client.beta.messages.stream`` share one script and one ``calls`` list;
+``paths`` records which of the two each call used ("messages" or "beta").
+"""
 
-__all__ = ["FakeAnthropic", "FakeMessages", "FakeStream", "text", "thinking", "tool_use", "turn"]
+from app.agents.fake_llm import (
+    FakeAnthropic,
+    FakeBetaMessages,
+    FakeMessages,
+    FakeStream,
+    fallback,
+    iteration,
+    text,
+    thinking,
+    tool_use,
+    turn,
+)
+
+__all__ = [
+    "FakeAnthropic",
+    "FakeBetaMessages",
+    "FakeMessages",
+    "FakeStream",
+    "fallback",
+    "iteration",
+    "text",
+    "thinking",
+    "tool_use",
+    "turn",
+]
