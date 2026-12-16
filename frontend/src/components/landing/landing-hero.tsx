@@ -123,31 +123,12 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
     };
 
     // --- scroll: dock the wordmark into the top-left logo -----------------------------------------------------------
-    // Flying dock grains must never cross page content: hide them below the top of the first section.
-    const firstSection = () => document.querySelector("main");
-    const updateClip = () => {
-      const top = firstSection()?.getBoundingClientRect().top ?? Infinity;
-      engine?.setClip(top >= window.innerHeight ? Infinity : top);
-    };
-    let clipRaf = 0;
-    let clipUntil = 0;
-    const followClip = () => {
-      // The section rises by a CSS transition, without scroll events: follow it every frame while it moves.
-      clipUntil = performance.now() + 1600;
-      if (clipRaf) return;
-      const tick = () => {
-        updateClip();
-        clipRaf = performance.now() < clipUntil ? requestAnimationFrame(tick) : 0;
-      };
-      clipRaf = requestAnimationFrame(tick);
-    };
     const applyDock = (next: boolean) => {
       if (next === docked) return;
       docked = next;
       root.dataset.docked = String(docked);
-      if (engine) engine.setDocked(docked);
+      if (engine) engine.setDocked(docked, root.dataset.instant === "true");
       else root.dataset.logo = docked ? "on" : "off";
-      followClip();
     };
     let ticking = false;
     const onScroll = () => {
@@ -157,7 +138,6 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         ticking = false;
         const y = window.scrollY;
         applyDock(docked ? y > PARTICLE_CONFIG.dock.leaveAt : y > PARTICLE_CONFIG.dock.enterAt);
-        updateClip();
         // The nav underlines the section whose top has passed the middle of the screen.
         let current: string | undefined;
         if (docked)
@@ -169,7 +149,6 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", updateClip);
 
     // In-page links (#how, #faculty...) and deep links: dock first, without the rise animation, so the browser
     // scrolls to where the section really is once the spacer has collapsed.
@@ -289,7 +268,6 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
           },
         });
         engine.setColor(intro ? INTRO_INK : ink);
-        updateClip();
         if (docked) engine.setDocked(true);
         else if (window.location.hash) jumpTo(window.location.hash, false);
       })().catch((err: unknown) => {
@@ -308,8 +286,6 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       html.style.overflowAnchor = prevAnchor;
       themeObserver.disconnect();
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", updateClip);
-      if (clipRaf) cancelAnimationFrame(clipRaf);
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("wheel", skip);
       window.removeEventListener("touchstart", skip);
