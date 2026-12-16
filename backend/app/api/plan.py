@@ -33,6 +33,10 @@ def update_milestone(
     for field in ("title", "start_date", "due_date", "status", "effort_hours", "deliverables"):
         if field in changes and changes[field] is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field} cannot be null")
+    if "title" in changes:
+        changes["title"] = changes["title"].strip()
+        if not changes["title"]:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "title must not be blank")
     if changes.get("description") is None:
         changes.pop("description", None)
     start = changes.get("start_date", milestone.start_date)

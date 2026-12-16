@@ -53,8 +53,8 @@ def extract_pdf_text(path: str | Path, max_chars: int = MAX_CHARS, max_pages: in
             room = max_chars - used
             if room > 0:
                 chunks.append(body[:room])
+                pages_done = number  # this page is partly kept
             truncated_reason = f"character limit of {max_chars} reached"
-            pages_done = number
             break
         chunks.append(body)
         used += len(body) + 2  # the blank line that joins chunks

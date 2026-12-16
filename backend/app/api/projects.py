@@ -221,6 +221,9 @@ def update_project(project: ProjectDep, body: ProjectUpdate, session: SessionDep
     for required in ("title", "idea", "start_date", "deadline", "team_size", "weekly_hours", "status"):
         if required in changes and changes[required] is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{required} cannot be null")
+    for optional_text in ("course", "domain"):
+        if optional_text in changes and changes[optional_text] is None:
+            changes[optional_text] = ""
     if "checklist_id" in changes:
         _check_checklist(session, changes["checklist_id"])
     start = changes.get("start_date", project.start_date)

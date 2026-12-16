@@ -58,3 +58,11 @@ def test_rejects_corrupt_and_encrypted_pdfs(tmp_path):
     writer.write(buffer)
     with pytest.raises(PdfExtractionError, match="password"):
         extract_pdf_text(_write(tmp_path, buffer.getvalue(), "locked.pdf"))
+
+
+def test_truncation_note_never_names_a_page_that_was_not_kept(tmp_path):
+    path = _write(tmp_path, make_pdf(["abc", "def", "ghi"]))
+    # "[page 1]\nabc" is 12 characters plus the 2-character joiner: no room left for page 2.
+    text = extract_pdf_text(path, max_chars=14)
+    assert "[page 2]" not in text
+    assert text.endswith("text kept up to page 1 of 3]")

@@ -388,7 +388,7 @@ def seed_demo(session: Session, today: date | None = None) -> bool:
     checklist = session.exec(select(Checklist).where(Checklist.slug == "capstone-default")).first()
     session.flush()
 
-    start = today - timedelta(weeks=6)
+    start = today - timedelta(weeks=6, days=today.weekday())  # a Monday, so due dates fall on Fridays
     project = Project(
         owner_id=users[Role.student].id,
         title="Crop Disease Detection from Leaf Images",

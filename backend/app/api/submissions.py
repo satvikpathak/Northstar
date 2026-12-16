@@ -18,7 +18,8 @@ from app.services.pdf import PdfExtractionError, extract_pdf_text
 
 router = APIRouter(prefix="/api", tags=["submissions"])
 
-PDF_CONTENT_TYPES = {"application/pdf", "application/x-pdf"}
+# Browsers sometimes send PDFs as octet-stream; the %PDF- header check below still applies.
+PDF_CONTENT_TYPES = {"application/pdf", "application/x-pdf", "application/octet-stream"}
 MAX_TEXT_CHARS = 200_000
 PREVIEW_CHARS = 500
 CHUNK = 1024 * 1024
@@ -156,7 +157,12 @@ def create_submission(
         sub.title = sub.title or sub.url[:200]
 
     session.add(sub)
-    session.commit()
+    try:
+        session.commit()
+    except Exception:
+        if sub.file_path:  # do not leave an orphaned upload behind
+            Path(sub.file_path).unlink(missing_ok=True)
+        raise
     session.refresh(sub)
     return submission_out(sub, full=True)
 

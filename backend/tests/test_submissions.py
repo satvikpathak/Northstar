@@ -42,6 +42,11 @@ def test_pdf_submission_rejects_wrong_type_bad_content_and_size(client, student,
     assert _post(client, project, student, {"kind": "pdf"}).status_code == 422  # no file
     wrong_type = _post(client, project, student, {"kind": "pdf"}, files(make_pdf(["x"]), "text/plain"))
     assert wrong_type.status_code == 415
+    octet = _post(
+        client, project, student, {"kind": "pdf"}, files(make_pdf(["x"]), "application/octet-stream")
+    )
+    assert octet.status_code == 201  # generic type is fine when the bytes are a PDF
+    _stored(project).unlink()  # keep the "nothing left on disk" check below meaningful
     not_pdf = _post(client, project, student, {"kind": "pdf"}, files(b"hello, I am a text file"))
     assert not_pdf.status_code == 415
     corrupt = _post(client, project, student, {"kind": "pdf"}, files(b"%PDF-1.4 broken"))
@@ -54,6 +59,10 @@ def test_pdf_submission_rejects_wrong_type_bad_content_and_size(client, student,
     # Nothing rejected was left on disk.
     upload_dir = Path(get_settings().upload_dir) / str(project.id)
     assert not upload_dir.exists() or list(upload_dir.iterdir()) == []
+
+
+def _stored(project):
+    return next((Path(get_settings().upload_dir) / str(project.id)).iterdir())
 
 
 def test_github_submission_validates_repo_url(client, student, project):

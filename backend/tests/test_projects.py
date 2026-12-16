@@ -159,8 +159,11 @@ def test_patch_project(client, student, project):
         "in_progress",
         "https://github.com/a/b",
     )
-    cleared = client.patch(f"/api/projects/{project.id}", json={"github_url": None}, headers=student.headers)
-    assert cleared.json()["github_url"] is None
+    cleared = client.patch(
+        f"/api/projects/{project.id}", json={"github_url": None, "course": None}, headers=student.headers
+    )
+    assert cleared.status_code == 200
+    assert (cleared.json()["github_url"], cleared.json()["course"]) == (None, "")
 
     url = f"/api/projects/{project.id}"
     assert client.patch(url, json={"deadline": "2025-12-01"}, headers=student.headers).status_code == 422
