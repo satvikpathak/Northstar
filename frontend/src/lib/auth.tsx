@@ -116,7 +116,8 @@ export function safeNext(next: string | null): string | null {
   if (typeof window !== "undefined") {
     try {
       const url = new URL(next, window.location.origin);
-      if (url.origin !== window.location.origin) return null;
+      // Dot segments can normalise to "//host" (e.g. "/a/..//evil.com"), which is protocol-relative.
+      if (url.origin !== window.location.origin || url.pathname.startsWith("//")) return null;
       return url.pathname + url.search + url.hash;
     } catch {
       return null;
