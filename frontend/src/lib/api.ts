@@ -1,6 +1,7 @@
 import { API_BASE, MOCK } from "./config";
 import { emitUnauthorized, getToken } from "./token";
 import { readAgentEvents } from "./sse";
+import { markRetrying, trackRequest } from "./waking";
 import type {
   AgentConfig,
   AgentConfigUpdate,
@@ -100,22 +101,79 @@ function errorMessage(status: number, body: unknown): string {
         })
         .join("; ");
   }
-  if (status === 0) return "Cannot reach the ProjectPilot API. Is the backend running?";
+  if (status === 0) return "Cannot reach the Northstar API. Is the backend running?";
   return `Request failed (${status})`;
+}
+
+/** How long a GET keeps retrying while the API wakes up (src/lib/waking.ts), and the longest single wait. */
+export const WAKE_GIVE_UP_MS = 90_000;
+const WAKE_MAX_WAIT_MS = 10_000;
+const WAKE_DEFAULT_WAIT_MS = 5_000;
+
+/** The wait before retrying a waking_up answer: its Retry-After (seconds), capped; 5 s when missing or invalid. */
+export function wakeDelayMs(retryAfter: string | null): number {
+  const seconds = Number(retryAfter);
+  if (!retryAfter || !Number.isFinite(seconds) || seconds <= 0) return WAKE_DEFAULT_WAIT_MS;
+  return Math.min(seconds * 1000, WAKE_MAX_WAIT_MS);
+}
+
+/** The edge answers 503 {code: "waking_up"} while the sleeping API starts; any other 503 is a real error. */
+async function isWakingUp(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const body: unknown = await res.clone().json();
+    return !!body && typeof body === "object" && (body as { code?: unknown }).code === "waking_up";
+  } catch {
+    return false;
+  }
+}
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException("Aborted", "AbortError"));
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 async function send(method: Method, path: string, opts: RequestOptions = {}): Promise<Response> {
   let res: Response;
+  const started = Date.now();
+  // Shows the "waking up" banner if the answer takes long (for a stream: until its first bytes arrive).
+  const done = trackRequest();
   try {
-    res = await fetch(buildUrl(path, opts.query), {
-      method,
-      headers: headers(opts),
-      body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
-      signal: opts.signal,
-    });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new ApiError(0, errorMessage(0, null));
+    for (;;) {
+      try {
+        res = await fetch(buildUrl(path, opts.query), {
+          method,
+          headers: headers(opts),
+          body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+          signal: opts.signal,
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") throw err;
+        throw new ApiError(0, errorMessage(0, null));
+      }
+      // Only reads are retried: repeating a write could apply it twice. A write gets the friendly message below.
+      if (method !== "GET" || !(await isWakingUp(res))) break;
+      const delay = wakeDelayMs(res.headers.get("Retry-After"));
+      if (Date.now() - started + delay > WAKE_GIVE_UP_MS) break;
+      const stop = markRetrying();
+      try {
+        await wait(delay, opts.signal);
+      } finally {
+        stop();
+      }
+    }
+  } finally {
+    done();
   }
   if (!res.ok) {
     let body: unknown = null;
@@ -203,6 +261,12 @@ function submissionForm(input: SubmissionInput): FormData {
 const p = (id: number | string) => `/projects/${id}`;
 
 export const api = {
+  // Bounded, so a hanging API cannot hold back UI that waits for the demo flag.
+  health: () =>
+    request<{ status: string; demo?: boolean; llm_fake?: boolean }>("GET", "/health", { signal: AbortSignal.timeout(4000) }),
+  /** Public landing facts, counted by the server (no sign-in). */
+  publicStats: () => request<PublicStats>("GET", "/public/stats", { signal: AbortSignal.timeout(6000) }),
+  publicAgents: () => request<PublicAgents>("GET", "/public/agents", { signal: AbortSignal.timeout(6000) }),
   auth: {
     login: (email: string, password: string) => request<AuthResponse>("POST", "/auth/login", { body: { email, password } }),
     register: (input: RegisterInput) => request<AuthResponse>("POST", "/auth/register", { body: input }),
@@ -303,4 +367,31 @@ export const api = {
 
 export function isApiError(err: unknown, status?: number): err is ApiError {
   return err instanceof ApiError && (status === undefined || err.status === status);
+}
+
+/** GET /api/public/stats: numbers for the landing page, counted by the server. `tests` is null when the build has
+ *  no generated test count. */
+export interface PublicStats {
+  tests: number | null;
+  tests_counted_at: string | null;
+  tools: number;
+  approval_tools: number;
+  checklist_items: number;
+  checklists: number;
+  runs_per_hour: number;
+}
+
+/** GET /api/public/agents: the enabled agents, in order (Mentor first). `example` is a sentence about a recent
+ *  real run, or null. */
+export interface PublicAgent {
+  key: string;
+  name: string;
+  tagline: string;
+  does: string;
+  approval: boolean;
+  example: string | null;
+}
+export interface PublicAgents {
+  count: number;
+  agents: PublicAgent[];
 }

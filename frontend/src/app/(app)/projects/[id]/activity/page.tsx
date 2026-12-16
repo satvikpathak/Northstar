@@ -18,6 +18,7 @@ import { api } from "@/lib/api";
 import { qk } from "@/lib/queries";
 import type { AgentRun } from "@/lib/types";
 import { durationBetween, formatDateTime, formatDuration, formatTokens, formatUsd, timeAgo, titleCase } from "@/lib/utils";
+import { startRouteProgress } from "@/lib/route-progress";
 
 /** Order runs newest first, with delegated children directly under their parent. */
 function nest(runs: AgentRun[]): { run: AgentRun; depth: number }[] {
@@ -95,7 +96,7 @@ export default function ActivityPage() {
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Agent runs</h2>
-            <p className="text-[13px] text-muted-foreground">Every run is traced step by step. Open one to see its timeline.</p>
+            <p className="text-[13px] text-muted-foreground">Every agent answer keeps its steps. Open one to see how it got there.</p>
           </div>
           <Select value={agent} onValueChange={setAgent}>
             <SelectTrigger className="w-full sm:w-48" aria-label="Filter by agent">
@@ -117,7 +118,7 @@ export default function ActivityPage() {
             title="No agent runs yet"
             description="Chat with the mentor or run a quick action from the overview to start."
             action={
-              <Link href={`/projects/${id}/mentor`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+              <Link prefetch={false} href={`/projects/${id}/mentor`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
                 Open the mentor
               </Link>
             }
@@ -147,9 +148,15 @@ export default function ActivityPage() {
                   role="link"
                   aria-label={`Open ${agentMeta(r.agent).name} run ${r.id}`}
                   className="cursor-pointer focus-visible:bg-muted/60 focus-visible:outline-none"
-                  onClick={() => router.push(`/runs/${r.id}`)}
+                  onClick={() => {
+                    startRouteProgress();
+                    router.push(`/runs/${r.id}`);
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") router.push(`/runs/${r.id}`);
+                    if (e.key === "Enter") {
+                      startRouteProgress();
+                      router.push(`/runs/${r.id}`);
+                    }
                   }}
                 >
                   <TableCell>

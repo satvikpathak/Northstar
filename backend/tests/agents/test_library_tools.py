@@ -3,6 +3,7 @@ import respx
 from sqlmodel import select
 
 from app.agents.tools.registry import ToolError, get_tool
+from app.ml.models import MLScore
 from app.models import DatasetCandidate, Paper
 
 from .conftest import ctx_for, pin
@@ -32,7 +33,11 @@ async def test_save_dataset_candidate_verifies_and_dedupes(session, project):
     assert second.output["action"] == "updated" and second.output["id"] == first.output["id"]
     rows = session.exec(select(DatasetCandidate).where(DatasetCandidate.project_id == project.id)).all()
     assert len(rows) == 1
-    assert rows[0].fit_score == 65 and rows[0].link_ok is True and rows[0].verified_at is not None
+    assert rows[0].link_ok is True and rows[0].verified_at is not None
+    # The stored fit_score is the hybrid ML score; the agent's own score is kept in the breakdown.
+    assert second.output["your_fit_score"] == 65 and second.output["fit_score"] == rows[0].fit_score
+    score = session.exec(select(MLScore).where(MLScore.owner_id == rows[0].id)).one()
+    assert score.inputs["llm_fit_score"] == 65 and rows[0].fit_score == round(100 * score.score)
 
 
 @respx.mock

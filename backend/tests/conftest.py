@@ -1,12 +1,15 @@
 import os
+import threading
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("ENVIRONMENT", "test")
 os.environ.setdefault("SCHEDULER_ENABLED", "false")
 os.environ.setdefault("SEED_DEMO", "false")
+os.environ.setdefault("ML_ENCODER", "hash")  # tests that need the real model build it
 os.environ.setdefault("JWT_SECRET", "test-only-secret-that-is-at-least-32-bytes-long")
 
 from datetime import date  # noqa: E402
+from pathlib import Path  # noqa: E402
 from typing import NamedTuple  # noqa: E402
 
 import pytest  # noqa: E402
@@ -38,6 +41,44 @@ def _fresh_db(tmp_path, monkeypatch):
     SQLModel.metadata.drop_all(engine)
     SQLModel.metadata.create_all(engine)
     monkeypatch.setattr(get_settings(), "upload_dir", str(tmp_path / "uploads"))
+    yield
+    _join_ml_background_threads()
+
+
+def _join_ml_background_threads(timeout_s: float = 10.0) -> None:
+    """Let the ML layer's detached threads (warm-up, refresh/indexing, deferred rescores) of this test finish.
+
+    They share the in-memory SQLite connection (StaticPool); one still writing when the next test drops and
+    recreates the tables can roll back that test's fixture rows. The ML pool's idle workers (``ml_<n>``) are
+    left alone: they never exit.
+    """
+    for thread in threading.enumerate():
+        if thread is threading.current_thread() or not thread.daemon:
+            continue
+        name = thread.name
+        if name.startswith("ml-") or "_rescore_when_ready" in name:
+            thread.join(timeout_s)
+
+
+@pytest.fixture(autouse=True)
+def _ml_background_inline(request, monkeypatch):
+    """Outside tests/ml, run the ML layer's background work (upload indexing, project refreshes) inline.
+
+    The tests share one in-memory SQLite connection (StaticPool); a detached ML thread using it at the same
+    time as the test can commit or roll back the test's own rows (a submission that vanishes, a fixture user
+    that cannot be refreshed). tests/ml covers the detached threads themselves and keeps them.
+    """
+    if "ml" in request.node.path.relative_to(Path(__file__).parent).parts[:-1]:
+        yield
+        return
+    import app.ml.refresh
+    import app.ml.warmup
+
+    def inline(fn, /, *args, detach: bool = False):
+        return fn(*args)
+
+    monkeypatch.setattr(app.ml.warmup, "run_when_ready", inline)
+    monkeypatch.setattr(app.ml.refresh, "run_when_ready", inline)
     yield
 
 

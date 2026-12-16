@@ -142,7 +142,8 @@ def apply_proposal(
         )
     raw = proposal.payload if payload_override is None else payload_override
     try:
-        payload = model.model_validate(raw)
+        # The student's edited payload is user input: unknown keys are refused (mass assignment).
+        payload = model.model_validate(raw, extra="forbid" if payload_override is not None else None)
     except ValidationError as exc:
         raise validation_422(exc) from None
 

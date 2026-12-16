@@ -2,7 +2,7 @@
 
 Where the weights come from (first match wins):
   1. TRAINED_MODELS_DIR, if set;
-  2. /opt/trained (the Docker image, filled at build time from TRAINED_MODELS_URL, or a compose volume);
+  2. /opt/trained (the Docker image copies training/artifacts there at build time; compose mounts it);
   3. training/artifacts in a repository checkout (local development).
 Each model has its own sub-folder with head.json + model.safetensors (+ summary.json for the Evaluation page;
 + the TF-IDF vocabulary and int8 word weights for wide & deep models, see head.py).
@@ -88,7 +88,9 @@ class TrainedModels:
             try:
                 self.heads[name] = TrainedHead(folder / name)
             except Exception as exc:  # noqa: BLE001 - a broken file must not take the API down
-                self.problems[name] = f"could not load: {type(exc).__name__}: {exc}"
+                # The reason only (it reaches every user); the details, with file paths, go to the log.
+                log.warning("Loading trained model %s failed: %s", name, exc)
+                self.problems[name] = f"could not load: {type(exc).__name__}"
         for name, problem in self.problems.items():
             log.warning("Trained model %s is unavailable (%s); the feature is hidden", name, problem)
 

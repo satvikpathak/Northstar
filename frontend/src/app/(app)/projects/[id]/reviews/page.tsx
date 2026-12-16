@@ -22,6 +22,7 @@ import { api } from "@/lib/api";
 import { qk, useProject } from "@/lib/queries";
 import type { Review, Submission, SubmissionInput } from "@/lib/types";
 import { formatDateTime, timeAgo, titleCase } from "@/lib/utils";
+import { startRouteProgress } from "@/lib/route-progress";
 
 const KIND_ICON = { pdf: FileText, github: GitBranch, text: ScrollText, url: GitBranch } as const;
 
@@ -29,7 +30,7 @@ function HistoryRow({ r, sub, projectId }: { r: Review; sub?: Submission; projec
   const Icon = sub ? (KIND_ICON[sub.kind] ?? FileText) : FileText;
   return (
     <li>
-      <Link
+      <Link prefetch={false}
         href={`/projects/${projectId}/reviews/${r.id}`}
         className="group flex items-center gap-3 rounded-lg p-2.5 transition-colors outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -47,6 +48,12 @@ function HistoryRow({ r, sub, projectId }: { r: Review; sub?: Submission; projec
             <Icon className="size-3.5 shrink-0" />
             <span className="truncate">{sub?.title || `Submission #${r.submission_id}`}</span>
             {sub?.stage && sub.stage !== "any" && <span>· {titleCase(sub.stage)}</span>}
+            {sub?.index_status === "indexing" && <Badge variant="info">Indexing</Badge>}
+            {(sub?.index_status === "failed" || sub?.index_status === "not_indexed") && (
+              <Badge variant="warning" title="The review will index it when it runs">
+                Not indexed yet
+              </Badge>
+            )}
           </p>
         </div>
         <span className="hidden shrink-0 text-xs text-muted-foreground sm:block" title={formatDateTime(r.created_at)}>
@@ -67,6 +74,8 @@ export default function ReviewsPage() {
   const submissions = useQuery({ queryKey: qk.submissions(id), queryFn: () => api.submissions.list(id) });
   const [uploading, setUploading] = React.useState(false);
   const submittedRef = React.useRef<number | null>(null);
+  // The finished review could not be looked up (network or API error): shown, never swallowed.
+  const [lookupError, setLookupError] = React.useState<unknown>(null);
 
   const runner = useRunAgent(id, {
     onDone: async (s) => {
@@ -79,16 +88,21 @@ export default function ReviewsPage() {
         const match =
           list.find((r) => runId != null && r.run_id === runId) ??
           [...list].filter((r) => sid != null && r.submission_id === sid).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-        if (match) router.push(`/projects/${id}/reviews/${match.id}`);
+        if (match) {
+          startRouteProgress();
+          router.push(`/projects/${id}/reviews/${match.id}`);
+        }
         else toast.warning("The reviewer finished without saving a report", { description: "Open the trace to see what happened." });
-      } catch {
-        /* the history list below still refreshes */
+      } catch (err) {
+        setLookupError(err);
+        toast.error("Could not open the review report", { description: err instanceof Error ? err.message : undefined });
       }
     },
   });
 
   async function handleSubmit(input: SubmissionInput, checklistId: number | null) {
     setUploading(true);
+    setLookupError(null);
     try {
       const sub = await api.submissions.create(id, input);
       submittedRef.current = sub.id;
@@ -114,9 +128,13 @@ export default function ReviewsPage() {
         </CardHeader>
         <CardContent>
           {project.isLoading ? (
-            <div className="grid gap-3">
+            // Same shape and height as the form (source tabs, upload box, four fields, button): no jump when it loads.
+            <div className="grid gap-3" aria-busy>
               <Skeleton className="h-9" />
               <Skeleton className="h-28" />
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-[62px]" />
+              ))}
               <Skeleton className="h-9" />
             </div>
           ) : project.data ? (
@@ -150,6 +168,17 @@ export default function ReviewsPage() {
             <CardDescription>{list.length ? `${list.length} review${list.length === 1 ? "" : "s"}, newest first` : "Reviews will appear here"}</CardDescription>
           </CardHeader>
           <CardContent>
+            {lookupError != null && (
+              <ErrorState
+                error={lookupError}
+                title="Couldn't open the review that just finished"
+                onRetry={() => {
+                  setLookupError(null);
+                  reviews.refetch();
+                }}
+                className="mb-3"
+              />
+            )}
             {reviews.isLoading ? (
               <div className="grid gap-2">
                 {Array.from({ length: 3 }).map((_, i) => (

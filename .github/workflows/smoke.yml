@@ -1,0 +1,26 @@
+# Manual smoke test of the live site, e.g. after Render finished deploying a new API commit
+# (Actions -> Smoke -> Run workflow; give the commit to check that Render serves it). Read-only: it changes nothing.
+name: Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_commit:
+        description: "Commit the API should be serving (optional; full or 12-character SHA)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Smoke test
+        env:
+          EDGE_SECRET: ${{ secrets.EDGE_SECRET }}
+          API_COMMIT: ${{ inputs.api_commit }}
+        run: deploy/smoke.sh "${{ vars.PUBLIC_URL }}" "${{ vars.API_ORIGIN_URL }}" "$API_COMMIT"

@@ -78,8 +78,8 @@ export function PlanProposalReview({
                 )}
                 <span className="text-xs text-muted-foreground">{timeAgo(proposal.created_at)}</span>
                 {proposal.run_id && (
-                  <Link href={`/runs/${proposal.run_id}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                    Run #{proposal.run_id} <ExternalLink className="size-3" />
+                  <Link prefetch={false} href={`/runs/${proposal.run_id}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                    How it was made <ExternalLink className="size-3" />
                   </Link>
                 )}
               </div>

@@ -38,7 +38,10 @@ def set_model(session, key, model):
 
 
 def bad_request(message):
-    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    # The SDK numbers every attempt; 0 is the first (a definite rejection).
+    request = httpx.Request(
+        "POST", "https://api.anthropic.com/v1/messages", headers={"x-stainless-retry-count": "0"}
+    )
     response = httpx.Response(400, request=request)
     return anthropic.BadRequestError(message, response=response, body={"error": {"message": message}})
 

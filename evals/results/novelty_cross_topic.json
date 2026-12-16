@@ -1,0 +1,158 @@
+{
+ "task": "Closeness s = mean(max sim, top-3 mean sim) of each idea against (a) its own relevant papers (existing close work: expect Low novelty) and (b) the same number of papers from other ideas (no close work: expect High novelty).",
+ "on_topic_closeness": {
+  "min": 0.7752,
+  "mean": 0.8374,
+  "max": 0.9129
+ },
+ "off_topic_closeness": {
+  "min": 0.6461,
+  "mean": 0.6939,
+  "max": 0.7463
+ },
+ "auc_on_vs_off": 1.0,
+ "thresholds": {
+  "low_at": 0.825,
+  "high_below": 0.74
+ },
+ "band_accuracy": 0.6875,
+ "band_accuracy_note": "Cross-topic sanity check with the configured thresholds; not the calibration.",
+ "per_idea": [
+  {
+   "idea": "sentiment-reviews",
+   "on_topic": {
+    "band": "Medium",
+    "score": 22,
+    "closeness": 0.7752,
+    "max_similarity": 0.7814,
+    "top_k_mean": 0.769
+   },
+   "off_topic": {
+    "band": "High",
+    "score": 33,
+    "closeness": 0.6706,
+    "max_similarity": 0.6819,
+    "top_k_mean": 0.6592
+   }
+  },
+  {
+   "idea": "plant-disease",
+   "on_topic": {
+    "band": "Low",
+    "score": 9,
+    "closeness": 0.9129,
+    "max_similarity": 0.9258,
+    "top_k_mean": 0.9
+   },
+   "off_topic": {
+    "band": "High",
+    "score": 32,
+    "closeness": 0.6828,
+    "max_similarity": 0.6892,
+    "top_k_mean": 0.6764
+   }
+  },
+  {
+   "idea": "speech-emotion",
+   "on_topic": {
+    "band": "Low",
+    "score": 15,
+    "closeness": 0.8514,
+    "max_similarity": 0.8527,
+    "top_k_mean": 0.8501
+   },
+   "off_topic": {
+    "band": "High",
+    "score": 26,
+    "closeness": 0.7394,
+    "max_similarity": 0.7489,
+    "top_k_mean": 0.73
+   }
+  },
+  {
+   "idea": "fake-news",
+   "on_topic": {
+    "band": "Low",
+    "score": 15,
+    "closeness": 0.8537,
+    "max_similarity": 0.8644,
+    "top_k_mean": 0.843
+   },
+   "off_topic": {
+    "band": "High",
+    "score": 30,
+    "closeness": 0.6964,
+    "max_similarity": 0.7013,
+    "top_k_mean": 0.6916
+   }
+  },
+  {
+   "idea": "chest-xray",
+   "on_topic": {
+    "band": "Low",
+    "score": 15,
+    "closeness": 0.853,
+    "max_similarity": 0.8691,
+    "top_k_mean": 0.8369
+   },
+   "off_topic": {
+    "band": "High",
+    "score": 32,
+    "closeness": 0.681,
+    "max_similarity": 0.6842,
+    "top_k_mean": 0.6779
+   }
+  },
+  {
+   "idea": "sign-language",
+   "on_topic": {
+    "band": "Medium",
+    "score": 18,
+    "closeness": 0.8159,
+    "max_similarity": 0.8231,
+    "top_k_mean": 0.8086
+   },
+   "off_topic": {
+    "band": "High",
+    "score": 31,
+    "closeness": 0.6889,
+    "max_similarity": 0.697,
+    "top_k_mean": 0.6807
+   }
+  },
+  {
+   "idea": "paper-summarization",
+   "on_topic": {
+    "band": "Medium",
+    "score": 18,
+    "closeness": 0.8153,
+    "max_similarity": 0.8257,
+    "top_k_mean": 0.8048
+   },
+   "off_topic": {
+    "band": "High",
+    "score": 35,
+    "closeness": 0.6461,
+    "max_similarity": 0.6608,
+    "top_k_mean": 0.6315
+   }
+  },
+  {
+   "idea": "toxic-comments",
+   "on_topic": {
+    "band": "Medium",
+    "score": 18,
+    "closeness": 0.8217,
+    "max_similarity": 0.8335,
+    "top_k_mean": 0.81
+   },
+   "off_topic": {
+    "band": "Medium",
+    "score": 25,
+    "closeness": 0.7463,
+    "max_similarity": 0.7527,
+    "top_k_mean": 0.7399
+   }
+  }
+ ]
+}
