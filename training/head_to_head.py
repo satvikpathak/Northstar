@@ -7,7 +7,9 @@ Design, fixed before the run:
     only papers whose primary category is one of the 146 labels.
   * System prompt: the task plus the 146 label ids and names, cached (cache_control), so each request only
     adds the paper's title and abstract.
-  * Output: strict JSON via structured outputs, {"top3": [three label ids, most likely first]}.
+  * Output: strict JSON via structured outputs, {"top3": [three label ids, most likely first]}. A first launch
+    with the 146 ids as a JSON-schema enum was aborted by the up-front estimate ($1.588 > $1.50) before any
+    message was sent; the enum was dropped (ids stay listed in the prompt, an unknown id counts as wrong).
   * effort "low", max_tokens 600, no retries (max_retries=0), no fallback model; every request id is logged.
   * Spend cap $1.50, enforced here: the free count_tokens endpoint gives the exact input size first and the
     run aborts if the estimate exceeds the cap; during the run, a request is only sent if the money already
@@ -62,9 +64,9 @@ def system_prompt(labels: list[dict]) -> str:
 def output_schema(labels: list[dict]) -> dict:
     return {
         "type": "object",
-        "properties": {
-            "top3": {"type": "array", "items": {"type": "string", "enum": [x["code"] for x in labels]}}
-        },
+        # ids as plain strings: an enum would repeat all 146 ids in every request (about 1,500 more tokens);
+        # an id outside the list simply scores as wrong
+        "properties": {"top3": {"type": "array", "items": {"type": "string"}}},
         "required": ["top3"],
         "additionalProperties": False,
     }
