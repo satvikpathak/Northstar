@@ -29,15 +29,17 @@ export interface RegisterInput {
   invite_code?: string;
 }
 
-/** `next_milestone` shape is not pinned down by API.md; accept an object or a plain title. */
-export type NextMilestone = { id?: number; key?: string; title: string; due_date?: string } | string | null;
+/** `GET /projects` and `GET /projects/{id}`: `{id, key, title, due_date, status}`; a plain title is tolerated. */
+export type NextMilestone = { id?: number; key?: string; title: string; due_date?: string; status?: string } | string | null;
 
 export interface ProjectSummary {
   id: number;
+  owner_id?: number;
   title: string;
   course: string;
   status: ProjectStatus;
   health: Health;
+  start_date?: string;
   deadline: string;
   progress_pct: number;
   next_milestone: NextMilestone;
@@ -178,6 +180,8 @@ export interface Checklist {
   description: string;
   items: ChecklistItem[];
   is_default: boolean;
+  /** Edited through the API: the YAML seeder never overwrites it. */
+  customized?: boolean;
   updated_at: string;
 }
 
@@ -190,6 +194,7 @@ export interface ChecklistInput {
 
 export type SubmissionKind = "pdf" | "github" | "text" | "url";
 
+/** Lists carry `text_preview` (first 500 chars); `text` is only on create and on the single GET. */
 export interface Submission {
   id: number;
   project_id: number;
@@ -197,9 +202,11 @@ export interface Submission {
   stage: string;
   kind: SubmissionKind;
   title: string;
-  file_path: string | null;
   url: string | null;
-  text: string;
+  has_file: boolean;
+  text_chars: number;
+  text_preview: string;
+  text?: string;
   created_by: number | null;
   created_at: string;
 }
@@ -292,7 +299,18 @@ export interface Nudge {
   created_at: string;
 }
 
+export interface ChecklistBrief {
+  id: number;
+  slug: string;
+  name: string;
+}
+
 export interface ProjectDetail extends Project {
+  progress_pct: number;
+  next_milestone: NextMilestone;
+  owner: User;
+  members: User[];
+  checklist: ChecklistBrief | null;
   scope: ScopeVersion | null;
   milestones: Milestone[];
   datasets: DatasetCandidate[];
@@ -339,17 +357,23 @@ export interface AgentRun {
   input_tokens: number;
   output_tokens: number;
   cache_read_tokens: number;
+  cache_write_tokens?: number;
   cost_usd: number;
   error: string | null;
   started_at: string;
   finished_at: string | null;
+  duration_ms?: number | null;
+  child_run_ids?: number[];
+  /** This run plus every delegated descendant. */
+  total_cost_usd?: number;
+  total_tokens?: number;
 }
 
 export type StepType = "thinking" | "text" | "tool_call" | "tool_result" | "delegate" | "proposal" | "error";
 
 export interface AgentStep {
   id: number;
-  run_id: number;
+  run_id?: number;
   idx: number;
   type: StepType;
   tool: string | null;
@@ -377,7 +401,7 @@ export interface RunsResponse {
 
 export interface ChatMessage {
   id: number;
-  project_id: number;
+  project_id?: number;
   role: "user" | "assistant";
   content: string;
   agent: string | null;
@@ -385,18 +409,27 @@ export interface ChatMessage {
   created_at: string;
 }
 
+/** `GET /faculty/overview` row (docs/API.md "Lane A notes"). */
 export interface FacultyProjectRow {
   id: number;
   title: string;
   course: string;
+  owner: User;
+  team_size: number;
+  member_count: number;
   status: ProjectStatus;
   health: Health;
-  progress_pct: number;
+  start_date: string;
   deadline: string;
+  progress_pct: number;
+  next_milestone: NextMilestone;
+  open_nudges: number;
+  pending_proposals: number;
+  last_review: { id: number; overall_score: number; verdict: string; created_at: string } | null;
   last_review_score: number | null;
+  runs_count: number;
   runs_cost_usd: number;
-  team: string[];
-  open_nudges?: number;
+  last_checkin_at: string | null;
 }
 
 export interface UsageByAgent {
@@ -410,31 +443,40 @@ export interface UsageByAgent {
 export interface UsageByDay {
   day: string;
   agent: string;
+  runs?: number;
   input_tokens: number;
   output_tokens: number;
   cost_usd: number;
 }
 
 export interface UsageStats {
+  days?: number;
   by_agent: UsageByAgent[];
   by_day: UsageByDay[];
+  totals?: Omit<UsageByAgent, "agent">;
 }
 
 /* ---------- SSE (docs/ARCHITECTURE.md "SSE event contract") ---------- */
 
+/** The backend tags every event with the run it belongs to; older servers may not, so both are optional. */
+export interface EventTag {
+  run_id?: number;
+  agent?: string;
+}
+
 export type AgentEvent =
-  | { type: "run_started"; data: { run_id: number; agent: string; model: string } }
-  | { type: "thinking"; data: { text: string } }
-  | { type: "text"; data: { delta: string } }
-  | { type: "tool_call"; data: { step_id: number | string; tool: string; input: Record<string, unknown> } }
+  | { type: "run_started"; data: { run_id: number; agent: string; model: string; parent_run_id?: number | null; review_id?: number } }
+  | { type: "thinking"; data: EventTag & { text: string } }
+  | { type: "text"; data: EventTag & { delta: string } }
+  | { type: "tool_call"; data: EventTag & { step_id: number | string; tool: string; input: Record<string, unknown> } }
   | {
       type: "tool_result";
-      data: { step_id: number | string; tool: string; ok: boolean; summary: string; output?: unknown; latency_ms?: number };
+      data: EventTag & { step_id: number | string; tool: string; ok: boolean; summary: string; output?: unknown; latency_ms?: number };
     }
-  | { type: "delegate"; data: { to_agent: string; task: string; child_run_id: number } }
-  | { type: "proposal"; data: { proposal_id: number; kind: "scope" | "plan"; title: string } }
-  | { type: "usage"; data: { input_tokens: number; output_tokens: number; cost_usd: number } }
-  | { type: "run_finished"; data: { run_id: number; status: RunStatus; final_text: string } }
-  | { type: "error"; data: { message: string } };
+  | { type: "delegate"; data: EventTag & { to_agent: string; task: string; child_run_id: number } }
+  | { type: "proposal"; data: EventTag & { proposal_id: number; kind: "scope" | "plan"; title: string } }
+  | { type: "usage"; data: EventTag & { input_tokens: number; output_tokens: number; cost_usd: number } }
+  | { type: "run_finished"; data: EventTag & { run_id: number; status: RunStatus; final_text: string; error?: string | null } }
+  | { type: "error"; data: EventTag & { message: string } };
 
 export type AgentEventType = AgentEvent["type"];
