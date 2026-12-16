@@ -23,7 +23,8 @@ export type TraceItem =
     }
   | { kind: "delegate"; id: string; toAgent: string; task: string; childRunId: number | null; child: RunNode | null }
   | { kind: "proposal"; id: string; proposalId: number; proposalKind: "scope" | "plan"; title: string }
-  | { kind: "error"; id: string; message: string };
+  | { kind: "error"; id: string; message: string }
+  | { kind: "fallback"; id: string; fromModel: string; toModel: string; category: string | null; sticky: boolean };
 
 export interface Usage {
   input_tokens: number;
@@ -171,6 +172,10 @@ export class TraceBuilder {
       case "error":
         cur.items.push({ kind: "error", id: nid(), message: ev.data.message });
         break;
+      case "fallback":
+        cur.items.push({ kind: "fallback", id: nid(), fromModel: ev.data.from_model, toModel: ev.data.to_model, category: ev.data.category ?? null, sticky: !!ev.data.sticky });
+        if (ev.data.to_model) cur.model = ev.data.to_model;
+        break;
     }
   }
 
@@ -306,6 +311,16 @@ export function runFromSteps(run: AgentRun, steps: AgentStep[]): RunNode {
         break;
       case "error":
         node.items.push({ kind: "error", id, message: str(p.message ?? p.error) });
+        break;
+      case "fallback":
+        node.items.push({
+          kind: "fallback",
+          id,
+          fromModel: str(p.from_model),
+          toModel: str(p.to_model),
+          category: typeof p.category === "string" ? p.category : null,
+          sticky: p.sticky === true,
+        });
         break;
     }
   }

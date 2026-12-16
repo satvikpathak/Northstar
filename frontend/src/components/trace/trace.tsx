@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Brain, Check, ChevronRight, CornerDownRight, ExternalLink, LoaderCircle, AlertTriangle, Wrench, X } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Brain, Check, ChevronRight, CornerDownRight, ExternalLink, LoaderCircle, Wrench, X } from "lucide-react";
 import { AgentAvatar } from "@/components/agent-badge";
 import { Markdown } from "@/components/markdown";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -176,6 +176,22 @@ export function Trace({
             ) : (
               <div key={item.id} className="rounded-lg border p-2.5 text-xs">
                 {item.proposalKind} proposal #{item.proposalId}: {item.title}
+              </div>
+            );
+          case "fallback":
+            return (
+              <div key={item.id} className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-300">
+                <ArrowRightLeft className="mt-px size-3.5 shrink-0" />
+                <span>
+                  {item.sticky ? "Continued on " : "Switched to "}
+                  <span className="font-mono">{item.toModel || "a fallback model"}</span>
+                  {item.fromModel && (
+                    <>
+                      {" "}from <span className="font-mono">{item.fromModel}</span>
+                    </>
+                  )}
+                  {item.sticky ? " after an earlier refusal fallback." : ` because the model declined${item.category ? ` (${item.category})` : ""}.`}
+                </span>
               </div>
             );
           case "error":

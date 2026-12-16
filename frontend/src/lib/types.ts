@@ -369,7 +369,7 @@ export interface AgentRun {
   total_tokens?: number;
 }
 
-export type StepType = "thinking" | "text" | "tool_call" | "tool_result" | "delegate" | "proposal" | "error";
+export type StepType = "thinking" | "text" | "tool_call" | "tool_result" | "delegate" | "proposal" | "error" | "fallback";
 
 export interface AgentStep {
   id: number;
@@ -477,6 +477,8 @@ export type AgentEvent =
   | { type: "proposal"; data: EventTag & { proposal_id: number; kind: "scope" | "plan"; title: string } }
   | { type: "usage"; data: EventTag & { input_tokens: number; output_tokens: number; cost_usd: number } }
   | { type: "run_finished"; data: EventTag & { run_id: number; status: RunStatus; final_text: string; error?: string | null } }
-  | { type: "error"; data: EventTag & { message: string } };
+  | { type: "error"; data: EventTag & { message: string } }
+  /** A refusal moved the turn to a fallback model (`sticky`: routed there directly after an earlier fallback). */
+  | { type: "fallback"; data: EventTag & { from_model: string; to_model: string; category: string | null; sticky?: boolean } };
 
 export type AgentEventType = AgentEvent["type"];
