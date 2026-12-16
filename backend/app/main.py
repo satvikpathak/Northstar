@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import asyncio
 import logging
 import os
 import time
@@ -13,7 +14,7 @@ from sqlalchemy import text
 from sqlmodel import Session
 
 from app.agents import fake_llm, llm
-from app.agents.runtime import fail_interrupted_runs
+from app.agents.runtime import fail_interrupted_runs, sweep_interrupted
 from app.agents.schema import upgrade_agent_tables
 from app.agents.seed import ensure_agent_configs
 from app.api import (
@@ -60,6 +61,19 @@ def bootstrap_database(current: Settings) -> None:
             ensure_agent_configs(session)
 
 
+SWEEP_INTERVAL_S = 300
+
+
+async def sweep_interrupted_forever(grace_s: int) -> None:
+    """Every few minutes, close runs a crashed instance left running (see sweep_interrupted)."""
+    while True:
+        await asyncio.sleep(SWEEP_INTERVAL_S)
+        try:
+            await asyncio.to_thread(sweep_interrupted, grace_s)
+        except Exception:  # a database hiccup must not end the loop
+            log.exception("Sweeping interrupted runs failed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     current = get_settings()
@@ -70,7 +84,16 @@ async def lifespan(app: FastAPI):
     bootstrap_database(current)
     fake_llm.install_from_env(get_settings().is_production)  # LLM_FAKE=1: scripted model, test/demo only
     start_scheduler(settings)
+    # With a grace of 0 the start-up sweep already closed everything; with a grace, orphans younger than it
+    # (a crash and restart) are closed once they age past it.
+    sweeper = (
+        asyncio.create_task(sweep_interrupted_forever(current.interrupted_run_grace_s))
+        if current.interrupted_run_grace_s > 0
+        else None
+    )
     yield
+    if sweeper is not None:
+        sweeper.cancel()
     shutdown_scheduler()
 
 

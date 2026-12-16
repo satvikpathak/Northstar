@@ -15,7 +15,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from app.agents import llm
 from app.agents.pricing import ALLOWED_MODELS
-from app.agents.runtime import AgentRuntime
+from app.agents.runtime import LIVE_REVIEWS, AgentRuntime
 from app.agents.seed import EFFORTS, load_seed_agents, reset_agent
 from app.agents.tools.project import resolve_checklist
 from app.agents.tools.registry import all_tools, list_tools
@@ -336,6 +336,7 @@ async def review_submission(
 
     async def events() -> AsyncIterator[dict[str, Any]]:
         top_run: int | None = None
+        LIVE_REVIEWS.add(review_id)
         try:
             async for event in runtime.run(
                 "reviewer", project_id=project_id, task=task, trigger="review", extra=extra, user_id=user.id
@@ -351,6 +352,7 @@ async def review_submission(
                             db.commit()
                 yield event
         finally:
+            LIVE_REVIEWS.discard(review_id)
             with Session(engine) as db:
                 row = db.get(Review, review_id)
                 if row is not None and row.status == "running":
