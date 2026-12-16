@@ -147,7 +147,9 @@ export const PARTICLE_CONFIG = {
      *  shears the word). */
     stagger: 0,
     /** Small per-grain jitter mid-way, px at the reference width (zero at both ends), so it reads as dust. */
-    jitter: 1.5,
+    jitter: 3,
+    /** Opacity of the dust grains drawn over the moving word (the word itself stays solid). */
+    dust: 0.55,
     /** Grains per device pixel of logo area kept in the small logo (the rest fade on the way): dense enough to read
      *  as the black wordmark with a fine dust texture. */
     logoDensity: 1.6,

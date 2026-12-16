@@ -61,9 +61,9 @@ test.describe("landing scroll", () => {
       await page.keyboard.press("Escape"); // skip the intro
       await page.waitForTimeout(1200);
       let worst = { max: 0, vh: size.height, docked: false, y: 0 };
-      // Start once the dock is done (1.1 screens): before that the word is canvas grains on their way to the logo,
+      // Start once the dock is done (0.65 screens): before that the word is canvas grains on their way to the logo,
       // which this DOM measure cannot see (the dock itself is checked in the next test).
-      for (let f = 1.15; ; f += 0.25) {
+      for (let f = 0.7; ; f += 0.25) {
         const y = Math.round(f * size.height);
         await page.evaluate((top) => window.scrollTo(0, top), y);
         await page.waitForTimeout(400); // the scroll-linked state follows on the next frame
@@ -87,13 +87,13 @@ test.describe("landing scroll", () => {
         const r = document.querySelector<HTMLElement>("[data-docked]")!;
         return { docked: r.dataset.docked, logo: r.dataset.logo, pin: Number(r.style.getPropertyValue("--pin")) };
       });
-    await page.evaluate(() => window.scrollTo(0, innerHeight * 0.55));
+    await page.evaluate(() => window.scrollTo(0, innerHeight * 0.33));
     await page.waitForTimeout(400);
     let s = await state();
     expect(s.docked).toBe("false");
     expect(s.pin).toBeGreaterThan(0.4);
     expect(s.pin).toBeLessThan(0.6);
-    await page.evaluate(() => window.scrollTo(0, innerHeight * 1.2));
+    await page.evaluate(() => window.scrollTo(0, innerHeight * 0.7));
     await page.waitForTimeout(400);
     s = await state();
     expect(s.docked).toBe("true");

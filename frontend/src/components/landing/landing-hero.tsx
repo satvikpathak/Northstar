@@ -43,9 +43,9 @@ function supportsWebGL2(): boolean {
 
 /** The dock is scrubbed over this many viewport heights of scroll (the hero stays pinned meanwhile); then the pin
  *  releases and section 01 comes up at normal scroll speed. Must match .spacer in landing.module.css. */
-const HERO_PIN = 1.1;
-// The first section starts rising at 0.4 of a screen of scroll (under the grains, which draw above it), so when the
-// dock is done it is already most of the way up; the page never sits empty. .spacer = 100svh + 40vh.
+const HERO_PIN = 0.65;
+// Section 01 follows the hero almost at once (.spacer = 100svh + 5vh) and rises under the travelling word (the canvas
+// draws above it), so the screen is never near-empty during or after the dock.
 
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -172,8 +172,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         applyDock(pin);
         // The copy and the bottom row scroll away at normal speed (as if in the page flow) and fade on the way.
         setVar("--pin", pin.toFixed(4));
-        setVar("--scroll", String(Math.round(y)));
-        root.dataset.heroOut = String(pin >= 0.14);
+        root.dataset.heroOut = String(pin >= 0.4);
         // The nav underlines the section whose top has passed the middle of the screen.
         let current: string | undefined;
         if (docked)
