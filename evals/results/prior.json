@@ -1,0 +1,89 @@
+{
+ "task": "Predict met / partial / missing for 6 items x 6 synthetic reports (36 labels) from signal = 0.5 * rescaled best-chunk similarity + 0.5 * keyword coverage, with two thresholds.",
+ "labels": {
+  "likely_met": 15,
+  "unclear": 10,
+  "likely_missing": 11
+ },
+ "majority_baseline": {
+  "label": "likely_met",
+  "accuracy": 0.4167,
+  "macro_f1": 0.1961
+ },
+ "leave_one_submission_out": {
+  "signal (similarity + coverage)": {
+   "accuracy": 0.6389,
+   "macro_f1": 0.6255,
+   "confusion": {
+    "likely_met": {
+     "likely_met": 11,
+     "unclear": 3,
+     "likely_missing": 1
+    },
+    "unclear": {
+     "likely_met": 2,
+     "unclear": 5,
+     "likely_missing": 3
+    },
+    "likely_missing": {
+     "likely_met": 0,
+     "unclear": 4,
+     "likely_missing": 7
+    }
+   }
+  },
+  "similarity only": {
+   "accuracy": 0.6111,
+   "macro_f1": 0.574,
+   "confusion": {
+    "likely_met": {
+     "likely_met": 12,
+     "unclear": 1,
+     "likely_missing": 2
+    },
+    "unclear": {
+     "likely_met": 5,
+     "unclear": 3,
+     "likely_missing": 2
+    },
+    "likely_missing": {
+     "likely_met": 3,
+     "unclear": 1,
+     "likely_missing": 7
+    }
+   }
+  },
+  "keyword coverage only": {
+   "accuracy": 0.6944,
+   "macro_f1": 0.6919,
+   "confusion": {
+    "likely_met": {
+     "likely_met": 10,
+     "unclear": 4,
+     "likely_missing": 1
+    },
+    "unclear": {
+     "likely_met": 5,
+     "unclear": 5,
+     "likely_missing": 0
+    },
+    "likely_missing": {
+     "likely_met": 0,
+     "unclear": 1,
+     "likely_missing": 10
+    }
+   }
+  }
+ },
+ "fitted_on_all": {
+  "prior_met_at": 0.4,
+  "prior_missing_below": 0.3,
+  "in_sample_accuracy": 0.75,
+  "in_sample_macro_f1": 0.7446,
+  "note": "These thresholds are the defaults in MLSettings; in-sample numbers are optimistic."
+ },
+ "configured_thresholds": {
+  "prior_met_at": 0.4,
+  "prior_missing_below": 0.3
+ }
+}
