@@ -20,18 +20,18 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--final", type=Path, required=True, help="the final run, re-run with the chosen config")
-    ap.add_argument("--names", nargs="+", required=True, help="run names under training/runs")
+    ap.add_argument("--names", nargs="+", required=True, help="run names (or name/<ts>) under training/runs")
     ap.add_argument("--runs", type=Path, default=Path("training/runs"))
     ap.add_argument("--seed-checks", nargs="*", default=[], help="other seeds of the chosen settings")
     args = ap.parse_args()
     rows = []
     for name in args.names + args.seed_checks:
-        for run in sorted((args.runs / name).iterdir()):
+        folder = args.runs / name  # a run name (all its runs) or one run folder such as research_area/<ts>
+        for run in [folder] if (folder / "config.json").exists() else sorted(folder.iterdir()):
             cfg = json.loads((run / "config.json").read_text())
             stopped = not (run / "metrics_val.json").exists()
-            if (
-                stopped
-            ):  # stopped by hand before it finished: best epoch of its log (threshold tuned per epoch)
+            # stopped by hand before it finished: best epoch of its log (threshold tuned per epoch)
+            if stopped:
                 log = [json.loads(x) for x in (run / "train_log.jsonl").read_text().splitlines()]
                 best_epoch = max(log, key=lambda r: r["val_micro_f1"])
                 val = {k: best_epoch["val_" + k] for k in ("micro_f1", "macro_f1", "precision_at_1")}
