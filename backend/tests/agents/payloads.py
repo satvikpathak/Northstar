@@ -96,7 +96,11 @@ OPENALEX_WORKS = {
             "display_name": "A workshop paper without DOI",
             "publication_year": 2019,
             "cited_by_count": 0,
-            "primary_location": {"landing_page_url": "https://example.org/paper", "source": None},
+            "primary_location": {
+                "landing_page_url": "https://example.org/paper",
+                "source": None,
+                "raw_source_name": "Proceedings of ACL 2021 (Short Papers)",
+            },
             "authorships": [{"author": {"display_name": f"Author {i}"}} for i in range(7)],
             "abstract_inverted_index": None,
         },

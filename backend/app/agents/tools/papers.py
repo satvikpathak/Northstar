@@ -43,7 +43,7 @@ def map_work(work: dict[str, Any]) -> dict[str, Any]:
     return {
         "title": work.get("display_name") or work.get("title") or "",
         "year": work.get("publication_year"),
-        "venue": source.get("display_name") or "",
+        "venue": source.get("display_name") or location.get("raw_source_name") or "",
         "authors": author_text,
         "cited_by_count": work.get("cited_by_count", 0),
         "doi": doi,

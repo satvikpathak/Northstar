@@ -91,7 +91,8 @@ async def test_search_papers_openalex():
     assert first["url"] == "https://doi.org/10.1038/s41598-025-22064-5"
     assert first["abstract"] == "Sentiment analysis is hard."
     assert first["authors"] == "Wiam Saidi, Second Author"
-    assert second["url"] == "https://example.org/paper" and second["venue"] == ""
+    assert second["url"] == "https://example.org/paper"
+    assert second["venue"] == "Proceedings of ACL 2021 (Short Papers)"  # source is null for many ACL works
     assert second["authors"].endswith("et al.")
 
 
