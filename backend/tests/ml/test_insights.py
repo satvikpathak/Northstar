@@ -167,3 +167,12 @@ def test_faculty_similar_projects_survives_repeated_cache_hits(
         response = client.get("/api/faculty/similar-projects", headers=faculty.headers)
         assert response.status_code == 200
         assert response.json()["pairs"][0]["a"]["owner"] == "Alice"
+
+
+def test_novelty_calibration_comes_from_the_shipped_evaluation():
+    import json
+
+    from app.api.insights import EVALS_LATEST, novelty_calibration
+
+    ideas = json.loads(EVALS_LATEST.read_text(encoding="utf-8"))["novelty"]["ideas"]
+    assert novelty_calibration() == {"ideas": ideas}

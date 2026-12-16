@@ -189,7 +189,7 @@ function EvalBody({ data }: { data: EvalResults }) {
             <p className="text-sm font-medium">Novelty bands (within field)</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Same-task papers vs same-field different-task papers ({data.novelty.papers.near_duplicate} vs{" "}
-              {data.novelty.papers.same_field_different} real OpenAlex papers, 8 ideas): AUC {n(data.novelty.auc_idea_level)} per idea,{" "}
+              {data.novelty.papers.same_field_different} real OpenAlex papers, {data.novelty.ideas} ideas): AUC {n(data.novelty.auc_idea_level)} per idea,{" "}
               {n(data.novelty.auc_paper_level_mean)} per paper; one cut fitted leave-one-idea-out is right {n(data.novelty.loo_cut_accuracy)}{" "}
               of the time. Medium means the score cannot tell.
             </p>

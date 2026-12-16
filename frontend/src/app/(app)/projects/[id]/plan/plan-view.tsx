@@ -89,6 +89,7 @@ export function PlanView() {
   const doneEffort = list.filter((m) => m.status === "done").reduce((s, m) => s + m.effort_hours, 0);
   const critical = list.filter((m) => m.on_critical_path).map((m) => m.key);
 
+  const loading = milestones.isLoading || proposals.isLoading;
   return (
     <div className="grid gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -113,11 +114,12 @@ export function PlanView() {
       </div>
 
       {proposals.isError && <ErrorState error={proposals.error} onRetry={() => proposals.refetch()} title="Couldn't load proposals" className="py-6" />}
-      {drafts.map((p) => (
+      {/* Proposals and milestones appear together (one skeleton until both load), so nothing jumps. */}
+      {!loading && drafts.map((p) => (
         <PlanProposalReview key={p.id} projectId={id} proposal={p} current={list} deadline={project.data?.deadline ?? p.payload.milestones.at(-1)?.due_date ?? ""} highlighted={focusProposal === p.id} />
       ))}
 
-      {milestones.isLoading ? (
+      {loading ? (
         <div className="grid gap-4">
           <Skeleton className="h-72 rounded-xl" />
           <Skeleton className="h-24 rounded-xl" />

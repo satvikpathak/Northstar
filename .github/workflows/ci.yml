@@ -23,6 +23,8 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
+      # The landing page shows the test count from this file (GET /api/public/stats); it must match the suite.
+      - run: python scripts/gen_build_stats.py --check
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }

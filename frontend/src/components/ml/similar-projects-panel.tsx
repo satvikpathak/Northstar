@@ -37,12 +37,12 @@ export function SimilarProjectsPanel() {
               <li key={`${pair.a.id}-${pair.b.id}`} className="grid gap-1 rounded-lg border p-3 text-[13px]">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-mono text-xs tabular-nums">{pair.similarity.toFixed(2)}</span>
-                  <Link href={`/projects/${pair.a.id}`} className="font-medium hover:text-primary">
+                  <Link prefetch={false} href={`/projects/${pair.a.id}`} className="font-medium hover:text-primary">
                     {pair.a.title}
                   </Link>
                   <span className="text-muted-foreground">({pair.a.owner ?? "unknown"})</span>
                   <span aria-hidden>~</span>
-                  <Link href={`/projects/${pair.b.id}`} className="font-medium hover:text-primary">
+                  <Link prefetch={false} href={`/projects/${pair.b.id}`} className="font-medium hover:text-primary">
                     {pair.b.title}
                   </Link>
                   <span className="text-muted-foreground">({pair.b.owner ?? "unknown"})</span>

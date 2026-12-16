@@ -10,3 +10,5 @@ scope:
   - 52268dde298aa59ac8cf551df963161acc81a328cbbde938f697b9944c51c7d0  # main 2d9a6aa, before classify_project
 datasets:
   - 8dfc0f7946e949ebd9fd5e38f45a9dd9d6d1e8049bd54ae489e79020faa66434  # main 2d9a6aa, before classify_project
+mentor:
+  - 80a364608aac9f1e0a321d5aa71c737fd4a1f23601425e6ae886b3b04de7385a  # main b8dfa6b, before "an academic project" wording

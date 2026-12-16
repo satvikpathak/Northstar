@@ -310,7 +310,7 @@ export default function AdminChecklistsPage() {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[16rem_1fr]">
-      <div className="grid gap-2 lg:sticky lg:top-4">
+      <div className="grid gap-2 lg:sticky lg:top-20">
         <Button variant="outline" className="justify-start" onClick={() => choose("new")}>
           <Plus /> New checklist
         </Button>
@@ -392,14 +392,14 @@ export default function AdminChecklistsPage() {
                 </h2>
                 <div
                   className={cn(
-                    "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums",
+                    "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap tabular-nums",
                     total === 100 ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400" : "bg-amber-500/15 text-amber-700 dark:text-amber-400",
                   )}
                   aria-live="polite"
                 >
                   {total !== 100 && <AlertTriangle className="size-3.5" />}
                   Total weight {total}
-                  {total !== 100 && <span className="font-normal">· scores are normalised, but 100 is easier to read</span>}
+                  {total !== 100 && <span className="hidden font-normal sm:inline">· scores are normalised, but 100 is easier to read</span>}
                 </div>
               </div>
               <ol className="grid gap-3">

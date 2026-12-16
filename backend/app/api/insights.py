@@ -35,6 +35,16 @@ UNAVAILABLE = "The local embedding model is unavailable right now; try again lat
 LOADING = "The local embedding model is still loading after a restart; try again in a few seconds."
 
 
+def novelty_calibration() -> dict[str, Any] | None:
+    """How the novelty bands were calibrated, from the committed evaluation (evals/run_evals.py): the number
+    of ideas, so the UI never types it. None when no evaluation is shipped."""
+    try:
+        ideas = json.loads(EVALS_LATEST.read_text(encoding="utf-8"))["novelty"]["ideas"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return {"ideas": ideas} if isinstance(ideas, int) else None
+
+
 def _unavailable() -> HTTPException:
     """503 with a generic message; the exception itself goes to the server log only."""
     log.exception("ML insight failed")
@@ -85,7 +95,8 @@ def project_insights(
     return {
         "project_id": project.id,
         "model": encoder.name,
-        "novelty": {k: v for k, v in novelty.items() if k != "nearest_works"},
+        "novelty": {k: v for k, v in novelty.items() if k != "nearest_works"}
+        | {"calibration": novelty_calibration()},
         "nearest_works": novelty["nearest_works"],
         "similar_projects": similar,
     }

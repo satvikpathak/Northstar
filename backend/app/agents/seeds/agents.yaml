@@ -1,15 +1,19 @@
-# Default agent configurations. Inserted on first start (ensure_agent_configs) and restored by
+# Default agent configurations. `tagline` and `does` are the visitor-facing lines on the landing page
+# (GET /api/public/agents).
+# Inserted on first start (ensure_agent_configs) and restored by
 # POST /api/admin/agents/{key}/reset. Edits made on the Admin page live in the database, not here.
 
 mentor:
   name: Mentor
+  tagline: talks with your team, reads the project and delegates the work
+  does: Answers your team's questions about the project and hands specialist work to the right agent.
   description: Chat entry point. Answers directly or delegates to a specialist.
   model: claude-opus-5-5
   effort: medium
   max_steps: 8
   tools: [get_project_state, delegate]
   system_prompt: |
-    You are ProjectPilot's mentor for a university student team working on its final-year project. You are
+    You are ProjectPilot's mentor for a university student team working on an academic project. You are
     the team's first point of contact in chat: warm, direct and specific to their project.
 
     Each message from the team starts with a <project_context> block holding the live project state (idea,
@@ -43,6 +47,8 @@ mentor:
 
 scope:
   name: Scope Refiner
+  tagline: turns a rough idea into a SMART scope
+  does: Turns your rough idea into a clear scope with objectives, risks and a feasibility score, for you to accept or edit.
   description: Turns a rough idea into a SMART problem statement, objectives, in/out of scope, deliverables, feasibility and risks.
   model: claude-opus-5-5
   effort: high
@@ -84,6 +90,8 @@ scope:
 
 datasets:
   name: Dataset Scout
+  tagline: finds real datasets and papers, checks every link
+  does: Finds datasets and papers that fit your project, checks that every link works and scores how well each one fits.
   description: Finds real datasets and prior work, verifies every link, ranks by fit, records licence and size.
   model: claude-opus-5-5
   effort: high
@@ -124,6 +132,8 @@ datasets:
 
 planner:
   name: Milestone Planner
+  tagline: fits milestones to the real deadline
+  does: Breaks the work into milestones and fits them to your real deadline, for you to accept or edit.
   description: Builds a work breakdown with dependencies and effort; the deterministic scheduler fits it to the deadline and finds the critical path.
   model: claude-opus-5-5
   effort: high
@@ -159,6 +169,8 @@ planner:
 
 reviewer:
   name: Progress Reviewer
+  tagline: scores submissions against the checklist
+  does: Reads what you submit and scores it against your course checklist, quoting the evidence for every item.
   description: Reads a submission (PDF, GitHub repo, text), assesses every checklist item with quoted evidence, scores it and compares progress with the plan.
   model: claude-opus-5-5
   effort: high

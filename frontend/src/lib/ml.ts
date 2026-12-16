@@ -33,6 +33,8 @@ export interface ProjectInsights {
     top_k_mean: number | null;
     compared_with: number;
     thresholds: { low_at: number; high_below: number; top_k: number };
+    /** From the shipped evaluation (evals/run_evals.py); null when none is shipped. */
+    calibration?: { ideas: number } | null;
     method: string;
     note?: string;
   };
@@ -129,6 +131,7 @@ export interface EvalResults {
     configured: { variant: string; prior_met_at: number; prior_missing_below: number };
   };
   novelty?: {
+    ideas: number;
     papers: { near_duplicate: number; same_field_different: number };
     near_duplicate_closeness: ClosenessRange;
     same_field_different_closeness: ClosenessRange;

@@ -11,10 +11,10 @@ const HEALTH = {
 } as const;
 
 export const HEALTH_COLORS: Record<Health, string> = {
-  on_track: "#10b981",
-  at_risk: "#f59e0b",
-  behind: "#ef4444",
-  unknown: "#a1a1aa",
+  on_track: "#3f8f66",
+  at_risk: "#c4923a",
+  behind: "#c4524a",
+  unknown: "#9a9a9a",
 };
 
 export function healthLabel(h: Health | string): string {

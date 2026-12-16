@@ -34,11 +34,11 @@ function ChildRun({ runId, projectId }: { runId: number; projectId?: string }) {
   if (run.isLoading) {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <LoaderCircle className="size-3.5 animate-spin" /> Loading run #{runId}…
+        <LoaderCircle className="size-3.5 animate-spin" /> Loading the agent&apos;s steps…
       </div>
     );
   }
-  if (run.isError || !run.data) return <p className="text-xs text-destructive">Couldn&apos;t load run #{runId}.</p>;
+  if (run.isError || !run.data) return <p className="text-xs text-destructive">Couldn&apos;t load these steps.</p>;
   const node = runFromSteps(run.data, run.data.steps);
   return <Trace node={node} projectId={projectId} nested thinkingOpen renderChild={renderChild} />;
 }
@@ -105,12 +105,11 @@ export default function RunDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg font-semibold tracking-tight">{m.name}</h1>
                 <RunStatusBadge status={r.status} />
-                <span className="font-mono text-xs text-muted-foreground">run #{r.id}</span>
               </div>
               {r.task && <p className="mt-1 text-sm text-muted-foreground">{r.task}</p>}
               {r.parent_run_id != null && (
                 <Link prefetch={false} href={`/runs/${r.parent_run_id}`} className="mt-1 inline-block text-xs text-primary underline-offset-4 hover:underline">
-                  Delegated from run #{r.parent_run_id}
+                  Asked by another agent: see its steps
                 </Link>
               )}
             </div>
