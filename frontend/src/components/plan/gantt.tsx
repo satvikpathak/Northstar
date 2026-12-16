@@ -101,12 +101,23 @@ export function Gantt({
 
   // Week ticks on Mondays, month labels on the 1st (or first visible day).
   const weeks: Date[] = [];
-  const months: { d: Date; label: string }[] = [];
+  const monthStarts: Date[] = [];
   for (let i = 0; i <= days; i++) {
     const d = addDays(min, i);
     if (d.getDay() === 1) weeks.push(d);
-    if (d.getDate() === 1 || i === 0) months.push({ d, label: `${MONTHS[d.getMonth()]}${d.getMonth() === 0 || i === 0 ? ` ${d.getFullYear()}` : ""}` });
+    if (d.getDate() === 1 || i === 0) monthStarts.push(d);
   }
+  // A label needs ~60 px ("Oct 2026"). Drop any month start that sits closer than that to the label before it, and
+  // the first-visible-day label when the next month monthStarts within that distance; the first label shown carries the year.
+  const LABEL_GAP = 60;
+  const months: { d: Date; label: string }[] = [];
+  monthStarts.forEach((d, i) => {
+    const next = monthStarts[i + 1];
+    if (i === 0 && d.getDate() !== 1 && next && x(next) - x(d) < LABEL_GAP) return;
+    const prev = months[months.length - 1];
+    if (prev && x(d) - x(prev.d) < LABEL_GAP) return;
+    months.push({ d, label: `${MONTHS[d.getMonth()]}${d.getMonth() === 0 || !prev ? ` ${d.getFullYear()}` : ""}` });
+  });
 
   const todayX = today >= min && today <= max ? x(today) : null;
   // Bars end at the end of their due day, so the deadline line marks the end of the deadline day too.
@@ -147,9 +158,9 @@ export function Gantt({
             {deadlineX !== null && deadlineX < width && <rect x={deadlineX} y={HEADER} width={width - deadlineX} height={height - HEADER} fill={`url(#hatch-${uid})`} />}
             {/* Header */}
             <line x1={0} x2={width} y1={HEADER - 0.5} y2={HEADER - 0.5} className="stroke-border" />
+            {monthStarts.map((d, i) => i > 0 && <line key={i} x1={x(d)} x2={x(d)} y1={0} y2={HEADER} className="stroke-border" />)}
             {months.map((m, i) => (
               <g key={i}>
-                {i > 0 && <line x1={x(m.d)} x2={x(m.d)} y1={0} y2={HEADER} className="stroke-border" />}
                 <text x={x(m.d) + 6} y={16} className="fill-foreground text-[11px] font-medium">
                   {m.label}
                 </text>
