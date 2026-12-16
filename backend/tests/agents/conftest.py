@@ -102,6 +102,7 @@ def project(session, student, checklist):
         start_date=date.today() - timedelta(days=14),
         deadline=date.today() + timedelta(days=70),
         github_url="https://github.com/ana/sentiment",
+        checklist_id=checklist.id,  # explicit, so a seeded default checklist never takes over
     )
     session.add(p)
     session.commit()
