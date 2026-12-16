@@ -145,3 +145,17 @@ async def test_dns_is_resolved_once_per_hop_so_rebinding_cannot_swap_the_target(
 @pytest.mark.parametrize("ip", ["2002:7f00:1::", "64:ff9b::7f00:1", "64:ff9b::a00:1", "::ffff:10.0.0.1"])
 def test_ipv6_wrappers_of_private_ipv4_are_not_public(ip):
     assert not web.is_public_ip(ip)
+
+
+@respx.mock
+async def test_falls_back_to_the_next_checked_address_and_prefers_ipv4():
+    async def dual_stack(host):
+        return ["2600:9000::1", "3.1.2.3", "3.1.2.4"]
+
+    web.set_resolver(dual_stack)
+    first = respx.head("https://3.1.2.3/x").mock(side_effect=httpx.ConnectError("unreachable"))
+    second = respx.head("https://3.1.2.4/x").respond(200)
+    v6 = respx.head("https://[2600:9000::1]/x").respond(200)
+    result = await web.verify_url("https://cdn.example/x")
+    assert result["ok"] is True
+    assert (first.call_count, second.call_count, v6.call_count) == (1, 1, 0)
