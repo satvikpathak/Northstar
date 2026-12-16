@@ -474,9 +474,14 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     if (!sleeping) raf = requestAnimationFrame(frame);
   }
 
+  function brushReady() {
+    return introDone || t >= C.timeline.solidifyEnd;
+  }
+
   /** Rebuild the brush from recent pointer samples; a cursor that has stopped pushes nothing. */
   function updateBrush(nowSec: number) {
-    const on = pointerInside && introDone && !docked;
+    // The brush works as soon as the letters are solid (reference: the visitor brushes from ~5.5 s, before the UI is in).
+    const on = pointerInside && brushReady() && !docked;
     while (samples.length > 2 && nowSec - samples[1].t > C.cursor.trail.life) samples.shift();
     if (!on || !buildTrail(brush, samples, nowSec, C.cursor.trail)) brush.active = false;
   }
@@ -507,7 +512,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     pointerInside = true;
     samples.push({ x: e.clientX, y: e.clientY, t: now });
     if (samples.length > 32) samples.shift();
-    if (!introDone || docked) return;
+    if (!brushReady() || docked) return;
     // Wake only when the stroke can reach the wordmark (rim plus stretch around the block).
     const reach = brush.radius * 2.5;
     if (e.clientX > word.left - reach && e.clientX < word.right + reach && e.clientY > word.top - reach && e.clientY < word.bottom + reach) wake();
