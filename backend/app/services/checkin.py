@@ -1,0 +1,327 @@
+"""Autonomous check-in: deterministic progress facts and health rules, then a short nudge for the team.
+
+Health rules (first match wins; every matching reason is recorded):
+
+behind
+  - the deadline has passed and the project is not completed
+  - two or more milestones are overdue, or a critical-path milestone is more than 7 days overdue
+  - the plan is 30+ percentage points behind the timeline (time elapsed vs effort done)
+  - the latest review scored below 40
+at_risk
+  - any milestone is overdue
+  - a milestone due within 7 days has not been started
+  - the plan is 15+ points behind the timeline
+  - no commits since the last check-in (when a GitHub repo is linked and the project is a week old)
+  - the latest review scored below 60
+  - no plan yet although 25% of the time has gone
+  - two weeks or less to the deadline with less than 75% of the planned effort done
+on_track
+  - none of the above
+
+The nudge text comes from the mentor model when an API key is configured, otherwise from a template.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+from sqlmodel import Session, col, select
+
+from app.agents import llm
+from app.agents.pricing import TokenUsage, cost_usd
+from app.agents.tools.github import commits_since
+from app.agents.tools.project import today as project_today
+from app.agents.tools.registry import ToolError
+from app.models import AgentConfig, AgentRun, Health, Milestone, Nudge, Project, ProjectStatus, Review, utcnow
+
+log = logging.getLogger(__name__)
+
+CommitCounter = Callable[[str, datetime], Awaitable[int]]
+
+NUDGE_SYSTEM_PROMPT = (
+    "You write the weekly check-in message that ProjectPilot shows on a student team's dashboard. "
+    "Write 2-4 sentences in plain, warm, direct English: name the health status, the single most important "
+    "fact behind it (a specific milestone, date, commit count or review score from the facts), and one "
+    "concrete action for the coming week. Use only the facts given; never invent progress. No greeting, no "
+    "sign-off, no markdown."
+)
+
+
+@dataclass
+class CheckinFacts:
+    today: str
+    since: str
+    days_to_deadline: int
+    timeline_elapsed_pct: int
+    milestones_total: int
+    milestones_done: int
+    effort_done_pct: int
+    overdue: list[dict[str, Any]] = field(default_factory=list)
+    due_soon_not_started: list[dict[str, Any]] = field(default_factory=list)
+    next_milestone: dict[str, Any] | None = None
+    github_url: str | None = None
+    commits_since_last_checkin: int | None = None
+    commits_error: str | None = None
+    last_review_score: float | None = None
+    last_review_verdict: str | None = None
+    project_completed: bool = False
+    project_age_days: int = 0
+
+
+@dataclass
+class HealthAssessment:
+    health: Health
+    reasons: list[str]
+
+
+def _aware(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+async def gather_facts(
+    session: Session,
+    project: Project,
+    *,
+    on: date | None = None,
+    commit_counter: CommitCounter | None = None,
+) -> CheckinFacts:
+    today = on or project_today()
+    since = (
+        _aware(project.last_checkin_at)
+        if project.last_checkin_at
+        else datetime.combine(project.start_date, datetime.min.time(), tzinfo=UTC)
+    )
+    milestones = session.exec(
+        select(Milestone).where(Milestone.project_id == project.id).order_by(col(Milestone.due_date))
+    ).all()
+    total_days = max((project.deadline - project.start_date).days, 1)
+    elapsed = min(max((today - project.start_date).days, 0), total_days)
+    total_effort = sum(m.effort_hours for m in milestones)
+    done_effort = sum(m.effort_hours for m in milestones if m.status == "done")
+
+    def brief(m: Milestone) -> dict[str, Any]:
+        return {
+            "key": m.key,
+            "title": m.title,
+            "due_date": m.due_date.isoformat(),
+            "status": m.status,
+            "on_critical_path": m.on_critical_path,
+            "days_overdue": max((today - m.due_date).days, 0),
+        }
+
+    open_ms = [m for m in milestones if m.status != "done"]
+    overdue = [brief(m) for m in open_ms if m.due_date < today]
+    due_soon = [
+        brief(m) for m in open_ms if today <= m.due_date <= today + timedelta(days=7) and m.status == "todo"
+    ]
+    upcoming = [m for m in open_ms if m.due_date >= today]
+
+    review = session.exec(
+        select(Review)
+        .where(Review.project_id == project.id, Review.status == "done")
+        .order_by(col(Review.created_at).desc(), col(Review.id).desc())
+    ).first()
+
+    commits: int | None = None
+    commits_error: str | None = None
+    if project.github_url:
+        counter = commit_counter or commits_since
+        try:
+            commits = await counter(project.github_url, since)
+        except ToolError as exc:
+            commits_error = str(exc)
+        except Exception as exc:  # network trouble must not break the check-in
+            commits_error = f"GitHub check failed ({type(exc).__name__})"
+
+    return CheckinFacts(
+        today=today.isoformat(),
+        since=since.isoformat(),
+        days_to_deadline=(project.deadline - today).days,
+        timeline_elapsed_pct=round(100 * elapsed / total_days),
+        milestones_total=len(milestones),
+        milestones_done=sum(1 for m in milestones if m.status == "done"),
+        effort_done_pct=round(100 * done_effort / total_effort) if total_effort else 0,
+        overdue=overdue,
+        due_soon_not_started=due_soon,
+        next_milestone=brief(upcoming[0]) if upcoming else None,
+        github_url=project.github_url,
+        commits_since_last_checkin=commits,
+        commits_error=commits_error,
+        last_review_score=review.overall_score if review else None,
+        last_review_verdict=review.verdict if review else None,
+        project_completed=project.status == ProjectStatus.completed,
+        project_age_days=(today - project.start_date).days,
+    )
+
+
+def assess_health(facts: CheckinFacts) -> HealthAssessment:
+    """Apply the explicit rules in the module docstring. Pure function."""
+    behind: list[str] = []
+    at_risk: list[str] = []
+    has_plan = facts.milestones_total > 0
+    gap = facts.timeline_elapsed_pct - facts.effort_done_pct if has_plan else 0
+
+    if facts.days_to_deadline < 0 and not facts.project_completed:
+        behind.append(f"The deadline passed {-facts.days_to_deadline} days ago.")
+    if len(facts.overdue) >= 2:
+        behind.append(f"{len(facts.overdue)} milestones are overdue.")
+    for m in facts.overdue:
+        if m["on_critical_path"] and m["days_overdue"] > 7:
+            behind.append(f"Critical-path milestone {m['key']} is {m['days_overdue']} days overdue.")
+    if gap >= 30:
+        behind.append(
+            f"Work done ({facts.effort_done_pct}%) trails time elapsed ({facts.timeline_elapsed_pct}%)."
+        )
+    if facts.last_review_score is not None and facts.last_review_score < 40:
+        behind.append(f"The latest review scored {facts.last_review_score:.0f}/100.")
+
+    if facts.overdue and len(facts.overdue) < 2:
+        m = facts.overdue[0]
+        at_risk.append(f"Milestone {m['key']} ({m['title']}) is {m['days_overdue']} days overdue.")
+    for m in facts.due_soon_not_started:
+        at_risk.append(f"Milestone {m['key']} is due {m['due_date']} and has not started.")
+    if 15 <= gap < 30:
+        at_risk.append(
+            f"Work done ({facts.effort_done_pct}%) trails time elapsed ({facts.timeline_elapsed_pct}%)."
+        )
+    if facts.commits_since_last_checkin == 0 and facts.project_age_days >= 7:
+        at_risk.append("No commits since the last check-in.")
+    if facts.last_review_score is not None and 40 <= facts.last_review_score < 60:
+        at_risk.append(f"The latest review scored {facts.last_review_score:.0f}/100.")
+    if not has_plan and facts.timeline_elapsed_pct >= 25:
+        at_risk.append(
+            f"{facts.timeline_elapsed_pct}% of the time has gone and there is no milestone plan yet."
+        )
+    if has_plan and 0 <= facts.days_to_deadline <= 14 and facts.effort_done_pct < 75:
+        at_risk.append(
+            f"{facts.days_to_deadline} days left with {facts.effort_done_pct}% of the planned work done."
+        )
+
+    if behind:
+        return HealthAssessment(Health.behind, behind + at_risk)
+    if at_risk:
+        return HealthAssessment(Health.at_risk, at_risk)
+    return HealthAssessment(
+        Health.on_track, ["No overdue milestones and progress keeps pace with the timeline."]
+    )
+
+
+TITLES = {
+    Health.on_track: "Check-in: on track",
+    Health.at_risk: "Check-in: at risk",
+    Health.behind: "Check-in: behind schedule",
+}
+
+
+def template_message(facts: CheckinFacts, assessment: HealthAssessment) -> str:
+    parts: list[str] = []
+    if assessment.health == Health.on_track:
+        parts.append("Nice work - you are on track.")
+    else:
+        parts.append(assessment.reasons[0])
+    if facts.commits_since_last_checkin is not None:
+        parts.append(f"{facts.commits_since_last_checkin} commits since the last check-in.")
+    if facts.next_milestone:
+        m = facts.next_milestone
+        parts.append(f"Next up: {m['key']} {m['title']}, due {m['due_date']}.")
+    elif facts.milestones_total == 0:
+        parts.append("Next step: ask the mentor to draft a milestone plan.")
+    parts.append(f"{facts.days_to_deadline} days to the deadline.")
+    return " ".join(parts)
+
+
+async def llm_message(
+    session: Session,
+    project: Project,
+    facts: CheckinFacts,
+    assessment: HealthAssessment,
+    client: Any,
+) -> str:
+    """Ask the mentor's model for the nudge text; the call is recorded as an agent run (trigger=checkin)."""
+    cfg = session.get(AgentConfig, "mentor")
+    model = cfg.model if cfg else "claude-opus-5-5"
+    prompt = json.dumps(
+        {
+            "project": project.title,
+            "health": assessment.health.value,
+            "reasons": assessment.reasons,
+            "facts": asdict(facts),
+        },
+        ensure_ascii=False,
+    )
+    run = AgentRun(
+        project_id=project.id, agent="mentor", trigger="checkin", model=model, task="Write the check-in nudge"
+    )
+    session.add(run)
+    session.commit()
+    usage = TokenUsage()
+    try:
+        async with client.messages.stream(
+            model=model,
+            max_tokens=4000,
+            system=[{"type": "text", "text": NUDGE_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+            messages=[{"role": "user", "content": prompt}],
+            thinking={"type": "adaptive", "display": "summarized"},
+            output_config={"effort": "low"},
+        ) as stream:
+            message = await stream.get_final_message()
+        usage.add(message.usage)
+        text = " ".join(b.text for b in message.content if b.type == "text").strip()
+        if message.stop_reason not in ("end_turn", "stop_sequence") or not text:
+            raise ValueError(f"unusable nudge (stop_reason={message.stop_reason})")
+        run.status, run.final_text = "done", text
+        return text
+    except Exception as exc:
+        run.status, run.error = "failed", str(exc)[:500]
+        raise
+    finally:
+        run.input_tokens, run.output_tokens = usage.input_tokens, usage.output_tokens
+        run.cache_read_tokens, run.cache_write_tokens = (
+            usage.cache_read_input_tokens,
+            usage.cache_creation_input_tokens,
+        )
+        run.cost_usd = cost_usd(model, usage)
+        run.finished_at = utcnow()
+        session.add(run)
+        session.commit()
+
+
+async def run_checkin(
+    session: Session,
+    project: Project,
+    *,
+    on: date | None = None,
+    commit_counter: CommitCounter | None = None,
+) -> Nudge:
+    """Run one check-in for ``project``: facts, health, nudge text; stores a Nudge and updates the project."""
+    facts = await gather_facts(session, project, on=on, commit_counter=commit_counter)
+    assessment = assess_health(facts)
+    body = template_message(facts, assessment)
+    source = "template"
+    if llm.llm_configured():
+        try:
+            body = await llm_message(session, project, facts, assessment, llm.get_client())
+            source = "llm"
+        except Exception as exc:  # the deterministic message is always a valid fallback
+            log.warning("Check-in nudge for project %s fell back to the template: %s", project.id, exc)
+    nudge = Nudge(
+        project_id=project.id,
+        kind="checkin",
+        health=assessment.health,
+        title=TITLES[assessment.health],
+        body=body,
+        data={"facts": asdict(facts), "reasons": assessment.reasons, "source": source},
+    )
+    project.health = assessment.health
+    project.last_checkin_at = utcnow()
+    project.updated_at = utcnow()
+    session.add(nudge)
+    session.add(project)
+    session.commit()
+    session.refresh(nudge)
+    return nudge
