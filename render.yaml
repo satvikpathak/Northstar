@@ -33,8 +33,10 @@ services:
       - { key: INTERRUPTED_RUN_GRACE_S, value: "960" } # a zero-downtime deploy must not fail the old instance's live run
       - { key: CORS_ORIGINS, value: "" }               # same origin through the Worker: no CORS
       - { key: LOG_JSON, value: "true" }
-      - { key: DB_POOL_SIZE, value: "3" }              # one small instance
-      - { key: DB_MAX_OVERFLOW, value: "2" }
+      # Every streaming agent run holds a connection while the model answers: room for several at once (the Neon
+      # pooler takes thousands of client connections).
+      - { key: DB_POOL_SIZE, value: "5" }
+      - { key: DB_MAX_OVERFLOW, value: "10" }
       # Spend guards for the one Claude API key (the global guard lands with fix/real-api).
       - { key: MAX_DAILY_COST_USD_GLOBAL, value: "3.0" }
       - { key: MAX_DAILY_COST_USD_PER_PROJECT, value: "1.0" }
