@@ -91,9 +91,9 @@ local production-mode stack: two API containers (`ENVIRONMENT=production`, edge 
   defence. An `HttpOnly` cookie would remove this but needs CSRF protection and an API redesign.
 - **`*.workers.dev` has no zone WAF.** Cloudflare's zone rules apply to a custom domain only. On `workers.dev`
   the protections are the app's own limits (row 4) and the edge. Move to a custom domain to add the WAF (below).
-- **No global spend cap on this branch alone.** The per-account and per-IP limits multiply with more accounts and
-  addresses; the global daily cap (`MAX_DAILY_COST_USD_GLOBAL`) comes with `fix/real-api`. Do not set
-  `ANTHROPIC_API_KEY` in production before it is merged; the Anthropic Console monthly limit is the backstop.
+- **Per-account and per-IP limits multiply with more accounts and addresses.** The global daily cap
+  (`MAX_DAILY_COST_USD_GLOBAL`, read from the spend ledger before every model call) bounds the total anyway;
+  production refuses to start with it off. The Anthropic Console monthly limit is the backstop.
 - **Agent tool calls follow model decisions.** Prompt injection in fetched text can make an agent call its tools,
   but the tools themselves are limited (no private network, GitHub read-only, proposals need a human to accept).
 

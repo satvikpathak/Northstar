@@ -18,12 +18,14 @@ from app.api.deps import CurrentUser, SessionDep
 from app.api.projects import delete_project_rows, project_run_ids, remove_project_uploads
 from app.auth import verify_password
 from app.config import get_settings
+from app.ml.models import Embedding, MLScore
 from app.models import (
     AgentRun,
     AgentStep,
     ChatMessage,
     DatasetCandidate,
     Milestone,
+    ModelCallLedger,
     Nudge,
     Paper,
     Project,
@@ -82,6 +84,10 @@ def build_export(session: Session, user: User) -> dict[str, Any]:
                 "agent_steps": _rows(session, AgentStep, col(AgentStep.run_id).in_(run_ids))
                 if run_ids
                 else [],
+                # The ML layer's rows: the text each vector was made from (not the raw float bytes) and the
+                # reranker's score explanations.
+                "ml_embeddings": _rows(session, Embedding, Embedding.project_id == pid, exclude={"vector"}),
+                "ml_scores": _rows(session, MLScore, MLScore.project_id == pid),
             }
         )
     owned_ids = [p["project"]["id"] for p in projects] or [-1]
@@ -111,6 +117,8 @@ def build_export(session: Session, user: User) -> dict[str, Any]:
         "agent_steps_elsewhere": _rows(session, AgentStep, col(AgentStep.run_id).in_(run_ids_elsewhere))
         if run_ids_elsewhere
         else [],
+        # Content-free spend accounting of the runs and model calls you started (no prompt or text).
+        "spend_ledger": _rows(session, ModelCallLedger, ModelCallLedger.user_id == user.id),
     }
 
 
@@ -157,6 +165,8 @@ def delete_my_account(
     session.exec(update(AgentRun).where(col(AgentRun.user_id) == uid).values(user_id=None))
     session.exec(update(Submission).where(col(Submission.created_by) == uid).values(created_by=None))
     session.exec(update(Proposal).where(col(Proposal.decided_by) == uid).values(decided_by=None))
+    # The spend ledger keeps what the API key was charged (the daily caps need it) but loses the link to you.
+    session.exec(update(ModelCallLedger).where(col(ModelCallLedger.user_id) == uid).values(user_id=None))
     session.delete(user)
     session.commit()
     for project_id, files in removed:  # files only after the rows are gone for good

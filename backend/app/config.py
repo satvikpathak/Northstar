@@ -191,6 +191,8 @@ def production_problems(settings: Settings, env: Mapping[str, str] | None = None
         problems.append(f"EDGE_SECRET is missing or shorter than {MIN_SECRET_LEN} characters")
     if settings.seed_demo:
         problems.append("SEED_DEMO is on (the demo accounts have a public password); set SEED_DEMO=false")
+    if settings.max_daily_cost_usd_global <= 0:
+        problems.append("MAX_DAILY_COST_USD_GLOBAL is 0 or below (no cap on the total Claude spend)")
     if env.get("LLM_FAKE", "").strip().lower() in ("1", "true", "yes", "on"):
         problems.append("LLM_FAKE is on (scripted fake model)")
     url = settings.database_url

@@ -37,7 +37,7 @@ services:
       # pooler takes thousands of client connections).
       - { key: DB_POOL_SIZE, value: "5" }
       - { key: DB_MAX_OVERFLOW, value: "10" }
-      # Spend guards for the one Claude API key (the global guard lands with fix/real-api).
+      # Spend guards for the one Claude API key (MAX_DAILY_COST_USD_GLOBAL caps all projects together).
       - { key: MAX_DAILY_COST_USD_GLOBAL, value: "3.0" }
       - { key: MAX_DAILY_COST_USD_PER_PROJECT, value: "1.0" }
       - { key: MAX_RUNS_PER_HOUR_PER_USER, value: "10" }
