@@ -7,7 +7,6 @@ import { HealthBadge, StatusBadge } from "@/components/health";
 import { NewProjectDialog } from "@/components/project/new-project-dialog";
 import { EmptyState, ErrorState, PageHeader } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
@@ -21,56 +20,60 @@ function nextMilestone(m: NextMilestone): { title: string; due?: string } | null
   return { title: m.key ? `${m.key} · ${m.title}` : m.title, due: m.due_date };
 }
 
-function ProjectCard({ p }: { p: ProjectSummary }) {
+function ProjectRow({ p }: { p: ProjectSummary }) {
   const next = nextMilestone(p.next_milestone);
   const days = daysUntil(p.deadline);
   return (
-    <Link href={`/projects/${p.id}`} className="group rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-      <Card className="flex h-full flex-col gap-4 p-5 transition-[border-color,box-shadow] group-hover:border-primary/30 group-hover:shadow-md">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold tracking-tight">{p.title}</h3>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{p.course || "No course set"}</p>
+    <li className="border-t border-foreground/15">
+      <Link
+        href={`/projects/${p.id}`}
+        className="group grid gap-x-6 gap-y-3 py-5 outline-none focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] md:items-baseline"
+      >
+        <div className="min-w-0">
+          <h3 className="flex items-baseline gap-2 text-[17px] leading-snug font-semibold tracking-tight underline-offset-4 group-hover:underline">
+            <span className="line-clamp-2">{p.title}</span>
+            {p.open_nudges > 0 && (
+              <span className="flex shrink-0 items-center gap-1 rounded-full bg-foreground px-1.5 py-px text-[11px] font-semibold text-background" title={`${p.open_nudges} unread nudges`}>
+                <Bell className="size-3" aria-hidden /> {p.open_nudges}
+              </span>
+            )}
+          </h3>
+          <p className="mt-1 truncate text-xs text-muted-foreground">{p.course || "No course set"}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <HealthBadge health={p.health} />
+            <StatusBadge status={p.status} />
           </div>
-          {p.open_nudges > 0 && (
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary" title={`${p.open_nudges} unread nudges`}>
-              <Bell className="size-3" /> {p.open_nudges}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <HealthBadge health={p.health} />
-          <StatusBadge status={p.status} />
         </div>
         <div>
-          <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Progress</span>
+          <div className="mb-1.5 flex items-baseline justify-between text-xs">
+            <span className="label-muted">Progress</span>
             <span className="font-medium tabular-nums">{Math.round(p.progress_pct)}%</span>
           </div>
           <Progress value={p.progress_pct} label={`${p.title} progress`} />
         </div>
-        <div className="mt-auto grid gap-2 border-t pt-3 text-xs">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Flag className="size-3.5 shrink-0" />
-            {next ? (
-              <span className="min-w-0 truncate">
-                <span className="text-foreground">{next.title}</span>
-                {next.due && <span> · {formatShortDate(next.due)}</span>}
-              </span>
-            ) : (
-              <span>No milestones yet</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <CalendarClock className="size-3.5 shrink-0" />
-            <span>{formatDate(p.deadline)}</span>
-            <span className={cn("ml-auto font-medium tabular-nums", days < 0 ? "text-red-500" : days <= 14 ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
-              {countdown(p.deadline)}
+        <div className="min-w-0 text-xs">
+          <span className="label-muted mb-1 flex items-center gap-1.5">
+            <Flag className="size-3" aria-hidden /> Next milestone
+          </span>
+          {next ? (
+            <span className="block truncate">
+              {next.title}
+              {next.due && <span className="text-muted-foreground"> · {formatShortDate(next.due)}</span>}
             </span>
-          </div>
+          ) : (
+            <span className="text-muted-foreground">None yet</span>
+          )}
         </div>
-      </Card>
-    </Link>
+        <div className="text-xs md:text-right">
+          <span className="label-muted mb-1 flex items-center gap-1.5 md:justify-end">
+            <CalendarClock className="size-3" aria-hidden /> {formatDate(p.deadline)}
+          </span>
+          <span className={cn("text-[15px] font-semibold tabular-nums", days < 0 ? "text-red-600 dark:text-red-400" : days <= 14 ? "text-amber-700 dark:text-amber-400" : "text-foreground")}>
+            {countdown(p.deadline)}
+          </span>
+        </div>
+      </Link>
+    </li>
   );
 }
 
@@ -104,20 +107,19 @@ export default function DashboardPage() {
       />
       <div className="mt-8">
         {projects.isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="border-b border-foreground/15" aria-busy>
             {Array.from({ length: 3 }).map((_, i) => (
-              <Card key={i} className="grid gap-4 p-5">
-                <Skeleton className="h-5 w-4/5" />
-                <Skeleton className="h-3 w-1/3" />
-                <div className="flex gap-2">
-                  <Skeleton className="h-5 w-20 rounded-full" />
-                  <Skeleton className="h-5 w-16 rounded-full" />
+              <li key={i} className="grid gap-4 border-t border-foreground/15 py-5 md:grid-cols-[2.2fr_1fr_1.3fr_1fr]">
+                <div className="grid gap-2">
+                  <Skeleton className="h-5 w-4/5" />
+                  <Skeleton className="h-3 w-1/3" />
                 </div>
-                <Skeleton className="h-1.5 w-full" />
-                <Skeleton className="h-10 w-full" />
-              </Card>
+                <Skeleton className="h-1.5 w-full self-center" />
+                <Skeleton className="h-8 w-3/4" />
+                <Skeleton className="h-8 w-1/2 md:justify-self-end" />
+              </li>
             ))}
-          </div>
+          </ul>
         ) : projects.isError ? (
           <ErrorState error={projects.error} onRetry={() => projects.refetch()} title="Couldn't load your projects" />
         ) : list.length === 0 ? (
@@ -132,11 +134,11 @@ export default function DashboardPage() {
             }
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="border-b border-foreground/15" aria-label="Your projects">
             {list.map((p) => (
-              <ProjectCard key={p.id} p={p} />
+              <ProjectRow key={p.id} p={p} />
             ))}
-          </div>
+          </ul>
         )}
       </div>
       <NewProjectDialog open={open} onOpenChange={setOpen} />
