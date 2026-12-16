@@ -37,7 +37,7 @@ from app.ml.chunking import chunk_text, document_words  # noqa: E402
 from app.ml.encoder import FastEmbedEncoder, HashEncoder  # noqa: E402
 from app.ml.evidence import build_index, search  # noqa: E402
 from app.ml.novelty import novelty_from_sims  # noqa: E402
-from app.ml.prior import features, item_query, label_for  # noqa: E402
+from app.ml.prior import SIGNALS, features, item_query, label_for, signal_of  # noqa: E402
 from app.ml.rerank import Candidate, candidate_prior, popularity, rank  # noqa: E402
 from app.ml.settings import MLSettings, get_ml_settings  # noqa: E402
 from app.ml.text import tokenize  # noqa: E402
@@ -48,6 +48,8 @@ LATEST = ROOT / "backend" / "app" / "ml" / "eval_results" / "latest.json"
 GAIN = {"relevant": 2, "partly": 1, "not_relevant": 0}
 THIS_YEAR = 2026  # the gold set was fetched in December 2026; fixed so reruns are reproducible
 SEED = 7
+# The a-priori reranker weights used before any calibration (commit 8a34c2d), evaluated for comparison.
+APRIORI_WEIGHTS = (0.60, 0.25, 0.15)
 
 
 def load(name: str) -> dict:
@@ -84,7 +86,9 @@ def order_by(scores: list[float]) -> list[int]:
 
 
 def candidate_text(c: dict) -> str:
-    # Same shape as the app: dataset "name. description", paper "title. abstract/summary".
+    # Close to the app's text: a paper is "title. abstract" as in the app (app.ml.service.paper_text). A
+    # dataset is "title. description"; the app also puts the modality the agent recorded between the two,
+    # which the gold candidates do not carry.
     return ". ".join(x for x in (c["title"], c.get("text") or "") if x)
 
 
@@ -119,6 +123,7 @@ def eval_reranker(bge, hashenc, settings: MLSettings) -> dict:
     grid = [(a / 10, b / 10, abs(round(1 - a / 10 - b / 10, 1))) for a in range(11) for b in range(11 - a)]
     if default_w not in grid:
         grid.append(default_w)
+    apriori_scores: list[float] = []
     rng = random.Random(SEED)
     for idea in gold["ideas"]:
         cands = [to_candidate(i, c) for i, c in enumerate(idea["candidates"])]
@@ -171,6 +176,8 @@ def eval_reranker(bge, hashenc, settings: MLSettings) -> dict:
         for w in grid:
             scores = [r["score"] for r in rank(q, cands, qb, cb, THIS_YEAR, settings, weights=w)]
             sweep_scores.setdefault(w, []).append(ndcg_at(order_by(scores), gains, 5))
+        scores = [r["score"] for r in rank(q, cands, qb, cb, THIS_YEAR, settings, weights=APRIORI_WEIGHTS)]
+        apriori_scores.append(ndcg_at(order_by(scores), gains, 5))
     summary = {
         m: {metric: r4(statistics.mean(v)) for metric, v in vals.items()} for m, vals in totals.items()
     }
@@ -207,8 +214,9 @@ def eval_reranker(bge, hashenc, settings: MLSettings) -> dict:
         "per_idea": per_idea,
         "weight_selection_cv": {
             "ndcg@5": r4(statistics.mean(loio)),
-            "note": "Leave-one-idea-out: weights picked by the sweep on the other 7 ideas, scored on the held-out "
-            "idea.",
+            "note": f"Leave-one-idea-out: the weights are picked by the sweep on the other {len(loio) - 1} ideas "
+            "and scored on the held-out idea. This is the honest estimate of the tuned hybrid on an unseen idea; "
+            "the hybrid_bge row is in-sample because the default weights were chosen on this same gold set.",
             "chosen": [
                 {
                     "held_out": c["held_out"],
@@ -217,9 +225,15 @@ def eval_reranker(bge, hashenc, settings: MLSettings) -> dict:
                 for c in chosen
             ],
         },
+        "apriori_weights": {
+            "weights": dict(zip(("semantic", "bm25", "prior"), APRIORI_WEIGHTS, strict=True)),
+            "ndcg@5": r4(statistics.mean(apriori_scores)),
+            "note": "The weights used before calibration, scored on the same gold set for comparison.",
+        },
         "weight_sweep": {
-            "note": "Sensitivity analysis on the same gold set (in-sample, optimistic). Not used to set the "
-            "default weights, which were fixed before this evaluation.",
+            "note": "In-sample sweep on the same gold set. The default weights in app/config.py were chosen from "
+            "this sweep (calibration commit 6cf5253), so the default's score here is optimistic; see "
+            "weight_selection_cv for the held-out estimate.",
             "default_rank": 1
             + next(
                 i
@@ -241,8 +255,9 @@ def auc(pos: list[float], neg: list[float]) -> float:
     return wins / (len(pos) * len(neg)) if pos and neg else float("nan")
 
 
-def eval_novelty(bge, settings: MLSettings) -> dict:
-    """On-topic related work (the idea's own papers) vs off-topic work (other ideas' papers)."""
+def eval_novelty_cross_topic(bge, settings: MLSettings) -> dict:
+    """Sanity check only: on-topic related work (the idea's own papers) vs other ideas' papers. Too easy to
+    calibrate on (in production every retrieved paper is on the idea's topic); see eval_novelty."""
     gold = load("reranker.json")
     papers = {
         i["id"]: [
@@ -275,7 +290,91 @@ def eval_novelty(bge, settings: MLSettings) -> dict:
         "auc_on_vs_off": r4(auc(on, off)),
         "thresholds": {"low_at": settings.novelty_low_at, "high_below": settings.novelty_high_below},
         "band_accuracy": r4(correct / (2 * len(rows))),
-        "band_accuracy_note": "In-sample: the thresholds were chosen from these same distributions.",
+        "band_accuracy_note": "Cross-topic sanity check with the configured thresholds; not the calibration.",
+        "per_idea": rows,
+    }
+
+
+def best_cut(pos: list[float], neg: list[float]) -> float:
+    """The threshold (midpoint between neighbouring values) with the best accuracy for pos >= t > neg."""
+    values = sorted(set(pos + neg))
+    cuts = [(a + b) / 2 for a, b in zip(values, values[1:], strict=False)] or values
+    return max(cuts, key=lambda t: (sum(p >= t for p in pos) + sum(n < t for n in neg), -abs(t - 0.75)))
+
+
+def eval_novelty(bge, settings: MLSettings) -> dict:
+    """Within-field calibration: for each idea, real papers doing the same thing (near_duplicate) against real
+    papers from the same field on a different task (same_field_different), evals/gold/novelty.json."""
+    gold = load("novelty.json")
+    rows, near, diff, paper_aucs = [], [], [], []
+    for idea in gold["ideas"]:
+        q = bge.encode([idea["idea"]])[0]
+        res = {}
+        sims_by = {}
+        for label in ("near_duplicate", "same_field_different"):
+            texts = [candidate_text(p) for p in idea["papers"] if p["label"] == label]
+            sims_by[label] = sorted((bge.encode(texts) @ q).tolist(), reverse=True)
+            res[label] = novelty_from_sims(sims_by[label], settings)
+        paper_aucs.append(auc(sims_by["near_duplicate"], sims_by["same_field_different"]))
+        near.append(res["near_duplicate"]["closeness"])
+        diff.append(res["same_field_different"]["closeness"])
+        rows.append(
+            {
+                "idea": idea["id"],
+                "near_duplicate": {**res["near_duplicate"], "papers": len(sims_by["near_duplicate"])},
+                "same_field_different": {
+                    **res["same_field_different"],
+                    "papers": len(sims_by["same_field_different"]),
+                },
+            }
+        )
+    # Leave-one-idea-out: the Low/High cut is fitted on the other ideas and applied to the held-out one.
+    loo_correct, cuts = 0, []
+    for held in range(len(rows)):
+        t = best_cut(
+            [v for i, v in enumerate(near) if i != held], [v for i, v in enumerate(diff) if i != held]
+        )
+        cuts.append(round(t, 4))
+        loo_correct += (near[held] >= t) + (diff[held] < t)
+    lo, hi = settings.novelty_low_at, settings.novelty_high_below
+    configured = {
+        "near_duplicate": {
+            b: sum(r["near_duplicate"]["band"] == b for r in rows) for b in ("Low", "Medium", "High")
+        },
+        "same_field_different": {
+            b: sum(r["same_field_different"]["band"] == b for r in rows) for b in ("Low", "Medium", "High")
+        },
+    }
+    return {
+        "task": "Closeness s = mean(max sim, top-3 mean sim) of each idea against (a) real papers that do the "
+        "same thing (near_duplicate: expect Low novelty) and (b) real papers from the same field on a different "
+        "task (same_field_different: expect higher novelty). Papers are OpenAlex title + abstract, as the app "
+        "embeds them.",
+        "ideas": len(rows),
+        "papers": {
+            "near_duplicate": sum(r["near_duplicate"]["papers"] for r in rows),
+            "same_field_different": sum(r["same_field_different"]["papers"] for r in rows),
+        },
+        "near_duplicate_closeness": {
+            "min": r4(min(near)),
+            "mean": r4(statistics.mean(near)),
+            "max": r4(max(near)),
+        },
+        "same_field_different_closeness": {
+            "min": r4(min(diff)),
+            "mean": r4(statistics.mean(diff)),
+            "max": r4(max(diff)),
+        },
+        "auc_idea_level": r4(auc(near, diff)),
+        "auc_paper_level_mean": r4(statistics.mean(paper_aucs)),
+        "loo_cut_accuracy": r4(loo_correct / (2 * len(rows))),
+        "loo_cuts": cuts,
+        "cut_fitted_on_all": r4(best_cut(near, diff)),
+        "thresholds": {"low_at": lo, "high_below": hi},
+        "configured_bands": configured,
+        "note": "auc_idea_level: how often a near-duplicate set is closer than a different-task set (8 x 8 pairs). "
+        "loo_cut_accuracy: one Low/not-Low cut fitted on 7 ideas, applied to the 8th, both conditions counted. "
+        "Single-annotator labels; 8 ideas, so one idea moves accuracy by 6 points.",
         "per_idea": rows,
     }
 
@@ -326,9 +425,18 @@ def gold_span(words: list[str], snippet: str) -> tuple[int, int]:
     raise ValueError(f"gold evidence not found: {snippet[:50]}")
 
 
+EVIDENCE_CHUNKS = {
+    "60w": (60, 15),
+    "100w": (100, 20),
+    "150w": (150, 30),
+    "200w": (200, 40),
+    "300w": (300, 50),
+}
+
+
 def eval_evidence(bge, settings: MLSettings, checklist_items: dict[str, dict]) -> dict:
     gold = load("submissions.json")
-    configs = {"production_300w": (settings.chunk_words, settings.chunk_overlap_words), "fine_60w": (60, 15)}
+    configs = dict(EVIDENCE_CHUNKS)
     out = {}
     for name, (size, overlap) in configs.items():
         res = {m: {"r@1": [], "r@3": []} for m in ("bm25", "embeddings", "hybrid")}
@@ -336,7 +444,7 @@ def eval_evidence(bge, settings: MLSettings, checklist_items: dict[str, dict]) -
         n_chunks = []
         for sub in gold["submissions"]:
             words = norm_words(" ".join(w for w, _, _ in document_words(sub["text"])))
-            chunks = chunk_text(sub["text"], size, overlap)
+            chunks = chunk_text(sub["text"], size, overlap, bge.count_tokens, settings.chunk_max_tokens)
             n_chunks.append(len(chunks))
             index = build_index(chunks, bge.encode([c.text for c in chunks]))
             for item_id, g in sub["gold"].items():
@@ -366,10 +474,12 @@ def eval_evidence(bge, settings: MLSettings, checklist_items: dict[str, dict]) -
                     ("embeddings", 1.0),
                     ("hybrid", settings.evidence_w_semantic),
                 ):
-                    hits = search(index, q, 3, bge, w_semantic=w)
-                    res[method]["r@1"].append(float(hit(hits[0]["chunk"])))
+                    hits = search(index, q, 3, bge, w_semantic=w, min_score=settings.evidence_min_score)
+                    # no passage above ML_EVIDENCE_MIN_SCORE is a miss, not a crash
+                    res[method]["r@1"].append(float(bool(hits) and hit(hits[0]["chunk"])))
                     res[method]["r@3"].append(float(any(hit(h["chunk"]) for h in hits)))
         out[name] = {
+            "production": size == settings.chunk_words,
             "chunk_words": size,
             "overlap_words": overlap,
             "mean_chunks_per_submission": r4(statistics.mean(n_chunks)),
@@ -380,8 +490,12 @@ def eval_evidence(bge, settings: MLSettings, checklist_items: dict[str, dict]) -
     return {
         "task": "For every met/partial gold item, query = the checklist item's title + description + evidence "
         "rule; a hit is a returned chunk covering at least half of the gold evidence sentence.",
-        "note": "The synthetic reports are short (about 300 words), so at the production chunk size most "
-        "reports are 1-2 chunks and retrieval is near-trivial; the 60-word setting is the harder test.",
+        "note": "Synthetic gold: 6 short reports (213-396 words) written by the project team, 25 queries. At 300 "
+        "words most reports are 1-2 chunks, so retrieval is near-trivial and chance is high; smaller chunks are "
+        "the real test. BM25 alone matches or beats the hybrid on several sizes; the numbers do not show that "
+        "embeddings add retrieval quality on this set.",
+        "chunk_sizes": list(configs),
+        "min_score": settings.evidence_min_score,
         **out,
     }
 
@@ -430,34 +544,64 @@ def eval_prior(bge, settings: MLSettings, checklist_items: dict[str, dict]) -> t
     gold = load("submissions.json")
     per_sub: dict[str, list[dict]] = {}
     for sub in gold["submissions"]:
-        chunks = chunk_text(sub["text"], settings.chunk_words, settings.chunk_overlap_words)
+        chunks = chunk_text(
+            sub["text"],
+            settings.chunk_words,
+            settings.chunk_overlap_words,
+            bge.count_tokens,
+            settings.chunk_max_tokens,
+        )
         index = build_index(chunks, bge.encode([c.text for c in chunks]))
         items = [checklist_items[i] for i in gold["items"]]
         feats = features(items, index, bge, settings)
         per_sub[sub["id"]] = [{**f, "gold": LABEL_MAP[sub["gold"][f["item_id"]]["label"]]} for f in feats]
 
-    def cv(signal_of) -> dict:
+    def sig(variant: str):
+        return lambda r: signal_of(r["similarity"], r["coverage"], variant)
+
+    def cv_preds(signal, subs: list[str]) -> tuple[list[str], list[str]]:
         gold_all, pred_all = [], []
-        for held in per_sub:
-            train = [(signal_of(r), r["gold"]) for s, rows in per_sub.items() if s != held for r in rows]
+        for held in subs:
+            train = [(signal(r), r["gold"]) for s in subs if s != held for r in per_sub[s]]
             hi, lo = fit_thresholds(train)
             for r in per_sub[held]:
                 gold_all.append(r["gold"])
-                pred_all.append(label_for(signal_of(r), hi, lo))
+                pred_all.append(label_for(signal(r), hi, lo))
+        return gold_all, pred_all
+
+    def cv(signal) -> dict:
+        gold_all, pred_all = cv_preds(signal, list(per_sub))
         return {
             "accuracy": r4(accuracy(gold_all, pred_all)),
             "macro_f1": r4(macro_f1(gold_all, pred_all)),
             "confusion": confusion(gold_all, pred_all),
         }
 
+    # Nested selection: for each held-out report, the variant is chosen by an inner leave-one-out on the
+    # other reports, its thresholds are fitted on them, and only then is the held-out report predicted.
+    nested_gold, nested_pred, picks = [], [], []
+    subs = list(per_sub)
+    for held in subs:
+        rest = [s for s in subs if s != held]
+        inner = {v: macro_f1(*cv_preds(sig(v), rest)) for v in SIGNALS}
+        best = max(SIGNALS, key=lambda v: (inner[v], v == "combined"))
+        picks.append(
+            {"held_out": held, "variant": best, "inner_macro_f1": {v: r4(x) for v, x in inner.items()}}
+        )
+        hi, lo = fit_thresholds([(sig(best)(r), r["gold"]) for s in rest for r in per_sub[s]])
+        for r in per_sub[held]:
+            nested_gold.append(r["gold"])
+            nested_pred.append(label_for(sig(best)(r), hi, lo))
+
     all_rows = [r for rows in per_sub.values() for r in rows]
     golds = [r["gold"] for r in all_rows]
     majority = max(PRIOR_LABELS, key=golds.count)
-    hi, lo = fit_thresholds([(r["signal"], r["gold"]) for r in all_rows])
-    in_sample = [label_for(r["signal"], hi, lo) for r in all_rows]
+    configured = sig(settings.prior_signal)
+    hi, lo = fit_thresholds([(configured(r), r["gold"]) for r in all_rows])
+    in_sample = [label_for(configured(r), hi, lo) for r in all_rows]
     result = {
-        "task": "Predict met / partial / missing for 6 items x 6 synthetic reports (36 labels) from "
-        "signal = 0.5 * rescaled best-chunk similarity + 0.5 * keyword coverage, with two thresholds.",
+        "task": "Predict met / partial / missing for 6 items x 6 synthetic reports (36 labels) from a signal "
+        "(keyword coverage, rescaled best-chunk similarity, or their mean) with two thresholds.",
         "labels": {lab: golds.count(lab) for lab in PRIOR_LABELS},
         "majority_baseline": {
             "label": majority,
@@ -465,18 +609,28 @@ def eval_prior(bge, settings: MLSettings, checklist_items: dict[str, dict]) -> t
             "macro_f1": r4(macro_f1(golds, [majority] * len(golds))),
         },
         "leave_one_submission_out": {
-            "signal (similarity + coverage)": cv(lambda r: r["signal"]),
-            "similarity only": cv(lambda r: r["similarity"]),
-            "keyword coverage only": cv(lambda r: r["coverage"]),
+            "combined (similarity + coverage)": cv(sig("combined")),
+            "similarity only": cv(sig("similarity")),
+            "keyword coverage only": cv(sig("coverage")),
+        },
+        "variant_selection_nested_cv": {
+            "accuracy": r4(accuracy(nested_gold, nested_pred)),
+            "macro_f1": r4(macro_f1(nested_gold, nested_pred)),
+            "picks": picks,
+            "note": "Variant and thresholds chosen without the held-out report: the honest estimate of 'pick the "
+            "best variant, then deploy it'. 36 labels: one label moves accuracy by 2.8 points.",
         },
         "fitted_on_all": {
+            "variant": settings.prior_signal,
             "prior_met_at": hi,
             "prior_missing_below": lo,
             "in_sample_accuracy": r4(accuracy(golds, in_sample)),
             "in_sample_macro_f1": r4(macro_f1(golds, in_sample)),
-            "note": "These thresholds are the defaults in MLSettings; in-sample numbers are optimistic.",
+            "note": "Thresholds of the configured variant fitted on all 36 labels: the defaults in app/config.py. "
+            "In-sample numbers are optimistic.",
         },
-        "configured_thresholds": {
+        "configured": {
+            "variant": settings.prior_signal,
             "prior_met_at": settings.prior_met_at,
             "prior_missing_below": settings.prior_missing_below,
         },
@@ -487,14 +641,81 @@ def eval_prior(bge, settings: MLSettings, checklist_items: dict[str, dict]) -> t
 # ------------------------------------------------------------------ LLM reviewer agreement (optional)
 
 
+LLM_CONDITIONS = ("prior_hidden", "prior_shown")
+
+
+def estimate_llm_cost(checklist_items: dict[str, dict]) -> dict:
+    """Rough cost of one reviewer run per report and condition, before spending anything.
+
+    Assumptions (stated in the output): every item gets one find_evidence and one assess_item turn, plus
+    get_checklist, read_submission and finalize_review; the context grows by about 700 tokens per turn; the
+    system prompt and tool definitions are cached after the first turn; 400 output tokens per turn. Tokens are
+    estimated as characters / 4.
+    """
+    from app.agents.pricing import PRICES
+    from app.agents.seed import load_seed_agents
+    from app.agents.tools.registry import get_tool
+
+    gold = load("submissions.json")
+    seed = load_seed_agents()["reviewer"]
+    model = seed["model"]
+    price = PRICES[model]
+    tools = [get_tool(t).definition() for t in seed["tools"] if get_tool(t)]
+    base = (len(seed["system_prompt"]) + len(json.dumps(tools))) // 4
+    growth, out_per_turn = 700, 400
+    total = 0.0
+    for sub in gold["submissions"]:
+        turns = 3 + 2 * len(gold["items"])
+        doc = len(sub["text"]) // 4
+        uncached = sum(doc + growth * t for t in range(turns))
+        cost = (
+            base * price.cache_write
+            + base * (turns - 1) * price.cache_read
+            + uncached * price.input
+            + turns * out_per_turn * price.output
+        ) / 1e6
+        total += cost
+    return {
+        "model": model,
+        "runs_per_condition": len(gold["submissions"]),
+        "conditions": list(LLM_CONDITIONS),
+        "estimated_usd_per_condition": round(total, 2),
+        "estimated_usd_total": round(total * len(LLM_CONDITIONS), 2),
+        "assumptions": "turns = 3 + 2 x items; +700 context tokens per turn; prompt and tools cached after turn 1; "
+        "400 output tokens per turn; tokens = characters / 4.",
+    }
+
+
 def eval_llm_reviewer(per_sub: dict, checklist_items: dict[str, dict], settings: MLSettings) -> dict:
+    """LLM reviewer vs gold, run twice: with the ML prior hidden from the agent (unanchored) and shown.
+
+    Spends real API credit, so it runs only with ANTHROPIC_API_KEY set and when the estimate is within
+    LLM_EVAL_MAX_USD (default 1.50).
+    """
+    estimate = estimate_llm_cost(checklist_items)
+    budget = float(os.environ.get("LLM_EVAL_MAX_USD", "1.50"))
     if not os.environ.get("ANTHROPIC_API_KEY"):
         return {
             "skipped": True,
-            "message": "ANTHROPIC_API_KEY is not set, so the LLM reviewer was not run. "
-            "Set it and rerun to measure LLM-vs-gold and LLM-vs-prior agreement.",
+            "estimate": estimate,
+            "message": "ANTHROPIC_API_KEY is not set, so the LLM reviewer was not run "
+            f"(estimated ${estimate['estimated_usd_total']} for both conditions).",
         }
-    return asyncio.run(_run_llm_reviewer(per_sub, checklist_items, settings))
+    if estimate["estimated_usd_total"] > budget:
+        return {
+            "skipped": True,
+            "estimate": estimate,
+            "message": f"Not run: the estimated cost ${estimate['estimated_usd_total']} for both conditions is "
+            f"above the LLM_EVAL_MAX_USD budget of ${budget:.2f}.",
+        }
+    from app.config import get_settings
+
+    out = {"skipped": False, "estimate": estimate}
+    for condition in LLM_CONDITIONS:
+        get_settings().ml_prior_in_checklist = condition == "prior_shown"
+        out[condition] = asyncio.run(_run_llm_reviewer(per_sub, checklist_items, settings))
+    get_settings().ml_prior_in_checklist = True
+    return out
 
 
 async def _run_llm_reviewer(per_sub: dict, checklist_items: dict[str, dict], settings: MLSettings) -> dict:
@@ -513,9 +734,10 @@ async def _run_llm_reviewer(per_sub: dict, checklist_items: dict[str, dict], set
     failed: list[str] = []
     with Session(engine) as db:
         ensure_agent_configs(db)
-        user = User(email="eval@local", name="Eval", password_hash="x")
+        tag = time.time_ns()  # each condition runs in the same throwaway database
+        user = User(email=f"eval-{tag}@local", name="Eval", password_hash="x")
         checklist = Checklist(
-            slug="eval-items", name="Eval items", items=[checklist_items[i] for i in gold["items"]]
+            slug=f"eval-items-{tag}", name="Eval items", items=[checklist_items[i] for i in gold["items"]]
         )
         db.add_all([user, checklist])
         db.commit()
@@ -602,6 +824,7 @@ def load_checklist_items() -> dict[str, dict]:
 
 def markdown(res: dict) -> str:
     r = res["reranker"]
+    sweep = r["weight_sweep"]
     lines = [
         "# ProjectPilot ML evaluation",
         "",
@@ -614,66 +837,92 @@ def markdown(res: dict) -> str:
         "|---|---|---|---|",
     ]
     for m, v in r["summary"].items():
-        lines.append(f"| {m} | {v['ndcg@5']} | {v['recall@5']} | {v['precision@5']} |")
+        name = f"{m} (default weights, in-sample)" if m == "hybrid_bge" else m
+        lines.append(f"| {name} | {v['ndcg@5']} | {v['recall@5']} | {v['precision@5']} |")
     lines += [
         "",
-        f"Leave-one-idea-out weight selection: nDCG@5 {r['weight_selection_cv']['ndcg@5']}.",
-        "",
-        f"Default weights {r['default_weights']}; rank {r['weight_sweep']['default_rank']} of "
-        f"{r['weight_sweep']['grid_points']} in the in-sample weight sweep (best: {r['weight_sweep']['top5'][0]}).",
+        f"- Held-out estimate (leave-one-idea-out weight selection): **nDCG@5 {r['weight_selection_cv']['ndcg@5']}**.",
+        f"- Default weights {r['default_weights']} were chosen from the in-sample sweep on this gold set; they rank "
+        f"{sweep['default_rank']} of {sweep['grid_points']} there (best: {sweep['top5'][0]}).",
+        f"- A-priori weights {r['apriori_weights']['weights']} (before calibration): nDCG@5 "
+        f"{r['apriori_weights']['ndcg@5']} on the same set.",
         "",
     ]
     e = res["evidence"]
     lines += [
         "## Evidence retrieval (synthetic reports)",
         "",
-        "| Chunking | Queries | Chance R@1 | BM25 R@1 | Emb R@1 | Hybrid R@1 | Chance R@3 | BM25 R@3 | Emb R@3 | Hybrid R@3 |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Chunk size | Chunks/report | Queries | Chance R@1 | BM25 R@1 | Emb R@1 | Hybrid R@1 | Chance R@3 | BM25 R@3 | Emb R@3 | Hybrid R@3 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
-    for name in ("production_300w", "fine_60w"):
+    for name in e["chunk_sizes"]:
         x = e[name]
+        label = f"{name} (production)" if x["production"] else name
         lines.append(
-            f"| {name} ({x['mean_chunks_per_submission']} chunks/report) | {x['queries']} | {x['chance']['r@1']} | "
+            f"| {label} | {x['mean_chunks_per_submission']} | {x['queries']} | {x['chance']['r@1']} | "
             f"{x['bm25']['r@1']} | {x['embeddings']['r@1']} | {x['hybrid']['r@1']} | {x['chance']['r@3']} | "
             f"{x['bm25']['r@3']} | {x['embeddings']['r@3']} | {x['hybrid']['r@3']} |"
         )
+    lines += ["", e["note"]]
     p = res["prior"]
+    nested = p["variant_selection_nested_cv"]
     lines += [
         "",
         f"## Checklist pre-classifier ({sum(p['labels'].values())} labels: {p['labels']})",
         "",
-        "| Variant (leave-one-submission-out) | Accuracy | Macro-F1 |",
+        "| Variant (leave-one-report-out) | Accuracy | Macro-F1 |",
         "|---|---|---|",
         f"| majority class ({p['majority_baseline']['label']}) | {p['majority_baseline']['accuracy']} | "
         f"{p['majority_baseline']['macro_f1']} |",
     ]
     for name, v in p["leave_one_submission_out"].items():
         lines.append(f"| {name} | {v['accuracy']} | {v['macro_f1']} |")
+    lines.append(
+        f"| variant chosen inside each fold (nested) | {nested['accuracy']} | {nested['macro_f1']} |"
+    )
+    lines += [
+        "",
+        f"Shipped: `{p['configured']['variant']}` with thresholds {p['configured']}. {nested['note']}",
+    ]
     n = res["novelty"]
+    c = res["novelty_cross_topic"]
     s = res["similar_projects"]
     lines += [
         "",
-        "## Novelty calibration",
+        f"## Novelty calibration (within field: {n['papers']})",
         "",
-        f"On-topic closeness {n['on_topic_closeness']}, off-topic {n['off_topic_closeness']}, "
-        f"AUC {n['auc_on_vs_off']}, band accuracy {n['band_accuracy']} (in-sample) with thresholds "
-        f"{n['thresholds']}.",
+        f"Closeness to near-duplicate work {n['near_duplicate_closeness']}, to same-field different-task work "
+        f"{n['same_field_different_closeness']}. Idea-level AUC {n['auc_idea_level']}, paper-level AUC (mean "
+        f"over ideas) {n['auc_paper_level_mean']}. One cut fitted leave-one-idea-out: accuracy "
+        f"{n['loo_cut_accuracy']} (cuts {n['loo_cuts']}). Configured thresholds {n['thresholds']} give "
+        f"{n['configured_bands']}.",
+        "",
+        f"Cross-topic sanity check (other ideas' papers): AUC {c['auc_on_vs_off']}, band accuracy "
+        f"{c['band_accuracy']}.",
         "",
         "## Similar projects",
         "",
         f"{s['pairs']} pairs, {s['duplicates']} duplicates: AUC {s['auc']}, precision {s['precision']}, "
         f"recall {s['recall']} at threshold {s['threshold']} (duplicates {s['duplicate_similarity']}, "
-        f"non-duplicates {s['non_duplicate_similarity']}).",
+        f"non-duplicates {s['non_duplicate_similarity']}). {s['note']}",
         "",
         "## LLM reviewer agreement",
         "",
     ]
     llm = res["llm_reviewer"]
-    lines.append(
-        llm["message"]
-        if llm.get("skipped")
-        else f"LLM vs gold {llm['llm_vs_gold']}, LLM vs prior agreement {llm['llm_vs_prior_agreement']}."
-    )
+    if llm.get("skipped"):
+        lines.append(llm["message"])
+    else:
+        for condition in LLM_CONDITIONS:
+            c = llm[condition]
+            lines.append(
+                f"- {condition}: "
+                + (
+                    c["message"]
+                    if c.get("skipped")
+                    else f"LLM vs gold {c['llm_vs_gold']}, LLM vs prior agreement {c['llm_vs_prior_agreement']}."
+                )
+            )
     return "\n".join(lines) + "\n"
 
 
@@ -690,6 +939,7 @@ def main() -> None:
         "commit": os.environ.get("EVAL_COMMIT", "unknown"),
         "reranker": eval_reranker(bge, hashenc, settings),
         "novelty": eval_novelty(bge, settings),
+        "novelty_cross_topic": eval_novelty_cross_topic(bge, settings),
         "similar_projects": eval_similar(bge, settings),
         "evidence": eval_evidence(bge, settings, items),
         "prior": prior,
@@ -697,7 +947,15 @@ def main() -> None:
     }
     res["runtime_seconds"] = round(time.time() - started, 1)
     RESULTS.mkdir(parents=True, exist_ok=True)
-    for key in ("reranker", "novelty", "similar_projects", "evidence", "prior", "llm_reviewer"):
+    for key in (
+        "reranker",
+        "novelty",
+        "novelty_cross_topic",
+        "similar_projects",
+        "evidence",
+        "prior",
+        "llm_reviewer",
+    ):
         (RESULTS / f"{key}.json").write_text(json.dumps(res[key], indent=1) + "\n", encoding="utf-8")
     (RESULTS / "summary.md").write_text(markdown(res), encoding="utf-8")
     LATEST.parent.mkdir(parents=True, exist_ok=True)

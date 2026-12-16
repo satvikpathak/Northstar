@@ -1,5 +1,8 @@
 """Novelty of a project idea against the related work retrieved for it.
 
+This measures closeness to the papers saved for this project (what the Dataset Scout found), not novelty
+against all literature: an idea can look new only because the close work was never retrieved.
+
 closeness s = (max similarity + mean of the top-k similarities) / 2 over the project's saved papers;
 novelty = 1 - s, reported 0-100 with a band (Low / Medium / High) from the thresholds in app/config.py
 (calibration: evals/results/novelty.json). With no saved papers the band is "Unknown".
@@ -22,8 +25,8 @@ from app.models import Paper, Project
 def novelty_from_sims(sims: list[float], settings: MLSettings) -> dict[str, Any]:
     """Turn the idea's cosine similarities to its related works into a novelty band.
 
-    closeness = (best similarity + mean of the top-k similarities) / 2. Very close prior work means the idea
-    is less new: Low novelty at closeness >= novelty_low_at, High below novelty_high_below, Medium between.
+    closeness = (best similarity + mean of the top-k similarities) / 2. Very close saved work means the idea
+    is less new: Low at closeness >= novelty_low_at, High below novelty_high_below, Medium (unclear) between.
     The 0-100 score is 100 x (1 - closeness).
     """
     if not sims:
@@ -96,10 +99,14 @@ def project_novelty(
         }
         for i, sim in ranked[:limit]
     ]
-    result["thresholds"] = {"low_at": settings.novelty_low_at, "high_below": settings.novelty_high_below}
+    result["thresholds"] = {
+        "low_at": settings.novelty_low_at,
+        "high_below": settings.novelty_high_below,
+        "top_k": settings.novelty_top_k,
+    }
     result["method"] = (
         f"{encoder.name} cosine similarity between the project (idea + scope) and each saved paper "
-        f"(title + summary); closeness = mean(max, top-{settings.novelty_top_k} mean); "
+        f"(title + abstract); closeness = mean(max, top-{settings.novelty_top_k} mean); "
         "novelty = 1 - closeness."
     )
     if not papers:

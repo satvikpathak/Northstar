@@ -58,11 +58,12 @@ class Settings(BaseSettings):
     )
 
     # Evidence retrieval for the reviewer (the RAG part): chunk the submission, embed, search.
-    ml_chunk_words: int = Field(300, description="Chunk size in words (about 400 tokens)")
+    # 150 words: largest Recall@1 gain over chance among the sizes compared (evals/results/evidence.json).
+    ml_chunk_words: int = Field(150, description="Chunk size in words (about 200 tokens)")
     ml_chunk_max_tokens: int = Field(
         512, description="Model tokens per chunk at most (bge-small's window; longer chunks are shrunk)"
     )
-    ml_chunk_overlap_words: int = Field(50, description="Words shared by neighbouring chunks")
+    ml_chunk_overlap_words: int = Field(30, description="Words shared by neighbouring chunks")
     ml_evidence_top_k: int = Field(
         3, description="Passages find_evidence returns when the agent gives no top_k"
     )
@@ -72,10 +73,11 @@ class Settings(BaseSettings):
     )
 
     # Hybrid reranker for datasets and papers: fit = w_semantic*semantic + w_lexical*BM25 + w_prior*prior.
-    # Leave-one-idea-out cross-validation on the gold set picks 0.80/0.10/0.10 (nDCG@5 0.96 held out);
-    # the a-priori 0.60/0.25/0.15 scored 0.92 (evals/results/reranker.json).
-    ml_w_semantic: float = Field(0.80, description="Reranker weight of embedding similarity")
-    ml_w_lexical: float = Field(0.10, description="Reranker weight of BM25 keyword match")
+    # The defaults are the best point of the in-sample weight sweep on the gold set (so that score is
+    # optimistic); the held-out estimate is the leave-one-idea-out selection, which picked the same weights in
+    # 7 of 8 folds. Both numbers and the a-priori 0.60/0.25/0.15 are in evals/results/reranker.json.
+    ml_w_semantic: float = Field(0.70, description="Reranker weight of embedding similarity")
+    ml_w_lexical: float = Field(0.20, description="Reranker weight of BM25 keyword match")
     ml_w_prior: float = Field(
         0.10, description="Reranker weight of metadata (link, licence, popularity, year)"
     )
@@ -83,9 +85,12 @@ class Settings(BaseSettings):
     ml_sim_ceil: float = Field(0.85, description="Cosine at or above this counts as full similarity")
 
     # Novelty: closeness = mean(best similarity, mean of the top-k similarities) to saved related work.
+    # Calibrated within field (evals/results/novelty.json): low_at is the cut between same-task and
+    # same-field different-task paper sets; high_below sits under the lowest same-task closeness, so Medium
+    # is the range where the two overlap and the score cannot tell.
     ml_novelty_top_k: int = Field(3, description="Related works averaged for the novelty closeness")
-    ml_novelty_low_at: float = Field(0.77, description="Closeness at or above this = Low novelty")
-    ml_novelty_high_below: float = Field(0.75, description="Closeness below this = High novelty")
+    ml_novelty_low_at: float = Field(0.825, description="Closeness at or above this = very close work (Low)")
+    ml_novelty_high_below: float = Field(0.74, description="Closeness below this = no close work (High)")
 
     # Similar projects: just above the closest different-project pair in the gold set (0.772).
     ml_similar_threshold: float = Field(
@@ -96,12 +101,14 @@ class Settings(BaseSettings):
     )
 
     # Checklist pre-classifier. signal = keyword coverage, scaled best-chunk similarity, or their mean
-    # ("combined"); evals/run_evals.py compares the three with leave-one-report-out cross-validation.
+    # ("combined"); evals/run_evals.py compares the three with leave-one-report-out cross-validation, and a
+    # nested selection picked coverage in 5 of 6 folds. The embedding model still finds the best-matching
+    # passage the prior points the reviewer to.
     ml_prior_signal: str = Field(
-        "combined", description="Pre-classifier signal: coverage, similarity or combined (their mean)"
+        "coverage", description="Pre-classifier signal: coverage, similarity or combined (their mean)"
     )
-    ml_prior_met_at: float = Field(0.40, description="Signal at or above this = likely met")
-    ml_prior_missing_below: float = Field(0.30, description="Signal below this = likely missing")
+    ml_prior_met_at: float = Field(0.30, description="Signal at or above this = likely met")
+    ml_prior_missing_below: float = Field(0.16, description="Signal below this = likely missing")
     ml_prior_in_checklist: bool = Field(
         True, description="Show the prior to the reviewer agent (off: measure the LLM without the hint)"
     )

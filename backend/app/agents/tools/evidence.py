@@ -83,7 +83,7 @@ async def priors_for(ctx: ToolContext, checklist: Checklist) -> dict[str, dict[s
 
 @tool(
     "find_evidence",
-    "Semantic search inside the submission under review: returns the top_k passages (about 400 tokens "
+    "Semantic search inside the submission under review: returns the top_k passages (about 150 words "
     "each) that best match the query, with page/section markers and match scores. Use one focused query "
     "per checklist item (for example the item's title plus what its evidence rule asks for) instead of "
     "reading the whole document; quote evidence verbatim from the returned text.",
