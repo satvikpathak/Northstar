@@ -145,17 +145,3 @@ def test_no_examples_while_the_scripted_model_runs(client, session, make_user, m
 def test_public_endpoints_need_no_login(client):
     assert client.get("/api/public/stats").status_code == 200
     assert client.get("/api/public/agents").status_code == 200
-
-
-def test_seeded_scripted_conversations_are_never_examples(client, session, make_user):
-    from app.seeds.demo_runs import DEMO_CHAT
-
-    demo = make_user("student@demo.edu", Role.student)
-    project = _project(session, demo.id, "crop disease detection")
-    root = AgentRun(project_id=project.id, agent="mentor", status="done", task=DEMO_CHAT[0])
-    session.add(root)
-    session.commit()
-    session.refresh(root)
-    _dataset_run(session, project.id, [("ScriptedSet", 50)], parent=root.id)
-    body = client.get("/api/public/agents").json()
-    assert "ScriptedSet" not in str(body)

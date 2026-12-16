@@ -103,21 +103,6 @@ def _project_phrase(project: Project | None) -> str:
     return ""
 
 
-def _seeded_script(session: Session, run: AgentRun) -> bool:
-    """True for runs the demo seeder played with the scripted model (root task is a seeded question)."""
-    from app.seeds.demo_runs import DEMO_CHAT
-
-    root = run
-    for _ in range(4):
-        if root.parent_run_id is None:
-            break
-        parent = session.get(AgentRun, root.parent_run_id)
-        if parent is None:
-            break
-        root = parent
-    return root.task in DEMO_CHAT
-
-
 def _example(session: Session, run: AgentRun) -> str | None:
     """One plain sentence for a visitor about what this run did, from its tool calls and results."""
     steps = session.exec(
@@ -212,8 +197,6 @@ def public_agents() -> dict[str, Any]:
                         .limit(20)
                     ).all()
                     for run in runs:
-                        if _seeded_script(session, run):
-                            continue
                         example = _example(session, run)
                         if example:
                             break
