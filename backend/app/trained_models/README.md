@@ -11,16 +11,18 @@
 2. `/opt/trained` (the Docker image copies `training/artifacts` there).
 3. `training/artifacts` in a repository checkout.
 
-Each model folder holds `head.json` (labels, hidden sizes, threshold, temperature, the "wide" entry), `model.safetensors`
+Each model folder in the image holds `head.json` (labels, hidden sizes, threshold, temperature, the "wide" entry), `model.safetensors`
 (the MLP), `summary.json` (curves and test metrics for the UI) and the word part: `wide_int8.npy` + `wide_scale.npy`
 (term weights as int8 with one scale per term, memory-mapped), `idf.npy`, `settings.json` (TF-IDF settings),
-`vocabulary_hash.npy` + `vocabulary_ids.npy` (the vocabulary as sorted 64-bit hashes). About 52.6 MB for both models. A missing or broken model is reported as unavailable; the rest of the API keeps working.
+`vocabulary_hash.npy` + `vocabulary_ids.npy` (the vocabulary as sorted 64-bit hashes). About 52.6 MB for both models.
+A checkout also has `vocabulary.json` and `export_check.json`; the root `.dockerignore` keeps them out of the image. A missing or broken model is reported as unavailable; the rest of the API keeps working.
 
 ## Forward pass (`head.py` and `tfidf.py`, numpy only, no PyTorch)
 
 For each hidden layer: `x = x @ W.T + b`, then LayerNorm, then GELU (Dropout is skipped at inference).
 Last layer: `logits = x @ W.T + b`. Then the wide part adds, for every term in the text, its TF-IDF value times
-that term's weight row (`tfidf.py` reproduces scikit-learn's TF-IDF exactly). Probability =
+that term's weight row (`tfidf.py` reimplements scikit-learn's TfidfVectorizer for these settings; the export
+check on the test split, `export_check.json`, agrees with the training model on top-1 for 99.9% of texts). Probability =
 `sigmoid(logits / temperature)`. `load_safetensors()` reads the weights by hand.
 
 - Temperature: fitted on the validation split, saved in `head.json` (1.04 for A, 1.24 for B today).
