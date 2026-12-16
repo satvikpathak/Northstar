@@ -91,8 +91,22 @@ def test_chat_without_api_key_reports_error(client, project, student, monkeypatc
     events = parse_sse(res.text)
     assert [n for n, _ in events] == ["run_started", "error", "run_finished"]
     assert "ANTHROPIC_API_KEY is not set" in events[1][1]["message"]
-    roles = [m["role"] for m in client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json()]
-    assert roles == ["user"]
+    history = client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json()
+    # A failed run still answers the student's message, with the reason, linked to the failed run.
+    assert [m["role"] for m in history] == ["user", "assistant"]
+    assert "could not answer" in history[1]["content"]
+    assert "ANTHROPIC_API_KEY is not set" in history[1]["content"]
+    assert history[1]["run_id"] == events[0][1]["run_id"]
+
+
+def test_chat_refusal_still_gets_an_assistant_reply(client, project, student):
+    use_fake(turn(stop="refusal"))
+    res = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
+    finished = parse_sse(res.text)[-1][1]
+    assert finished["status"] == "refused"
+    history = client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json()
+    assert [m["role"] for m in history] == ["user", "assistant"]
+    assert "declined" in history[1]["content"]
 
 
 def test_project_access_is_enforced(client, session, project):
