@@ -68,60 +68,77 @@ def rescore_project(
     stored = {
         (s.owner_type, s.owner_id): s for s in session.exec(select(MLScore).where(MLScore.project_id == pid))
     }
-    merged_inputs: dict[tuple[str, int], dict[str, Any]] = {}
-    for key, row in stored.items():
-        merged_inputs[key] = dict(row.inputs or {})
-    for key, extra in (inputs or {}).items():
-        merged_inputs.setdefault(key, {}).update({k: v for k, v in extra.items() if v is not None})
-
+    merged = _merge_inputs(stored, inputs or {})
     dvecs = ensure_items(session, "dataset", [(d.id, dataset_text(d)) for d in datasets], pid, encoder)
     pvecs = ensure_items(session, "paper", [(p.id, paper_text(p)) for p in papers], pid, encoder)
+    candidates, vectors = _candidates(datasets, papers, merged, dvecs, pvecs)
+    query = project_text(session, project)
     query_vec = project_vector(session, project, encoder)
+    results = rank(query, candidates, query_vec, np.vstack(vectors), datetime.now(UTC).year)
+    _store_results(session, pid, results, stored, merged, {f"dataset:{d.id}": d for d in datasets})
+    session.commit()
+    return results
 
+
+Key = tuple[str, int]
+
+
+def _merge_inputs(stored: dict[Key, MLScore], new: dict[Key, dict[str, Any]]) -> dict[Key, dict[str, Any]]:
+    """Facts saved earlier (e.g. Hub downloads) plus the new ones; a new non-empty value wins."""
+    merged = {key: dict(row.inputs or {}) for key, row in stored.items()}
+    for key, extra in new.items():
+        merged.setdefault(key, {}).update({k: v for k, v in extra.items() if v is not None})
+    return merged
+
+
+def _candidates(
+    datasets: list[DatasetCandidate],
+    papers: list[Paper],
+    inputs: dict[Key, dict[str, Any]],
+    dvecs: dict[int, np.ndarray],
+    pvecs: dict[int, np.ndarray],
+) -> tuple[list[Candidate], list[np.ndarray]]:
+    """One reranker candidate (text + metadata) and its embedding per dataset and paper."""
     candidates: list[Candidate] = []
     vectors: list[np.ndarray] = []
     for d in datasets:
-        extra = merged_inputs.get(("dataset", d.id), {})
-        downloads = extra.get("downloads")
+        downloads = inputs.get(("dataset", d.id), {}).get("downloads")
+        popular = int(downloads) if isinstance(downloads, int | float) else None
         candidates.append(
-            Candidate(
-                id=f"dataset:{d.id}",
-                kind="dataset",
-                text=dataset_text(d),
-                link_ok=d.link_ok,
-                licence=d.license,
-                popularity=int(downloads) if isinstance(downloads, int | float) else None,
-            )
+            Candidate(f"dataset:{d.id}", "dataset", dataset_text(d), d.link_ok, d.license, popular)
         )
         vectors.append(dvecs[d.id])
     for p in papers:
         candidates.append(
-            Candidate(
-                id=f"paper:{p.id}", kind="paper", text=paper_text(p), popularity=p.cited_by, year=p.year
-            )
+            Candidate(f"paper:{p.id}", "paper", paper_text(p), popularity=p.cited_by, year=p.year)
         )
         vectors.append(pvecs[p.id])
-    this_year = datetime.now(UTC).year
-    results = rank(project_text(session, project), candidates, query_vec, np.vstack(vectors), this_year)
+    return candidates, vectors
 
-    by_id = {f"dataset:{d.id}": d for d in datasets}
+
+def _store_results(
+    session: Session,
+    project_id: int,
+    results: list[dict[str, Any]],
+    stored: dict[Key, MLScore],
+    inputs: dict[Key, dict[str, Any]],
+    datasets: dict[str, DatasetCandidate],
+) -> None:
+    """Save each score with its breakdown; a dataset's visible fit_score becomes the hybrid score."""
     now = utcnow()
     for result in results:
         owner_type, raw_id = str(result["id"]).split(":", 1)
-        owner_id = int(raw_id)
-        key = (owner_type, owner_id)
-        row = stored.get(key) or MLScore(owner_type=owner_type, owner_id=owner_id, project_id=pid)
+        key = (owner_type, int(raw_id))
+        row = stored.get(key) or MLScore(owner_type=owner_type, owner_id=key[1], project_id=project_id)
         row.score = result["score"]
         row.components = {k: v for k, v in result.items() if k != "id"}
-        row.inputs = merged_inputs.get(key, {})
+        row.inputs = inputs.get(key, {})
         row.updated_at = now
         session.add(row)
         if owner_type == "dataset":
-            dataset = by_id[result["id"]]
+            dataset = datasets[result["id"]]
             dataset.fit_score = int(result["fit_score"])
             session.add(dataset)
-    session.commit()
-    return results
 
 
 def safe_rescore(session: Session, project: Project, inputs: dict[tuple[str, int], dict[str, Any]]) -> bool:
@@ -136,6 +153,7 @@ def safe_rescore(session: Session, project: Project, inputs: dict[tuple[str, int
 
 
 def score_breakdowns(session: Session, project_id: int) -> dict[str, dict[str, Any]]:
+    """Stored score breakdowns of a project's datasets and papers, keyed by id, for the UI tooltip."""
     rows = session.exec(
         select(MLScore).where(MLScore.project_id == project_id).order_by(col(MLScore.id))
     ).all()

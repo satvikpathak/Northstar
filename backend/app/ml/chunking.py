@@ -57,6 +57,9 @@ def document_words(text: str) -> list[tuple[str, int, str]]:
 
 
 def chunk_text(text: str, chunk_words: int = 300, overlap_words: int = 50) -> list[Chunk]:
+    """Split text into windows of ``chunk_words`` words, each starting ``chunk_words - overlap_words`` after
+    the previous one, so a sentence cut at a boundary appears whole in one of the two neighbours. Each chunk
+    remembers the [page N] markers and the latest heading it falls under."""
     words = document_words(text)
     if not words:
         return []

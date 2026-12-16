@@ -11,6 +11,13 @@ from collections import Counter
 
 
 class BM25:
+    """Keyword relevance of each document in a small corpus to a query.
+
+    For every query word found in a document: idf x tf x (k1 + 1) / (tf + k1 x length_norm), summed over the
+    words. idf rewards rare words, tf (how often the word occurs) saturates through k1 so repeating a word
+    helps less and less, and length_norm (b) stops long documents winning just by being long.
+    """
+
     def __init__(self, corpus: list[list[str]], k1: float = 1.5, b: float = 0.75):
         self.k1 = k1
         self.b = b
@@ -24,6 +31,7 @@ class BM25:
         self.idf = {t: math.log(1 + (self.n - f + 0.5) / (f + 0.5)) for t, f in df.items()}
 
     def score(self, query: list[str], index: int) -> float:
+        """BM25 score of document ``index`` for the query words (0 when none of them occur)."""
         doc = self.docs[index]
         length = self.lengths[index]
         total = 0.0
@@ -36,6 +44,7 @@ class BM25:
         return total
 
     def scores(self, query: list[str]) -> list[float]:
+        """BM25 score of every document, in corpus order."""
         return [self.score(query, i) for i in range(self.n)]
 
 

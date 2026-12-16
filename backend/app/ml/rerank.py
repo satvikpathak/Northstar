@@ -34,6 +34,8 @@ RECENCY_YEARS = 15  # a paper loses all recency credit after 15 years
 
 
 def licence_openness(licence: str | None) -> float | None:
+    """How freely a dataset can be used: 1.0 open, 0.8 share-alike, 0.5 other/custom, 0.3 restricted
+    (non-commercial, research-only), None when the licence is unknown."""
     text = (licence or "").strip().lower()
     if not text or text in ("unknown", "n/a", "none"):
         return None
@@ -76,6 +78,8 @@ class Candidate:
 
 
 def candidate_prior(c: Candidate, this_year: int) -> tuple[float, dict[str, float | None]]:
+    """Metadata prior in [0, 1]: the mean of the known parts (popularity; link and licence for datasets,
+    recency for papers), or 0.5 when nothing is known."""
     parts: dict[str, float | None] = {"popularity": popularity(c.popularity, c.kind)}
     if c.kind == "dataset":
         parts["link"] = None if c.link_ok is None else (1.0 if c.link_ok else 0.0)

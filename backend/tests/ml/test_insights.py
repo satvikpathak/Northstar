@@ -85,4 +85,7 @@ def test_evals_latest(client, student, tmp_path, monkeypatch):
     monkeypatch.setattr(insights, "EVALS_LATEST", path)
     body = client.get("/api/evals/latest", headers=student.headers).json()
     assert body["available"] is True and body["generated_at"] == "2026-12-16"
+    assert {"name": "evidence_top_k", "env": "ML_EVIDENCE_TOP_K"}.items() <= next(
+        p for p in body["parameters"] if p["name"] == "evidence_top_k"
+    ).items()
     assert client.get("/api/evals/latest").status_code == 401

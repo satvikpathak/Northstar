@@ -39,6 +39,7 @@ def from_bytes(data: bytes) -> np.ndarray:
 
 
 def rows_for(session: Session, owner_type: str, owner_ids: list[int]) -> list[Embedding]:
+    """Stored embedding rows of these owners, in owner then chunk order."""
     if not owner_ids:
         return []
     return list(

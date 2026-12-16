@@ -20,6 +20,12 @@ from app.models import Paper, Project
 
 
 def novelty_from_sims(sims: list[float], settings: MLSettings) -> dict[str, Any]:
+    """Turn the idea's cosine similarities to its related works into a novelty band.
+
+    closeness = (best similarity + mean of the top-k similarities) / 2. Very close prior work means the idea
+    is less new: Low novelty at closeness >= novelty_low_at, High below novelty_high_below, Medium between.
+    The 0-100 score is 100 x (1 - closeness).
+    """
     if not sims:
         return {
             "band": "Unknown",
@@ -50,6 +56,7 @@ def novelty_from_sims(sims: list[float], settings: MLSettings) -> dict[str, Any]
 def project_novelty(
     session: Session, project: Project, encoder: Encoder | None = None, limit: int = 5
 ) -> dict[str, Any]:
+    """Novelty of the project's current idea against its saved papers, with the ``limit`` nearest ones."""
     settings = get_ml_settings()
     encoder = encoder or get_encoder()
     papers = list(session.exec(select(Paper).where(Paper.project_id == project.id).order_by(col(Paper.id))))

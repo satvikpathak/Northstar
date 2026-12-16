@@ -62,19 +62,29 @@ def index_submission(
 def search(
     index: IndexedChunks,
     query: str,
-    top_k: int = 3,
+    top_k: int | None = None,
     encoder: Encoder | None = None,
     w_semantic: float | None = None,
+    min_score: float | None = None,
 ) -> list[dict[str, Any]]:
-    """Best chunks for ``query``: w * cosine + (1 - w) * BM25 (max-normalised)."""
+    """Best chunks for ``query``.
+
+    Each chunk gets score = w x cosine(query, chunk) + (1 - w) x BM25, where BM25 is divided by the best BM25
+    score in this submission so both parts lie in [0, 1]. Chunks are sorted by score; the first ``top_k``
+    with score >= ``min_score`` are returned. Unset arguments come from the ML settings in app/config.py.
+    """
     if not index.chunks:
         return []
+    settings = get_ml_settings()
+    top_k = settings.evidence_top_k if top_k is None else top_k
+    min_score = settings.evidence_min_score if min_score is None else min_score
     encoder = encoder or get_encoder()
-    w = get_ml_settings().evidence_w_semantic if w_semantic is None else w_semantic
+    w = settings.evidence_w_semantic if w_semantic is None else w_semantic
     sims = index.matrix @ encoder.encode([query])[0] if w > 0 else np.zeros(len(index.chunks))
     lexical = normalise(index.bm25.scores(tokenize(query))) if w < 1 else [0.0] * len(index.chunks)
     scores = [w * float(sims[i]) + (1 - w) * lexical[i] for i in range(len(index.chunks))]
-    order = sorted(range(len(scores)), key=lambda i: (-scores[i], i))[: max(top_k, 0)]
+    ranked = sorted(range(len(scores)), key=lambda i: (-scores[i], i))
+    order = [i for i in ranked if scores[i] >= min_score][: max(top_k, 0)]
     return [
         {
             "rank": n + 1,

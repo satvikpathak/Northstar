@@ -15,7 +15,7 @@ from app.api.deps import CurrentUser, ProjectDep, SessionDep, StaffUser
 from app.ml.encoder import get_encoder
 from app.ml.novelty import project_novelty
 from app.ml.service import score_breakdowns
-from app.ml.settings import get_ml_settings
+from app.ml.settings import get_ml_settings, ml_parameters
 from app.ml.similar import similar_pairs
 from app.models import Role, User
 
@@ -108,6 +108,15 @@ def faculty_similar_projects(
 @router.get("/evals/latest")
 def evals_latest(_: CurrentUser) -> dict[str, Any]:
     """The most recent offline evaluation (written by evals/run_evals.py)."""
+    parameters = ml_parameters()  # the values this server uses right now (app/config.py + env)
     if not EVALS_LATEST.exists():
-        return {"available": False, "message": "No evaluation has been run yet: python evals/run_evals.py"}
-    return {"available": True, **json.loads(EVALS_LATEST.read_text(encoding="utf-8"))}
+        return {
+            "available": False,
+            "message": "No evaluation has been run yet: python evals/run_evals.py",
+            "parameters": parameters,
+        }
+    return {
+        "available": True,
+        **json.loads(EVALS_LATEST.read_text(encoding="utf-8")),
+        "parameters": parameters,
+    }

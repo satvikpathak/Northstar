@@ -11,6 +11,7 @@ from sqlmodel import col, select
 from app.agents.tools.registry import ToolContext, ToolError, ToolOutput, integer, obj, string, tool
 from app.ml import prior as ml_prior
 from app.ml.evidence import IndexedChunks, index_submission, search
+from app.ml.settings import get_ml_settings
 from app.models import Checklist, Submission
 
 log = logging.getLogger(__name__)
@@ -80,7 +81,7 @@ def priors_for(ctx: ToolContext, checklist: Checklist) -> dict[str, dict[str, An
     obj(
         {
             "query": string("What to look for, e.g. 'baseline model results compared with the main model'."),
-            "top_k": integer(f"How many passages (1-{MAX_TOP_K}, default 3)."),
+            "top_k": integer(f"How many passages (1-{MAX_TOP_K}); leave it out for the configured default."),
         },
         required=["query"],
     ),
@@ -89,7 +90,7 @@ async def find_evidence(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     query = args["query"].strip()
     if not query:
         raise ToolError("query must not be empty")
-    top_k = min(max(int(args.get("top_k") or 3), 1), MAX_TOP_K)
+    top_k = min(max(int(args.get("top_k") or get_ml_settings().evidence_top_k), 1), MAX_TOP_K)
     submission = _submission(ctx)
     if not (submission.text or "").strip():
         raise ToolError(

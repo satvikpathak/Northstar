@@ -91,6 +91,11 @@ def features(
 def classify(
     items: list[dict[str, Any]], index: IndexedChunks, encoder: Encoder | None = None
 ) -> list[dict[str, Any]]:
+    """Label every checklist item likely_met / unclear / likely_missing without an LLM.
+
+    signal = 0.5 x (best passage similarity, rescaled) + 0.5 x (share of the item's keywords found in the
+    submission); signal >= prior_met_at is likely met, below prior_missing_below likely missing.
+    """
     settings = get_ml_settings()
     rows = features(items, index, encoder, settings)
     for row in rows:
