@@ -1,0 +1,226 @@
+"""Trained-model inference, endpoints and the classify_project tool, with tiny made-up weights.
+
+The real weights are never used here: each test writes a 6-input head with random weights to a temp folder
+and checks the numpy forward pass against an independent straightforward implementation.
+"""
+
+import asyncio
+import json
+import math
+import struct
+
+import numpy as np
+import pytest
+
+from app.agents.tools import registry
+from app.agents.tools.registry import ToolContext, ToolError
+from app.trained_models.head import TrainedHead, load_safetensors
+from app.trained_models.service import TrainedModels, set_trained_models
+
+DIM = 6
+
+
+def write_safetensors(path, tensors: dict[str, np.ndarray]) -> None:
+    header, offset, blobs = {}, 0, []
+    for name, array in tensors.items():
+        raw = np.ascontiguousarray(array, dtype=np.float32).tobytes()
+        header[name] = {
+            "dtype": "F32",
+            "shape": list(array.shape),
+            "data_offsets": [offset, offset + len(raw)],
+        }
+        offset += len(raw)
+        blobs.append(raw)
+    head = json.dumps(header).encode()
+    path.write_bytes(struct.pack("<Q", len(head)) + head + b"".join(blobs))
+
+
+def make_head(folder, labels, hidden=(4,), seed=0, threshold=0.5, temperature=1.0):
+    rng = np.random.default_rng(seed)
+    tensors, size_in = {}, DIM
+    for block, size_out in enumerate(hidden):
+        tensors[f"layers.{4 * block}.weight"] = rng.normal(size=(size_out, size_in))
+        tensors[f"layers.{4 * block}.bias"] = rng.normal(size=size_out)
+        tensors[f"layers.{4 * block + 1}.weight"] = rng.normal(1, 0.1, size=size_out)
+        tensors[f"layers.{4 * block + 1}.bias"] = rng.normal(0, 0.1, size=size_out)
+        size_in = size_out
+    last = 4 * len(hidden)
+    tensors[f"layers.{last}.weight"] = rng.normal(size=(len(labels), size_in))
+    tensors[f"layers.{last}.bias"] = rng.normal(size=len(labels))
+    folder.mkdir(parents=True)
+    write_safetensors(folder / "model.safetensors", tensors)
+    (folder / "head.json").write_text(
+        json.dumps(
+            {
+                "labels": [{"code": c, "name": c.upper()} for c in labels],
+                "hidden_sizes": list(hidden),
+                "threshold": threshold,
+                "temperature": temperature,
+                "run_dir": "training/runs/x/1",
+            }
+        )
+    )
+    return {k: v.astype(np.float32) for k, v in tensors.items()}
+
+
+def reference_probs(tensors, hidden, x, temperature):
+    """Plain loops, written independently of app.trained_models.head."""
+    out = []
+    for row in x:
+        h = list(row)
+        for block in range(len(hidden)):
+            w, b = tensors[f"layers.{4 * block}.weight"], tensors[f"layers.{4 * block}.bias"]
+            h = [sum(w[j][i] * h[i] for i in range(len(h))) + b[j] for j in range(len(b))]
+            mean = sum(h) / len(h)
+            var = sum((v - mean) ** 2 for v in h) / len(h)
+            g, beta = tensors[f"layers.{4 * block + 1}.weight"], tensors[f"layers.{4 * block + 1}.bias"]
+            h = [(v - mean) / math.sqrt(var + 1e-5) * g[j] + beta[j] for j, v in enumerate(h)]
+            h = [0.5 * v * (1 + math.erf(v / math.sqrt(2))) for v in h]
+        w, b = tensors[f"layers.{4 * len(hidden)}.weight"], tensors[f"layers.{4 * len(hidden)}.bias"]
+        z = [sum(w[j][i] * h[i] for i in range(len(h))) + b[j] for j in range(len(b))]
+        out.append([1 / (1 + math.exp(-v / temperature)) for v in z])
+    return np.array(out)
+
+
+class FakeEncoder:
+    """Deterministic unit vectors; counts calls."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, texts):
+        self.calls += 1
+        rng = np.random.default_rng(len(texts[0]))
+        v = rng.normal(size=(len(texts), DIM)).astype(np.float32)
+        return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+
+@pytest.fixture
+def models_dir(tmp_path):
+    make_head(tmp_path / "research_area", ["cs.CV", "cs.LG", "q-bio.QM"], hidden=(4, 3), temperature=1.5)
+    make_head(tmp_path / "task_types", ["image-classification", "text-generation"], hidden=(), seed=1)
+    return tmp_path
+
+
+@pytest.fixture
+def fake_models(models_dir):
+    models = TrainedModels(models_dir, encoder=FakeEncoder())
+    set_trained_models(models)
+    yield models
+    set_trained_models(None)
+
+
+def test_safetensors_round_trip(tmp_path):
+    a = np.arange(6, dtype=np.float32).reshape(2, 3)
+    write_safetensors(tmp_path / "w.safetensors", {"a": a, "b": np.ones(2, dtype=np.float32)})
+    loaded = load_safetensors(tmp_path / "w.safetensors")
+    assert np.array_equal(loaded["a"], a) and loaded["b"].tolist() == [1.0, 1.0]
+
+
+@pytest.mark.parametrize("hidden", [(), (4,), (5, 3)])
+def test_forward_pass_matches_reference(tmp_path, hidden):
+    tensors = make_head(tmp_path / "m", ["a", "b", "c"], hidden=hidden, temperature=1.7)
+    head = TrainedHead(tmp_path / "m")
+    x = np.random.default_rng(3).normal(size=(4, DIM)).astype(np.float32)
+    assert np.allclose(head.probabilities(x), reference_probs(tensors, hidden, x, 1.7), atol=1e-5)
+
+
+def test_top_k_is_sorted_and_flags_threshold(tmp_path):
+    make_head(tmp_path / "m", ["a", "b", "c", "d"], threshold=0.5)
+    head = TrainedHead(tmp_path / "m")
+    x = np.random.default_rng(5).normal(size=DIM).astype(np.float32)
+    top = head.top_k(x, 3)
+    probs = [t["probability"] for t in top]
+    assert len(top) == 3 and probs == sorted(probs, reverse=True)
+    assert all(t["above_threshold"] == (t["probability"] >= 0.5) for t in top)
+    assert top[0]["name"] == top[0]["code"].upper()
+
+
+def test_label_count_mismatch_is_rejected(tmp_path):
+    make_head(tmp_path / "m", ["a", "b"])
+    config = json.loads((tmp_path / "m" / "head.json").read_text())
+    config["labels"].append({"code": "c"})
+    (tmp_path / "m" / "head.json").write_text(json.dumps(config))
+    with pytest.raises(ValueError):
+        TrainedHead(tmp_path / "m")
+
+
+def test_missing_and_broken_models_degrade_gracefully(tmp_path):
+    make_head(tmp_path / "task_types", ["x", "y"])
+    (tmp_path / "research_area").mkdir()
+    (tmp_path / "research_area" / "head.json").write_text("{not json")
+    models = TrainedModels(tmp_path, encoder=FakeEncoder())
+    assert models.available("task_types") and not models.available("research_area")
+    assert "could not load" in models.status()["research_area"]["problem"]
+    nothing = TrainedModels(None, encoder=FakeEncoder())
+    assert nothing.status() == {
+        "research_area": {"available": False, "problem": "weights not found"},
+        "task_types": {"available": False, "problem": "weights not found"},
+    }
+
+
+def test_endpoints(client, student, fake_models):
+    r = client.post(
+        "/api/ml/research-area", json={"text": "leaf disease photos", "top_k": 2}, headers=student.headers
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["model"] == "research_area" and len(body["labels"]) == 2
+    assert {"code", "name", "probability", "above_threshold"} <= set(body["labels"][0])
+    r = client.post("/api/ml/task-types", json={"text": "leaf disease photos"}, headers=student.headers)
+    assert r.status_code == 200 and len(r.json()["labels"]) == 2  # only 2 labels exist
+    status = client.get("/api/ml/trained-models", headers=student.headers).json()
+    assert [m["name"] for m in status["models"]] == ["research_area", "task_types"]
+    assert all(m["available"] for m in status["models"])
+
+
+def test_endpoints_require_login_and_valid_input(client, student, fake_models):
+    assert client.post("/api/ml/research-area", json={"text": "abc"}).status_code == 401
+    r = client.post("/api/ml/research-area", json={"text": "ab"}, headers=student.headers)
+    assert r.status_code == 422
+    r = client.post("/api/ml/task-types", json={"text": "abcd", "top_k": 50}, headers=student.headers)
+    assert r.status_code == 422
+
+
+def test_endpoints_return_503_when_unavailable(client, student):
+    set_trained_models(TrainedModels(None, encoder=FakeEncoder()))
+    try:
+        r = client.post("/api/ml/research-area", json={"text": "some idea"}, headers=student.headers)
+        assert r.status_code == 503 and "not available" in r.json()["detail"]
+        models = client.get("/api/ml/trained-models", headers=student.headers).json()["models"]
+        assert not any(m["available"] for m in models)
+    finally:
+        set_trained_models(None)
+
+
+def _ctx(session, project):
+    return ToolContext(session=session, project=project, run_id=None, agent="scope")
+
+
+def test_classify_tool_uses_project_text(session, project, fake_models):
+    spec = registry.get_tool("classify_project")
+    assert spec is not None and registry.validate_input(spec.input_schema, {"text": ""}) == []
+    out = asyncio.run(spec.handler(_ctx(session, project), {"text": ""}))
+    assert set(out.output) == {"research_area", "task_types"}
+    assert out.output["research_area"][0]["code"] in {"cs.CV", "cs.LG", "q-bio.QM"}
+    assert out.summary.startswith("areas: ")
+
+
+def test_classify_tool_errors_when_models_missing(session, project):
+    set_trained_models(TrainedModels(None, encoder=FakeEncoder()))
+    try:
+        with pytest.raises(ToolError):
+            asyncio.run(
+                registry.get_tool("classify_project").handler(_ctx(session, project), {"text": "x y z"})
+            )
+    finally:
+        set_trained_models(None)
+
+
+def test_scope_and_dataset_agents_have_the_tool():
+    from app.agents.seed import load_seed_agents
+
+    agents = load_seed_agents()
+    for key in ("scope", "datasets"):
+        assert "classify_project" in agents[key]["tools"]
+        assert "classify_project" in agents[key]["system_prompt"]

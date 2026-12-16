@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FlaskConical, GraduationCap, LayoutGrid, LogOut, Menu, Settings2 } from "lucide-react";
+import { Brain, FlaskConical, GraduationCap, LayoutGrid, LogOut, Menu, Settings2 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,9 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             Faculty overview
           </NavLink>
         )}
+        <NavLink href="/models" icon={Brain} active={pathname.startsWith("/models")} onNavigate={onNavigate}>
+          Models we trained
+        </NavLink>
         {isStaff && (
           <NavLink href="/admin/agents" icon={Settings2} active={pathname.startsWith("/admin")} onNavigate={onNavigate}>
             Admin
