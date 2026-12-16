@@ -223,6 +223,7 @@ class AgentRun(SQLModel, table=True):
     input_tokens: int = 0
     output_tokens: int = 0
     cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
     cost_usd: float = 0.0
     error: str | None = None
     started_at: datetime = Field(default_factory=utcnow)
