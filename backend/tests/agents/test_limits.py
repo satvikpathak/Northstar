@@ -49,8 +49,9 @@ def test_settings_defaults():
 
 
 def test_daily_project_budget_blocks_every_agent_entry_point(
-    client, session, project, submission, student, fake
+    client, session, project, submission, student, fake, monkeypatch
 ):
+    monkeypatch.setattr(get_settings(), "max_daily_cost_usd_global", 0)  # test the project cap on its own
     now = datetime.now(UTC)
     session.add_all(
         [
@@ -72,7 +73,7 @@ def test_daily_project_budget_blocks_every_agent_entry_point(
         res = client.post(url, json=body, headers=auth(student))
         assert res.status_code == 429, url
         assert not res.headers["content-type"].startswith("text/event-stream")
-        assert "daily" in res.json()["detail"].lower()
+        assert "This project has used its daily AI budget" in res.json()["detail"]
         assert int(res.headers["retry-after"]) > 0
     assert fake.messages.calls == []
     assert session.exec(select(ChatMessage)).all() == []
@@ -103,6 +104,7 @@ def test_global_daily_budget_blocks_every_project(client, session, project, subm
         res = client.post(url, json=body, headers=auth(student))
         assert res.status_code == 429, url
         assert "all projects" in res.json()["detail"]
+        assert "$" not in res.json()["detail"]  # platform-wide spend is not shown to students
         assert int(res.headers["retry-after"]) > 0
     assert fake.messages.calls == []
 

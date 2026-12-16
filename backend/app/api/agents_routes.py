@@ -217,7 +217,21 @@ async def chat(
         .order_by(col(ChatMessage.created_at).desc(), col(ChatMessage.id).desc())
         .limit(CHAT_HISTORY_LIMIT)
     ).all()
-    history = [{"role": m.role, "content": m.content} for m in reversed(previous)]
+    # A failed or refused run's reply (an error notice, or a partial answer) is shown to the team but not sent
+    # back to the model as something it said.
+    failed_runs = set(
+        session.exec(
+            select(AgentRun.id).where(
+                col(AgentRun.id).in_([m.run_id for m in previous if m.role == "assistant" and m.run_id]),
+                col(AgentRun.status).in_(["failed", "refused"]),
+            )
+        ).all()
+    )
+    history = [
+        {"role": m.role, "content": m.content}
+        for m in reversed(previous)
+        if not (m.role == "assistant" and m.run_id in failed_runs)
+    ]
     session.add(
         ChatMessage(project_id=project.id, role="user", content=body.message.strip(), agent=body.agent)
     )
@@ -257,7 +271,9 @@ async def chat(
                 if event["type"] == "run_finished" and data["run_id"] == top_run and not replied:
                     # A run that ends without an answer (model error, refusal, budget) still gets a reply,
                     # so the student's message is never left without one in the chat history.
-                    reply(data.get("final_text") or failed_reply(data.get("error") or data.get("status")))
+                    status_note = data.get("status") if data.get("status") != "done" else None
+                    reason = data.get("error") or status_note
+                    reply(data.get("final_text") or failed_reply(reason))
                 yield event
         finally:
             if not replied:

@@ -9,12 +9,14 @@ Three caps, all from settings (a value of 0 or less turns that cap off):
 - ``max_runs_per_hour_per_user``: runs the user started in the last hour (top-level runs only, so one chat
   that delegates to a specialist counts once).
 
-The check happens before a run starts, so one run that is already going can finish above the cap, and two
-requests that arrive at the same moment can both pass. It bounds spend; it is not exact accounting.
+All three are checked before a run starts, and the two spend caps again before every model call inside a run
+(``AgentRuntime._loop``), so a run already going can end above a cap by at most one model call. Two requests
+that arrive at the same moment can both pass. It bounds spend; it is not exact accounting.
 """
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 
@@ -23,6 +25,8 @@ from sqlmodel import Session, col, select
 
 from app.config import get_settings
 from app.models import AgentRun
+
+log = logging.getLogger(__name__)
 
 WINDOW = timedelta(hours=1)
 
@@ -72,10 +76,12 @@ def global_budget_exceeded(session: Session, now: datetime | None = None) -> Lim
     spent = global_cost_today(session, now)
     if spent < cap:
         return None
+    # The amounts are platform-wide, so they go to the log, not into a message any student can read.
+    log.warning("Global daily AI budget used up: $%.2f of $%.2f", spent, cap)
     return LimitExceeded(
         message=(
-            f"ProjectPilot has used its total daily AI budget for all projects (${spent:.2f} of "
-            f"${cap:.2f} today). Agent runs start again after 00:00 UTC."
+            "ProjectPilot has used its total daily AI budget for all projects. "
+            "Agent runs start again after 00:00 UTC."
         ),
         retry_after=_until_utc_midnight(now),
     )
