@@ -1,0 +1,73 @@
+# Cloud Run service definition for the API (FastAPI + the embedding model). Applied by deploy/deploy-cloudrun.sh with
+# `gcloud run services replace`; the ${...} placeholders are filled by envsubst at deploy time. Nothing here is secret:
+# secrets are referenced by name and pinned version number, and Cloud Run injects them as environment variables.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: projectpilot-api
+  labels:
+    cloud.googleapis.com/location: ${REGION}
+  annotations:
+    # Public, because the Cloudflare Worker (outside Google) calls it. The app itself refuses every request that
+    # lacks the edge secret (backend/app/edge.py), so "public" only means "reachable", not "usable".
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      labels:
+        commit: "${SHORT_SHA}"
+      annotations:
+        autoscaling.knative.dev/minScale: "0"            # scale to zero: no traffic, no bill
+        autoscaling.knative.dev/maxScale: "3"            # the hard ceiling on cost and on DB connections (3 x 10)
+        run.googleapis.com/execution-environment: gen1   # starts faster than gen2 for a small container
+        run.googleapis.com/startup-cpu-boost: "true"     # extra CPU while booting: shorter cold starts
+        run.googleapis.com/cpu-throttling: "true"        # CPU only during requests (request-based billing)
+    spec:
+      serviceAccountName: ${API_SA}
+      containerConcurrency: 80
+      timeoutSeconds: 900   # agent runs stream for minutes over SSE; Cloudflare keeps the stream open meanwhile
+      containers:
+        - image: ${API_IMAGE}
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              # Measured: 354 MiB idle with the model loaded, 378 MiB peak under a chat + review + insights mix
+              # (docs/DEPLOYMENT.md, "Sizing"). 1 GiB leaves room for 80 concurrent requests and PDF parsing, and
+              # gen1's in-memory filesystem. 512 MiB would leave only ~130 MiB.
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /api/health   # answers only after start-up checks pass (a refused config never gets traffic)
+              port: 8080
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          env:
+            - { name: ENVIRONMENT, value: production }
+            - { name: SEED_DEMO, value: "false" }
+            - { name: SCHEDULER_ENABLED, value: "false" }   # Cloud Scheduler calls /api/cron/checkin instead
+            - { name: KEEP_UPLOAD_FILES, value: "false" }    # the disk is RAM; the extracted text is in the DB
+            - { name: CORS_ORIGINS, value: "" }              # same origin through the Worker: no CORS at all
+            - { name: LOG_JSON, value: "true" }
+            - { name: MAX_DAILY_COST_USD_GLOBAL, value: "${MAX_DAILY_COST_USD_GLOBAL}" }
+            - { name: MAX_DAILY_COST_USD_PER_PROJECT, value: "${MAX_DAILY_COST_USD_PER_PROJECT}" }
+            - { name: MAX_RUNS_PER_HOUR_PER_USER, value: "${MAX_RUNS_PER_HOUR_PER_USER}" }
+            - { name: AGENT_RUN_RATE_LIMIT_IP, value: "${AGENT_RUN_RATE_LIMIT_IP}" }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: pp-database-url, key: "${V_DATABASE_URL}" } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: pp-jwt-secret, key: "${V_JWT}" } }
+            - name: EDGE_SECRET
+              valueFrom: { secretKeyRef: { name: pp-edge-secret, key: "${V_EDGE}" } }
+            - name: ANTHROPIC_API_KEY
+              valueFrom: { secretKeyRef: { name: pp-anthropic-api-key, key: "${V_ANTHROPIC}" } }
+            - name: CRON_SECRET
+              valueFrom: { secretKeyRef: { name: pp-cron-secret, key: "${V_CRON}" } }
+            - name: FACULTY_INVITE_CODE
+              valueFrom: { secretKeyRef: { name: pp-faculty-invite-code, key: "${V_FACULTY}" } }
+  traffic:
+    - latestRevision: true   # the new revision takes all traffic; deploy/rollback.sh moves it back
+      percent: 100
