@@ -1,5 +1,6 @@
 """Projects: list, create, detail, edit, delete, team members and nudges."""
 
+import logging
 import shutil
 from pathlib import Path
 
@@ -41,6 +42,7 @@ from app.schemas import (
 )
 from app.services.progress import progress_for_projects, project_progress
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 STAFF = (Role.faculty, Role.admin)
@@ -159,19 +161,74 @@ def build_detail(session: Session, project: Project) -> ProjectDetail:
     )
 
 
-def delete_project_rows(session: Session, project: Project) -> None:
-    """Delete a project and everything that hangs off it, children before parents (FK-safe on Postgres)."""
+ID_CHUNK = 500  # keeps every IN (...) list well under the database's bound-parameter limits
+
+
+def _chunks(ids: list[int]) -> list[list[int]]:
+    return [ids[i : i + ID_CHUNK] for i in range(0, len(ids), ID_CHUNK)]
+
+
+def project_run_ids(session: Session, project_id: int) -> list[int]:
+    """Every run of the project plus every run below one of them (delegated children at any depth).
+
+    A child run normally carries its parent's project_id, but one recorded without it (or under another
+    project) still belongs to this project's conversation, so it is erased with it.
+    """
+    ids: set[int] = set(session.exec(select(AgentRun.id).where(AgentRun.project_id == project_id)).all())
+    frontier = sorted(ids)
+    while frontier:
+        found: set[int] = set()
+        for chunk in _chunks(frontier):
+            found.update(
+                session.exec(select(AgentRun.id).where(col(AgentRun.parent_run_id).in_(chunk))).all()
+            )
+        frontier = sorted(found - ids)
+        ids.update(frontier)
+    return sorted(ids)
+
+
+def delete_project_rows(session: Session, project: Project) -> list[str]:
+    """Delete a project and everything that hangs off it, children before parents (FK-safe on Postgres).
+
+    Runs in the caller's transaction (nothing is committed here). Returns the stored upload paths, which
+    the caller removes from disk only after the commit succeeds.
+    """
     pid = project.id
-    run_ids = select(AgentRun.id).where(AgentRun.project_id == pid)
+    files = [
+        path
+        for path in session.exec(
+            select(Submission.file_path).where(
+                Submission.project_id == pid, col(Submission.file_path).is_not(None)
+            )
+        ).all()
+        if path
+    ]
+    run_ids = project_run_ids(session, pid)
+    for chunk in _chunks(run_ids):
+        # Rows outside this project that point at one of these runs keep their own content, not the link.
+        for model in (Review, Proposal, ChatMessage):
+            session.exec(update(model).where(col(model.run_id).in_(chunk)).values(run_id=None))
+        session.exec(delete(AgentStep).where(col(AgentStep.run_id).in_(chunk)))
+        # Unlink parents first so deleting runs in any order never breaks the self-reference.
+        session.exec(update(AgentRun).where(col(AgentRun.id).in_(chunk)).values(parent_run_id=None))
+    for chunk in _chunks(run_ids):
+        session.exec(delete(AgentRun).where(col(AgentRun.id).in_(chunk)))
     for model in (Review, Proposal, ChatMessage, Nudge, Submission):
         session.exec(delete(model).where(col(model.project_id) == pid))
     for model in (Milestone, ScopeVersion, DatasetCandidate, Paper, ProjectMember):
         session.exec(delete(model).where(col(model.project_id) == pid))
-    session.exec(delete(AgentStep).where(col(AgentStep.run_id).in_(run_ids)))
-    # Any run (also in another project) whose parent is one of these runs must let go first.
-    session.exec(update(AgentRun).where(col(AgentRun.parent_run_id).in_(run_ids)).values(parent_run_id=None))
-    session.exec(delete(AgentRun).where(col(AgentRun.project_id) == pid))
     session.delete(project)
+    return files
+
+
+def remove_project_uploads(project_id: int, files: list[str]) -> None:
+    """Remove a deleted project's uploaded files and its upload directory (best effort)."""
+    for path in files:
+        try:
+            Path(path).unlink(missing_ok=True)
+        except OSError:
+            log.warning("Could not remove upload %s of deleted project %s", path, project_id)
+    shutil.rmtree(Path(get_settings().upload_dir) / str(project_id), ignore_errors=True)
 
 
 @router.get("", response_model=list[ProjectSummary])
@@ -249,10 +306,9 @@ def delete_project(project: ProjectDep, session: SessionDep, user: CurrentUser) 
     if project.owner_id != user.id and user.role != Role.admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the project owner or an admin can delete it")
     project_id = project.id
-    delete_project_rows(session, project)
-    session.commit()
-    upload_dir = Path(get_settings().upload_dir) / str(project_id)
-    shutil.rmtree(upload_dir, ignore_errors=True)
+    files = delete_project_rows(session, project)
+    session.commit()  # one transaction: either every row goes or none does
+    remove_project_uploads(project_id, files)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

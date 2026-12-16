@@ -262,9 +262,11 @@ def test_project_list_query_count_does_not_grow_with_projects(
     assert count_queries() == few
 
 
-def test_delete_project_releases_child_runs_in_other_projects(
+def test_delete_project_erases_child_runs_filed_under_other_projects(
     client, session, student, make_project, project
 ):
+    # A delegated run carries the parent conversations task text, so it is erased with the parents
+    # project even when it was recorded under another project; that project itself stays.
     other = make_project(student, "Other")
     parent = AgentRun(project_id=project.id, agent="mentor")
     session.add(parent)
@@ -272,6 +274,86 @@ def test_delete_project_releases_child_runs_in_other_projects(
     child = AgentRun(project_id=other.id, agent="scope", parent_run_id=parent.id)
     session.add(child)
     session.commit()
+    child_id, other_id = child.id, other.id
     assert client.delete(f"/api/projects/{project.id}", headers=student.headers).status_code == 204
     session.expire_all()
-    assert session.get(AgentRun, child.id).parent_run_id is None
+    assert session.get(AgentRun, child_id) is None
+    assert session.get(Project, other_id) is not None
+
+
+def test_delete_project_erases_every_row_and_upload(
+    client, session, student, other_student, add_member, make_project, project, tmp_path
+):
+    from pathlib import Path
+
+    from sqlmodel import SQLModel
+
+    from app.config import get_settings
+    from app.models import ChatMessage, DatasetCandidate, Paper
+
+    add_member(project, other_student)
+    pid = project.id
+    other = make_project(other_student, title="Other team")
+
+    # Runs: a top-level run, its child, a grandchild without project_id, and a great-grandchild.
+    run = AgentRun(project_id=pid, agent="mentor")
+    session.add(run)
+    session.commit()
+    child = AgentRun(project_id=pid, agent="scope", parent_run_id=run.id)
+    session.add(child)
+    session.commit()
+    orphan = AgentRun(project_id=None, agent="datasets", parent_run_id=child.id)
+    session.add(orphan)
+    session.commit()
+    deep = AgentRun(project_id=None, agent="planner", parent_run_id=orphan.id)
+    other_run = AgentRun(project_id=other.id, agent="mentor")
+    session.add_all([deep, other_run])
+    session.commit()
+    run_ids = [run.id, child.id, orphan.id, deep.id]
+
+    milestone = _milestone(pid, "M1")
+    session.add(milestone)
+    session.commit()
+    upload_dir = Path(get_settings().upload_dir) / str(pid)
+    upload_dir.mkdir(parents=True)
+    pdf = upload_dir / "report.pdf"
+    pdf.write_bytes(b"%PDF-1.4 test")
+    sub = Submission(project_id=pid, kind="pdf", file_path=str(pdf), milestone_id=milestone.id)
+    session.add(sub)
+    session.commit()
+    session.add_all(
+        [AgentStep(run_id=rid, idx=0, type="text") for rid in run_ids]
+        + [
+            AgentStep(run_id=other_run.id, idx=0, type="text"),
+            Review(project_id=pid, submission_id=sub.id, checklist_id=1, run_id=child.id),
+            Proposal(project_id=pid, run_id=run.id, kind="scope", title="p"),
+            ChatMessage(project_id=pid, role="user", content="private", run_id=run.id),
+            Nudge(project_id=pid, title="n"),
+            ScopeVersion(project_id=pid, version=1, problem_statement="x"),
+            DatasetCandidate(project_id=pid, source="web", name="d", url="https://example.org"),
+            Paper(project_id=pid, title="p", url="https://example.org/p"),
+            # Another project's message that points at one of the deleted runs keeps its own content.
+            ChatMessage(project_id=other.id, role="assistant", content="kept", run_id=orphan.id),
+        ]
+    )
+    session.commit()
+
+    assert client.delete(f"/api/projects/{pid}", headers=student.headers).status_code == 204
+    session.expire_all()
+
+    assert session.get(Project, pid) is None
+    for table in SQLModel.metadata.sorted_tables:
+        if "project_id" in table.c:
+            left = session.exec(select(table).where(table.c.project_id == pid)).all()
+            assert left == [], table.name
+    assert session.exec(select(AgentRun).where(AgentRun.id.in_(run_ids))).all() == []
+    assert session.exec(select(AgentStep).where(AgentStep.run_id.in_(run_ids))).all() == []
+    assert session.exec(select(AgentRun).where(AgentRun.parent_run_id.in_(run_ids))).all() == []
+    for model in (Review, Proposal, ChatMessage):
+        assert session.exec(select(model).where(model.run_id.in_(run_ids))).all() == [], model.__name__
+    assert not pdf.exists()
+    assert not upload_dir.exists()
+    # The other project is untouched.
+    assert session.get(AgentRun, other_run.id) is not None
+    (kept,) = session.exec(select(ChatMessage).where(ChatMessage.project_id == other.id)).all()
+    assert kept.content == "kept" and kept.run_id is None
