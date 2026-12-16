@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "sonner";
+import { isApiError } from "./api";
 import { TraceBuilder, snapshot, type RunNode, type Usage } from "./trace";
 import type { AgentEvent } from "./types";
 
@@ -12,6 +14,8 @@ export interface AgentStreamState {
   usage: Usage;
   error: string | null;
   proposals: { proposalId: number; kind: "scope" | "plan"; title: string }[];
+  /** The server refused to start the run (429 cost or rate guard); already shown as a toast. */
+  rateLimited?: boolean;
 }
 
 const ZERO: Usage = { input_tokens: 0, output_tokens: 0, cost_usd: 0 };
@@ -35,11 +39,12 @@ export function useAgentStream(opts: { onEvent?: (ev: AgentEvent) => void; onDon
     const builder = new TraceBuilder(agent);
     const proposals: AgentStreamState["proposals"] = [];
     let error: string | null = null;
+    let rateLimited = false;
     let frame = 0;
     const publish = (status: StreamStatus) => {
       // A run replaced by a newer start() must not overwrite the newer run's state.
       if (abortRef.current !== controller) return null;
-      const next: AgentStreamState = { status, root: snapshot(builder.root), usage: builder.totalUsage(), error, proposals: [...proposals] };
+      const next: AgentStreamState = { status, root: snapshot(builder.root), usage: builder.totalUsage(), error, proposals: [...proposals], rateLimited };
       setState(next);
       return next;
     };
@@ -82,6 +87,10 @@ export function useAgentStream(opts: { onEvent?: (ev: AgentEvent) => void; onDon
         final = "error";
         error = err instanceof Error ? err.message : String(err);
         builder.close("failed");
+        if (isApiError(err, 429)) {
+          rateLimited = true;
+          toast.error("Agent limit reached", { description: error, duration: 10000 });
+        }
       }
     } finally {
       if (frame) cancelAnimationFrame(frame);
