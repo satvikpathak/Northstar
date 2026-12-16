@@ -32,8 +32,20 @@ def test_seed_files_are_valid_and_cover_required_checklists():
     assert {item.stage for item in specs["capstone-default"].items} >= {"proposal", "midterm", "final"}
 
 
+def test_nndl_checklist_holds_exactly_the_four_lab_rules():
+    spec = {s.slug: s for s in load_checklist_files()}["nndl-lab-guidelines"]
+    assert [i.id for i in spec.items] == [
+        "nndl-ml-capability",
+        "nndl-model-choice",
+        "nndl-dependencies",
+        "nndl-mvp-scope",
+    ]
+    assert not spec.is_default and all(i.description and i.evidence for i in spec.items)
+    assert "thin interface" in spec.items[0].description
+
+
 def test_seeding_is_idempotent_and_keeps_customised_rows(session):
-    assert seed_checklists(session) == 3
+    assert seed_checklists(session) == 4
     assert seed_checklists(session) == 0
     row = session.exec(select(Checklist).where(Checklist.slug == "ml-project")).one()
     row.name = "Edited live"
@@ -157,7 +169,7 @@ def test_seeder_adds_missing_customized_column(session):
 
     session.exec(text("ALTER TABLE checklist DROP COLUMN customized"))
     session.commit()
-    assert seed_checklists(session) == 3
+    assert seed_checklists(session) == 4
     assert all(c.customized is False for c in session.exec(select(Checklist)))
 
 

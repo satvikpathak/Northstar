@@ -456,6 +456,49 @@ def _datasets(req: _Request) -> Message:
     return turn(text(f"Saved {len(saved)} item(s) to the Datasets page. Shortlist the ones you want to use."))
 
 
+def _earlier_json(req: _Request, tool: str) -> dict[str, Any]:
+    """The JSON result of the first call to ``tool`` anywhere in this run (not only the last turn)."""
+    ids = {
+        _get(b, "id")
+        for m in req.messages
+        if m["role"] == "assistant" and not isinstance(m["content"], str)
+        for b in m["content"]
+        if _get(b, "type") == "tool_use" and _get(b, "name") == tool
+    }
+    for m in req.messages:
+        if m["role"] != "user" or isinstance(m["content"], str):
+            continue
+        for block in m["content"]:
+            if _get(block, "type") == "tool_result" and _get(block, "tool_use_id") in ids:
+                if _get(block, "is_error", False):
+                    return {}
+                try:
+                    value = json.loads(str(_get(block, "content", "")).removesuffix("\n[truncated]"))
+                except ValueError:
+                    return {}
+                return value if isinstance(value, dict) else {}
+    return {}
+
+
+def _last_results_in_order(req: _Request, tool: str) -> list[dict[str, Any]]:
+    """Every result of ``tool`` in the last turn, in the order the calls were made."""
+    if len(req.messages) < 2 or isinstance(req.messages[-1]["content"], str):
+        return []
+    order = [_get(b, "id") for b in req.messages[-2]["content"] if _get(b, "name") == tool]
+    found = {
+        _get(b, "tool_use_id"): b
+        for b in req.messages[-1]["content"]
+        if _get(b, "type") == "tool_result" and not _get(b, "is_error", False)
+    }
+    out = []
+    for tool_id in order:
+        try:
+            out.append(json.loads(str(_get(found[tool_id], "content", ""))) if tool_id in found else {})
+        except ValueError:
+            out.append({})
+    return out
+
+
 def _reviewer(req: _Request) -> Message:
     if req.turn == 0:
         return turn(
@@ -465,35 +508,10 @@ def _reviewer(req: _Request) -> Message:
             stop="tool_use",
             usage=(2000, 80, 0, 0),
         )
-    if req.turn == 1:
-        checklist = _json_result(req, "get_checklist")
-        submission = _json_result(req, "read_submission")
-        body = (submission.get("text") or "").strip()
-        quote = re.sub(r"\s+", " ", re.sub(r"\[page \d+\]", " ", body)).strip()[:80].strip()
-        calls = []
-        for i, item in enumerate(checklist.get("items", [])):
-            if not item.get("applicable", True):
-                status, score, evidence = "na", 0, ""
-            elif quote and i % 3 != 2:
-                status, score, evidence = ("met", 1, quote) if i % 3 == 0 else ("partial", 0.5, quote)
-            else:
-                status, score, evidence = "missing", 0, ""
-            calls.append(
-                tool_use(
-                    "assess_item",
-                    {
-                        "item_id": item["id"],
-                        "status": status,
-                        "score": score,
-                        "evidence": evidence,
-                        "feedback": f"{item.get('title', item['id'])}: add concrete evidence next time.",
-                    },
-                )
-            )
-        if not calls:
-            return turn(text("The checklist could not be read, so no review was recorded."))
-        return turn(text("Assessing every checklist item."), *calls, stop="tool_use", usage=(5000, 900, 0, 0))
-    if req.turn == 2:
+    results = req.results()
+    if "finalize_review" in results:
+        return turn(text("Review complete. Open the report for item-by-item feedback."))
+    if "assess_item" in results:
         return turn(
             tool_use(
                 "finalize_review",
@@ -509,7 +527,55 @@ def _reviewer(req: _Request) -> Message:
             stop="tool_use",
             usage=(5200, 300, 0, 0),
         )
-    return turn(text("Review complete. Open the report for item-by-item feedback."))
+    checklist = _earlier_json(req, "get_checklist")
+    submission = _earlier_json(req, "read_submission")
+    items = checklist.get("items", [])
+    body = (submission.get("text") or "").strip()
+    applicable = [i for i in items if i.get("applicable", True)]
+    if body and applicable and "find_evidence" in req.tools and "find_evidence" not in results:
+        # One semantic evidence search per applicable checklist item, as the reviewer prompt asks.
+        searches = [
+            tool_use("find_evidence", {"query": f"{i.get('title', i['id'])}. {i.get('evidence', '')}"[:300]})
+            for i in applicable
+        ]
+        return turn(
+            text("Searching the submission for evidence for each checklist item."),
+            *searches,
+            stop="tool_use",
+            usage=(3000, 200, 0, 0),
+        )
+    evidence = _last_results_in_order(req, "find_evidence")
+    fallback_quote = re.sub(r"\s+", " ", re.sub(r"\[page \d+\]", " ", body)).strip()[:80].strip()
+    calls = []
+    applicable_index = 0
+    for i, item in enumerate(items):
+        if not item.get("applicable", True):
+            status, score, quote = "na", 0, ""
+        else:
+            hits = (evidence[applicable_index] if applicable_index < len(evidence) else {}).get(
+                "results"
+            ) or []
+            applicable_index += 1
+            quote = (hits[0]["text"][:80].strip() if hits else "") or fallback_quote
+            if quote and i % 3 != 2:
+                status, score = ("met", 1) if i % 3 == 0 else ("partial", 0.5)
+            else:
+                status, score, quote = "missing", 0, ""
+        calls.append(
+            tool_use(
+                "assess_item",
+                {
+                    "item_id": item["id"],
+                    "status": status,
+                    "score": score,
+                    "evidence": quote,
+                    "feedback": f"{item.get('title', item['id'])}: add concrete evidence next time.",
+                },
+            )
+        )
+    if not calls:
+        return turn(text("The checklist could not be read, so no review was recorded."))
+    return turn(text("Assessing every checklist item."), *calls, stop="tool_use", usage=(5000, 900, 0, 0))
 
 
 SCRIPTS = {

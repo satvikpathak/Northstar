@@ -209,6 +209,8 @@ export interface Submission {
   text?: string;
   created_by: number | null;
   created_at: string;
+  /** Embedding index for the reviewer's evidence search (built in the background after upload). */
+  index_status?: "none" | "indexing" | "indexed" | "failed" | "not_indexed";
 }
 
 export interface SubmissionInput {

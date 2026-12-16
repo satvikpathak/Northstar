@@ -289,6 +289,7 @@ def test_delete_project_erases_every_row_and_upload(
     from sqlmodel import SQLModel
 
     from app.config import get_settings
+    from app.ml.models import Embedding, MLScore
     from app.models import ChatMessage, DatasetCandidate, Paper
 
     add_member(project, other_student)
@@ -332,6 +333,16 @@ def test_delete_project_erases_every_row_and_upload(
             ScopeVersion(project_id=pid, version=1, problem_statement="x"),
             DatasetCandidate(project_id=pid, source="web", name="d", url="https://example.org"),
             Paper(project_id=pid, title="p", url="https://example.org/p"),
+            Embedding(
+                owner_type="paper",
+                owner_id=1,
+                project_id=pid,
+                text_hash="h",
+                model="m",
+                dim=1,
+                vector=b"0000",
+            ),
+            MLScore(owner_type="paper", owner_id=1, project_id=pid),
             # Another project's message that points at one of the deleted runs keeps its own content.
             ChatMessage(project_id=other.id, role="assistant", content="kept", run_id=orphan.id),
         ]

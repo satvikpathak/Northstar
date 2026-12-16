@@ -1,0 +1,12 @@
+# SHA-256 of every agent's previously shipped default (system prompt + tools), per agent key.
+# On startup, an agent_config row whose prompt and tools still hash to one of these was never edited, so it is
+# upgraded to the current agents.yaml defaults (prompt and tools only; model, effort and steps are kept).
+# Rows that match neither these nor the current default were customised on the Admin page: they are left
+# alone and logged; Admin > Agents > "Reset to default" applies the new defaults to them.
+# When you change an agent's prompt or tools in agents.yaml, add the old hash here (see default_hash()).
+reviewer:
+  - 79616aebb94726188b5ceda0a46cd459a8fc164e8dfe539e415ec35543c40995  # main ed627a7, before find_evidence
+scope:
+  - 52268dde298aa59ac8cf551df963161acc81a328cbbde938f697b9944c51c7d0  # main 2d9a6aa, before classify_project
+datasets:
+  - 8dfc0f7946e949ebd9fd5e38f45a9dd9d6d1e8049bd54ae489e79020faa66434  # main 2d9a6aa, before classify_project

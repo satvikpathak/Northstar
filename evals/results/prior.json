@@ -1,0 +1,152 @@
+{
+ "task": "Predict met / partial / missing for 6 items x 6 synthetic reports (36 labels) from a signal (keyword coverage, rescaled best-chunk similarity, or their mean) with two thresholds.",
+ "labels": {
+  "likely_met": 15,
+  "unclear": 10,
+  "likely_missing": 11
+ },
+ "majority_baseline": {
+  "label": "likely_met",
+  "accuracy": 0.4167,
+  "macro_f1": 0.1961
+ },
+ "leave_one_submission_out": {
+  "combined (similarity + coverage)": {
+   "accuracy": 0.6389,
+   "macro_f1": 0.6301,
+   "confusion": {
+    "likely_met": {
+     "likely_met": 9,
+     "unclear": 5,
+     "likely_missing": 1
+    },
+    "unclear": {
+     "likely_met": 5,
+     "unclear": 4,
+     "likely_missing": 1
+    },
+    "likely_missing": {
+     "likely_met": 0,
+     "unclear": 1,
+     "likely_missing": 10
+    }
+   }
+  },
+  "similarity only": {
+   "accuracy": 0.4722,
+   "macro_f1": 0.4652,
+   "confusion": {
+    "likely_met": {
+     "likely_met": 8,
+     "unclear": 2,
+     "likely_missing": 5
+    },
+    "unclear": {
+     "likely_met": 3,
+     "unclear": 4,
+     "likely_missing": 3
+    },
+    "likely_missing": {
+     "likely_met": 0,
+     "unclear": 6,
+     "likely_missing": 5
+    }
+   }
+  },
+  "keyword coverage only": {
+   "accuracy": 0.6944,
+   "macro_f1": 0.6919,
+   "confusion": {
+    "likely_met": {
+     "likely_met": 10,
+     "unclear": 4,
+     "likely_missing": 1
+    },
+    "unclear": {
+     "likely_met": 5,
+     "unclear": 5,
+     "likely_missing": 0
+    },
+    "likely_missing": {
+     "likely_met": 0,
+     "unclear": 1,
+     "likely_missing": 10
+    }
+   }
+  }
+ },
+ "variant_selection_nested_cv": {
+  "accuracy": 0.6667,
+  "macro_f1": 0.6524,
+  "picks": [
+   {
+    "held_out": "s1-crop-disease",
+    "variant": "coverage",
+    "inner_macro_f1": {
+     "coverage": 0.6598,
+     "similarity": 0.6056,
+     "combined": 0.5645
+    }
+   },
+   {
+    "held_out": "s2-study-chatbot",
+    "variant": "coverage",
+    "inner_macro_f1": {
+     "coverage": 0.631,
+     "similarity": 0.3784,
+     "combined": 0.5753
+    }
+   },
+   {
+    "held_out": "s3-speech-emotion",
+    "variant": "coverage",
+    "inner_macro_f1": {
+     "coverage": 0.7261,
+     "similarity": 0.4336,
+     "combined": 0.5851
+    }
+   },
+   {
+    "held_out": "s4-fake-news-extension",
+    "variant": "coverage",
+    "inner_macro_f1": {
+     "coverage": 0.7487,
+     "similarity": 0.4915,
+     "combined": 0.664
+    }
+   },
+   {
+    "held_out": "s5-toxic-moderation",
+    "variant": "coverage",
+    "inner_macro_f1": {
+     "coverage": 0.8648,
+     "similarity": 0.4746,
+     "combined": 0.7592
+    }
+   },
+   {
+    "held_out": "s6-campus-navigation",
+    "variant": "combined",
+    "inner_macro_f1": {
+     "coverage": 0.5986,
+     "similarity": 0.5045,
+     "combined": 0.6236
+    }
+   }
+  ],
+  "note": "Variant and thresholds chosen without the held-out report: the honest estimate of 'pick the best variant, then deploy it'. 36 labels: one label moves accuracy by 2.8 points."
+ },
+ "fitted_on_all": {
+  "variant": "coverage",
+  "prior_met_at": 0.3,
+  "prior_missing_below": 0.16,
+  "in_sample_accuracy": 0.8333,
+  "in_sample_macro_f1": 0.8329,
+  "note": "Thresholds of the configured variant fitted on all 36 labels: the defaults in app/config.py. In-sample numbers are optimistic."
+ },
+ "configured": {
+  "variant": "coverage",
+  "prior_met_at": 0.3,
+  "prior_missing_below": 0.16
+ }
+}
