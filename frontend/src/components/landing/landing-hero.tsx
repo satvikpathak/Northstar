@@ -168,7 +168,9 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         // word docks, stays while section 01 comes up under it, and fades as the band covers it.
         const pin = Math.min(2, Math.max(0, y / (window.innerHeight * HERO_PIN)));
         setVar("--pin", pin.toFixed(4));
-        root.dataset.heroOut = String(pin >= 1.5);
+        root.dataset.heroOut = String(pin >= 1.9);
+        // The bottom row is gone by a third of the pin: out of reach from then on too.
+        root.dataset.rowOut = String(pin >= 0.35);
         // The nav underlines the section whose top has passed the middle of the screen.
         let current: string | undefined;
         if (docked)
@@ -302,7 +304,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
             // The GPU context is gone: show the real text wordmark instead of a transparent one.
             engine = null;
             root.dataset.mode = "static";
-            root.dataset.logo = "off";
+            root.dataset.logo = docked ? "on" : "off";
             showFinal();
           },
         });

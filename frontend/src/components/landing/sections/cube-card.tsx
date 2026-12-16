@@ -65,13 +65,23 @@ export function CubeCard({ label, front, back }: { label: string; front: React.R
     el.dataset.open = String(open);
     turn.style.willChange = "transform";
     turn.style.transform = open ? turned(cur.dir) : FLAT;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(done, 700);
   };
 
-  const settle = (e: React.TransitionEvent) => {
-    if (e.target !== turnRef.current || e.propertyName !== "transform") return;
+  // Only a finished roll settles the cube. A reversal cancels the running transition (transitioncancel) while the
+  // reverse roll is still turning, so that event is ignored; a timer covers a transitionend that never comes.
+  const timer = React.useRef(0);
+  const done = () => {
+    window.clearTimeout(timer.current);
     st.current.moving = false;
     if (turnRef.current) turnRef.current.style.willChange = "";
   };
+  const settle = (e: React.TransitionEvent) => {
+    if (e.target !== turnRef.current || e.propertyName !== "transform") return;
+    done();
+  };
+  React.useEffect(() => () => window.clearTimeout(timer.current), []);
   const toggle = () => roll(!st.current.open, "bottom");
 
   return (
@@ -98,7 +108,7 @@ export function CubeCard({ label, front, back }: { label: string; front: React.R
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && roll(true, "bottom")}
       onBlur={() => roll(false, "bottom")}
     >
-      <div ref={turnRef} className={styles.cubeTurn} onTransitionEnd={settle} onTransitionCancel={settle}>
+      <div ref={turnRef} className={styles.cubeTurn} onTransitionEnd={settle}>
         <div className={styles.cubeFront}>
           {front}
           {/* Says "this turns over" without a sentence: a small turn arrow that swings when the card is pointed at. */}

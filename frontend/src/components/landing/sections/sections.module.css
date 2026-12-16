@@ -34,6 +34,10 @@
   color: var(--foreground);
   scroll-margin-top: 0;
 }
+/* The first band follows the pinned hero, which already gives the break: less space above its header. */
+.section:first-of-type {
+  padding-top: max(12vh, 96px);
+}
 /* The quieter grey band. Its panels sit on the grey, so --background follows it. */
 .section[data-surface="muted"] {
   --background: var(--muted);
@@ -318,11 +322,6 @@
   color: var(--background);
   font-size: var(--t-body);
   line-height: 1.35;
-  /* Until the first roll picks an edge the back face is not drawn at all (no face sits right behind the front). */
-  visibility: hidden;
-}
-.cube[data-dir] .cubeBack {
-  visibility: visible;
 }
 .cubeBack p {
   margin: 0;
@@ -368,6 +367,7 @@
   transform-origin: 0% 0%;
   transform: translate3d(100%, 0, 0) rotate3d(0, 1, 0, 90deg);
 }
+.cube:not([data-dir]) .cubeBack,
 .cube[data-dir="bottom"] .cubeBack {
   transform-origin: 0% 0%;
   transform: translate3d(0, 100%, 0) rotate3d(-1, 0, 0, 90deg);

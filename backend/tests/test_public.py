@@ -92,7 +92,14 @@ def test_agents_list_without_runs(client):
     assert {a["key"] for a in body["agents"] if a["approval"]} == {"scope", "planner"}
 
 
-def test_example_only_from_demo_accounts(client, session, make_user):
+def _demo_stack(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "seed_demo", True)
+
+
+def test_example_only_from_demo_accounts(client, session, make_user, monkeypatch):
+    _demo_stack(monkeypatch)
     demo = make_user("student@demo.edu", Role.student)
     other = make_user("someone@uni.edu", Role.student)
     _dataset_run(session, _project(session, other.id, "Private thesis").id, [("SecretSet", 77)])
@@ -109,10 +116,22 @@ def test_example_only_from_demo_accounts(client, session, make_user):
     body = client.get("/api/public/agents").json()
     scout = next(a for a in body["agents"] if a["key"] == "datasets")
     assert scout["example"] == (
-        "Recent example: found PlantVillage and PlantDoc for a project on crop disease detection"
-        " and scored their fit 92 and 84 out of 100."
+        "Recent example: found PlantVillage and PlantDoc and scored their fit 92 and 84 out of 100."
     )
     assert "SecretSet" not in str(body) and "Private thesis" not in str(body)
+    # The project's own title (free text anyone in the demo can type) is never shown.
+    assert "crop disease detection" not in str(body)
+
+
+def test_no_examples_without_demo_seeding(client, session, make_user, monkeypatch):
+    # Production (and any stack without demo seeding): anyone could register a demo email, so no examples at all.
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "seed_demo", False)
+    demo = make_user("student@demo.edu", Role.student)
+    _dataset_run(session, _project(session, demo.id, "crop disease detection").id, [("PlantVillage", 92)])
+    body = client.get("/api/public/agents").json()
+    assert all(a["example"] is None for a in body["agents"])
 
 
 def test_no_examples_while_the_scripted_model_runs(client, session, make_user, monkeypatch):
