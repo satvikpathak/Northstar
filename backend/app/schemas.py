@@ -263,6 +263,10 @@ class NudgeOut(ORMModel):
     created_at: UTCDateTime
 
 
+class NudgeUpdate(BaseModel):
+    read: bool
+
+
 class ProposalOut(ORMModel):
     id: int
     project_id: int
