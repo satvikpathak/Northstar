@@ -9,20 +9,21 @@ import styles from "./sections.module.css";
  * specialists; scope and plan come back as proposals that wait for the team (requires_approval=True), datasets and
  * reviews are saved for the team directly. The front says what each one does, the back what happens to its output.
  */
-/** What each specialist really did on the demo project (seeded runs and data; see backend/app/seeds/). */
+/** What each specialist shows on the demo project. Scope and plan come from the traced runs in
+ *  backend/app/seeds/demo_runs.py; the shortlist and the review are seeded data (backend/app/seeds/demo.py). */
 const DEMO_DID: Record<(typeof SPECIALISTS)[number]["name"], React.ReactNode> = {
   "Scope Refiner": (
     <>
-      <code>propose_scope</code>: scope proposal #1, feasibility 78/100, waiting for the team to accept it.
+      <code>propose_scope</code>: a Scope v1 proposal, feasibility 78/100, waiting for the team to accept it.
     </>
   ),
-  "Dataset Scout": <>Shortlisted PlantVillage (fit 92/100) and PlantDoc (84/100) for crop disease detection.</>,
+  "Dataset Scout": <>The demo project&apos;s seeded shortlist: PlantVillage (fit 92/100) and PlantDoc (84/100) for crop disease detection.</>,
   "Milestone Planner": (
     <>
       <code>schedule_milestones</code>: 5 tasks that fit the deadline, critical path M1-M2-M3-M5, then <code>propose_plan</code>.
     </>
   ),
-  "Progress Reviewer": <>Scored a submission 72.9/100, &ldquo;Needs work&rdquo;: possible near-duplicate leakage, and a drop from 0.94 to 0.41 on field photos.</>,
+  "Progress Reviewer": <>The demo&apos;s seeded review: 72.9/100, &ldquo;Needs work&rdquo;, flagging possible near-duplicate leakage and a drop from 0.94 to 0.41 on field photos.</>,
 };
 
 export function HowItWorks(props: SectionProps) {

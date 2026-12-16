@@ -640,6 +640,15 @@
     --num: clamp(44px, 12vw, 64px);
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* The "how it was counted" text must fit a half-width card on a phone. */
+  .numbers .cube {
+    height: 196px;
+  }
+  .numbers .cubeBack {
+    padding: 14px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
   .ringCaption {
     font-size: 12px;
   }
