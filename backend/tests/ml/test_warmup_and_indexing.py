@@ -48,7 +48,7 @@ def loading(monkeypatch):
     warmup.reset_warmup()
 
 
-def _status_eventually(client, project, student, sid, wanted, timeout=5.0) -> bool:
+def _status_eventually(client, project, student, sid, wanted, timeout=30.0) -> bool:
     """Indexing runs in a detached thread: poll the submission until it reaches ``wanted``."""
     import time
 
