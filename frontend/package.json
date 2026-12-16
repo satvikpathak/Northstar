@@ -8,7 +8,8 @@
     "start": "cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/ && node .next/standalone/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:unit": "node --no-warnings --test --import ./scripts/ts-register.mjs \"src/**/__tests__/*.test.ts\""
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
