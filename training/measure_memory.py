@@ -1,7 +1,8 @@
 """Measure the API process memory that the trained models add (run inside the backend image).
 
 Prints resident memory (VmRSS) after importing the app, after loading the trained models, after the first
-prediction of each model (this loads the bge-small encoder), after 100 more predictions, and the peak (VmHWM).
+prediction of each model (this loads the bge-small encoder), after 100 more predictions, after reading every
+page of the memory-mapped word weights (worst case), and the peak (VmHWM).
 
 Example:
     docker run --rm -e TRAINED_MODELS_DIR=/opt/trained -v $PWD/training/artifacts:/opt/trained:ro \
@@ -30,7 +31,9 @@ def main() -> None:
 
     models = get_trained_models()
     out["after_loading_heads"] = mib("VmRSS")
-    text = "Crop disease detection from leaf images with a phone app for farmers, using plant disease datasets."
+    text = (
+        "Crop disease detection from leaf images with a phone app for farmers, using plant disease datasets."
+    )
     for name in ("research_area", "task_types"):
         models.classify(name, text, 5)
     out["after_first_predictions"] = mib("VmRSS")
@@ -42,6 +45,12 @@ def main() -> None:
             models.classify(name, sample, 5)
     out["ms_per_prediction_pair"] = round((time.perf_counter() - t0) * 10, 1)
     out["after_100_more"] = mib("VmRSS")
+    # worst case: every page of the memory-mapped int8 word weights read once (a long-running server that has
+    # seen every vocabulary term); the kernel may drop these file pages again under memory pressure
+    for head in models.heads.values():
+        if getattr(head, "wide_q", None) is not None:
+            int(head.wide_q.sum(dtype="int64"))
+    out["after_touching_all_word_weights"] = mib("VmRSS")
     out["peak_VmHWM"] = mib("VmHWM")
     out["status"] = models.status()
     print(json.dumps(out))

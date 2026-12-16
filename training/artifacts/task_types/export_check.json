@@ -14,5 +14,5 @@
   "precision_at_1": 0.7543379652962776,
   "precision_at_3": 0.3635490916072671
  },
- "served_ms_per_text": 0.467
+ "served_ms_per_text": 0.599
 }

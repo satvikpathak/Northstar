@@ -298,7 +298,7 @@
  "artifact_files": {
   "export_check.json": {
    "bytes": 492,
-   "sha256": "f46bf72305723bdc3600abe4dec5c3227efcecf532331beae5c9416d3ffae257"
+   "sha256": "6a305cbcca966acf5b20a084d29fd13dfee89a651a1f6a3f7c396c81860b0469"
   },
   "idf.npy": {
    "bytes": 800128,
@@ -315,6 +315,14 @@
   "vocabulary.json": {
    "bytes": 3133944,
    "sha256": "1da5908c2a70e527f95e688bc5c679c4a201a2534ec9f83f6707dc0222e289bf"
+  },
+  "vocabulary_hash.npy": {
+   "bytes": 1600128,
+   "sha256": "11e95422266fb7cb90ff7ac570b532eb32480533ec792f92cd35976ee7cc86f3"
+  },
+  "vocabulary_ids.npy": {
+   "bytes": 800128,
+   "sha256": "e4cb51c64529edb134be096efa5d5b470277dc8c92d655dc559a1f81ca043b71"
   },
   "wide_int8.npy": {
    "bytes": 10000128,

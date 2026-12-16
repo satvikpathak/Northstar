@@ -81,7 +81,7 @@ class TrainedHead:
             self.words = TfidfWords(folder)
             self.wide_q = np.load(folder / "wide_int8.npy", mmap_mode="r")  # (vocabulary, labels) int8
             self.wide_scale = np.load(folder / "wide_scale.npy")  # (vocabulary,) float32
-            if self.wide_q.shape != (len(self.words.index), len(self.labels)):
+            if self.wide_q.shape != (len(self.words.hashes), len(self.labels)):
                 raise ValueError(f"{folder}: wide weights {self.wide_q.shape} do not fit vocabulary/labels")
 
     def wide_logits(self, text: str) -> np.ndarray:
