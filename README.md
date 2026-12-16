@@ -17,3 +17,10 @@ docker compose up --build     # API on http://localhost:8000
 ```
 
 Tests: `docker compose run --rm api pytest -q`
+
+## Credits
+
+- Landing animation inspired by Rinkit Adhana's [landing-page animation](https://www.linkedin.com/posts/rinkitadhana_worked-on-this-landing-page-animation-activity-7537563024732151808-XBEr). The
+  particle engine in `frontend/src/features/particles/` is our own WebGL2 implementation.
+- Display type: [Figtree](https://github.com/erikdkennedy/figtree) Black by Erik Kennedy, SIL Open Font License 1.1, self-hosted
+  from `frontend/src/fonts/` (licence text in `frontend/src/fonts/OFL.txt`).
