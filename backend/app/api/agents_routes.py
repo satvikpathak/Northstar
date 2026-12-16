@@ -630,7 +630,7 @@ def reset_agent_config(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Agent not found")
     try:
         return config_dict(reset_agent(session, key))
-    except (ValueError, yaml.YAMLError) as exc:  # agents.yaml was edited into an invalid state
+    except (ValueError, TypeError, OSError, yaml.YAMLError) as exc:  # agents.yaml is invalid or unreadable
         raise HTTPException(422, f"agents.yaml is invalid, so nothing was reset: {exc}") from exc
 
 
