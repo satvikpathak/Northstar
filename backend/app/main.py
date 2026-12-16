@@ -4,9 +4,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlmodel import Session
 
+from app.agents.seed import ensure_agent_configs
+from app.api.agents_routes import router as agents_router
 from app.config import get_settings
-from app.db import init_db
+from app.db import engine, init_db
+from app.services.scheduler import shutdown_scheduler, start_scheduler
 
 settings = get_settings()
 
@@ -14,7 +18,11 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    with Session(engine) as session:
+        ensure_agent_configs(session)
+    start_scheduler(settings)
     yield
+    shutdown_scheduler()
 
 
 app = FastAPI(title="ProjectPilot API", version="0.1.0", lifespan=lifespan)
@@ -25,6 +33,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(agents_router)
 
 
 @app.get("/api/health")
