@@ -26,7 +26,7 @@ function makeClient() {
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = React.useState(makeClient);
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} themes={["light", "dark"]} disableTransitionOnChange>
       <QueryClientProvider client={client}>
         <AuthProvider>
           <TooltipProvider>{children}</TooltipProvider>
@@ -44,7 +44,7 @@ function ThemedToaster() {
       closeButton
       toastOptions={{
         classNames: {
-          toast: "!rounded-lg !border !border-border !bg-popover !text-popover-foreground !shadow-lg",
+          toast: "!rounded-lg !border !border-border !bg-popover !text-popover-foreground !shadow-[0_8px_24px_-12px_rgb(0_0_0/0.25)]",
           description: "!text-muted-foreground",
         },
       }}
