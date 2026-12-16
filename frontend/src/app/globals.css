@@ -65,8 +65,9 @@
   --font-sans: var(--font-funnel), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
   /* The wordmark face: one value. The particle engine samples whatever face the wordmark renders in. */
-  --font-wordmark: var(--font-figtree), var(--font-funnel), ui-sans-serif, sans-serif;
-  --font-display: var(--font-figtree), var(--font-funnel), ui-sans-serif, system-ui, sans-serif;
+  --font-wordmark: var(--font-unbounded), var(--font-funnel), ui-sans-serif, sans-serif;
+  --font-wordmark-weight: 800;
+  --font-display: var(--font-funnel), ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -245,10 +246,17 @@
   @apply text-[11px] font-medium tracking-[0.02em] text-muted-foreground;
 }
 @utility font-display-tight {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 0.9;
+}
+/* The Northstar wordmark (logo and hero): one face, one weight, set by --font-wordmark and --font-wordmark-weight. */
+@utility font-wordmark {
   font-family: var(--font-wordmark);
-  font-weight: 900;
-  letter-spacing: -0.045em;
-  line-height: 0.78;
+  font-weight: var(--font-wordmark-weight);
+  letter-spacing: -0.04em;
+  line-height: 0.82;
 }
 
 /*

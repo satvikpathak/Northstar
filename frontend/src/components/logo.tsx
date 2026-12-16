@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 /** The stacked "north / star" wordmark in the wordmark face (--font-wordmark), as in the landing page's top-left logo. */
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span aria-hidden className={cn("block font-display-tight text-[15px] whitespace-nowrap", className)}>
+    <span aria-hidden className={cn("block font-wordmark text-[15px] whitespace-nowrap", className)}>
       <span className="block">north</span>
       <span className="block">star</span>
     </span>
