@@ -1,0 +1,1503 @@
+{
+ "description": "Within-field novelty calibration set. For each reranker gold idea, the real OpenAlex results (title + first 800 characters of the abstract, as the paper search tool keeps them) of one query for work that does the same thing as the idea and two queries for same-field work on a different task (evals/fetch_novelty.py, fetched 2026-12-16). Each paper was labelled from its title and abstract: near_duplicate (same task and input as the idea), same_field_different (same field or data, different task) or drop (unclear or mixed; not used). Single annotator: labelled by the AI assistant during the review fix round, to be checked by the project team.",
+ "fetched_at": "2026-12-16",
+ "ideas": [
+  {
+   "id": "sentiment-reviews",
+   "idea": "Classify the sentiment of English product and movie reviews as positive or negative with a fine-tuned transformer, and compare it with a bag-of-words baseline.",
+   "papers": [
+    {
+     "ref": "https://openalex.org/W4402301037",
+     "title": "EEBERT: An Emoji-Enhanced BERT Fine-Tuning on Amazon Product Reviews for Text Sentiment Classification",
+     "url": "https://doi.org/10.1109/access.2024.3456039",
+     "year": 2024,
+     "text": "Understanding customer sentiment through product reviews is important for businesses aiming to enhance their products and services. Traditional sentiment analysis often struggles to detect the wide range of emotional nuances, particularly those expressed through emojis, in online reviews. To address this challenge, our paper introduces a novel technique called Emoji-Enhanced BERT (EEBERT) based, on the BERT architecture. The Sentiment Adjustment Factor (SAF), created for emoji tokenization with the embeddings layer, is applied to analyze sentiment and emotion within review text content. Sentiments classification is evaluated using three different methods:(1)evaluating the full review text;(2)analyzing the text with emojis; and(3)integrating star ratings and total votes in EEBERT. These met",
+     "query": "sentiment classification product reviews BERT fine-tuning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3108037115",
+     "title": "Fine-Tuning BERT for Sentiment Analysis of Vietnamese Reviews",
+     "url": "https://doi.org/10.1109/nics51282.2020.9335899",
+     "year": 2020,
+     "text": "Sentiment analysis is an important task in the field of Nature Language Processing (NLP), in which users' feedback data on a specific issue are evaluated and analyzed. Many deep learning models have been proposed to tackle this task, including the recently-introduced Bidirectional Encoder Representations from Transformers (BERT) model. In this paper, we experiment with two BERT fine-tuning methods for the sentiment analysis task on datasets of Vietnamese reviews: 1) a method that uses only the [CLS] token as the input for an attached feed-forward neural network, and 2) another method in which all BERT output vectors are used as the input for classification. Experimental results on two datasets show that models using BERT slightly outperform other models using GloVe and FastText. Also, rega",
+     "query": "sentiment classification product reviews BERT fine-tuning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3155913599",
+     "title": "Sentiment Classification in Swahili Language Using Multilingual BERT",
+     "url": "https://doi.org/10.48550/arxiv.2104.09006",
+     "year": 2021,
+     "text": "The evolution of the Internet has increased the amount of information that is expressed by people on different platforms. This information can be product reviews, discussions on forums, or social media platforms. Accessibility of these opinions and peoples feelings open the door to opinion mining and sentiment analysis. As language and speech technologies become more advanced, many languages have been used and the best models have been obtained. However, due to linguistic diversity and lack of datasets, African languages have been left behind. In this study, by using the current state-of-the-art model, multilingual BERT, we perform sentiment classification on Swahili datasets. The data was created by extracting and annotating 8.2k reviews and comments on different social media platforms an",
+     "query": "sentiment classification product reviews BERT fine-tuning",
+     "query_kind": "near",
+     "label": "drop",
+     "reason": "Swahili sentiment of general social text, not reviews: unclear."
+    },
+    {
+     "ref": "https://openalex.org/W2979771119",
+     "title": "Fine-grained Sentiment Classification using BERT",
+     "url": "https://doi.org/10.1109/aitb48515.2019.8947435",
+     "year": 2019,
+     "text": "Sentiment classification is an important process in understanding people's perception towards a product, service, or topic. Many natural language processing models have been proposed to solve the sentiment classification problem. However, most of them have focused on binary sentiment classification. In this paper, we use a promising deep learning model called BERT to solve the fine-grained sentiment classification task. Experiments show that our model outperforms other popular models for this task without sophisticated architecture. We also demonstrate the effectiveness of transfer learning in natural language processing in the process.",
+     "query": "sentiment classification product reviews BERT fine-tuning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W7240052709",
+     "title": "Fine-Tuned BERT for Sentiment Classification of Online Reviews",
+     "url": "https://doi.org/10.23977/autml.2026.070214",
+     "year": 2026,
+     "text": "Online review sentiment classification requires models to interpret contextual meaning, negation, and evaluative expressions that may be distributed across a document. This paper presents a fine-tuning study of BERT and compares it with TextCNN and LSTM classifiers on the public IMDB movie review dataset. The design preserves the official test partition, derives validation data from the training partition, and controls the review passage supplied to each model. BERT is adapted with a binary classification head, while the baselines use pretrained word embeddings and task-specific encoders. Learning rate, batch size, and maximum sequence length are examined alongside classification accuracy, positive-class precision, recall, F1, and inference latency. Training duration is included to expose ",
+     "query": "sentiment classification product reviews BERT fine-tuning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W2952357537",
+     "title": "BERT Post-Training for Review Reading Comprehension and Aspect-based Sentiment Analysis",
+     "url": "https://doi.org/10.48550/arxiv.1904.02232",
+     "year": 2019,
+     "text": "Question-answering plays an important role in e-commerce as it allows potential customers to actively seek crucial information about products or services to help their purchase decision making. Inspired by the recent success of machine reading comprehension (MRC) on formal documents, this paper explores the potential of turning customer reviews into a large source of knowledge that can be exploited to answer user questions.~We call this problem Review Reading Comprehension (RRC). To the best of our knowledge, no existing work has been done on RRC. In this work, we first build an RRC dataset called ReviewRC based on a popular benchmark for aspect-based sentiment analysis. Since ReviewRC has limited training examples for RRC (and also for aspect-based sentiment analysis), we then explore a n",
+     "query": "sentiment classification product reviews BERT fine-tuning",
+     "query_kind": "near",
+     "label": "drop",
+     "reason": "Review reading comprehension plus aspect sentiment: mixed task."
+    },
+    {
+     "ref": "https://openalex.org/W4403233720",
+     "title": "Hybrid HAN ‐ CNN with aspect term extraction for sentiment analysis using product review",
+     "url": "https://doi.org/10.1111/coin.12698",
+     "year": 2024,
+     "text": "In this article, an intensive sentiment analysis approach termed Hierarchical attention‐convolutional neural network (HAN‐CNN) has been proposed using product reviews. Firstly, the input product review is subjected to Bidirectional Encoder Representation from Transformers (BERT) tokenization, where the input data of each sentence are partitioned into little bits of words. Thereafter, Aspect Term Extraction (ATE) is carried out and feature extraction is completed utilizing some features. Finally, sentiment analysis is accomplished by the developed HAN‐CNN, which is formed by combining a Hierarchical Attention Network (HAN) and a Convolutional Neural Network (CNN). Moreover, the proposed HAN‐CNN achieved a greater performance with maximum accuracy, recall and F1‐Score of 91.70%, 90.60% and 9",
+     "query": "aspect term extraction product reviews",
+     "query_kind": "different",
+     "label": "drop",
+     "reason": "Aspect extraction used for review sentiment: mixed task."
+    },
+    {
+     "ref": "https://openalex.org/W2499802664",
+     "title": "Aspect Term and Opinion Target Extraction from Web Product Reviews using Semi-markov Conditional Random Fields with Word Embeddings as Features",
+     "url": "https://doi.org/10.1145/2912845.2936809",
+     "year": 2016,
+     "text": "Descriptions and reviews for products abound on the web and characterise the corresponding products through their aspects. Extracting these aspects is essential to better understand these descriptions, e.g., for comparing or recommending products. Current pattern-based aspect extraction approaches focus on flat patterns extracting flat sets of adjective-noun pairs. Aspects also have crucial importance on sentiment classification in which sentiments are matched with aspect-level expressions. A preliminary step in both aspect extraction and aspect based sentiment analysis is to detect aspect terms and opinion targets. In this paper, we propose a sequential learning approach to extract aspect terms and opinion targets from opinionated documents. For the first time, we use semi-markov conditio",
+     "query": "aspect term extraction product reviews",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2251777082",
+     "title": "A Rule-Based Approach to Aspect Extraction from Product Reviews",
+     "url": "https://doi.org/10.3115/v1/w14-5905",
+     "year": 2014,
+     "text": "Sentiment analysis is a rapidly growing research field that has attracted both academia and industry because of the challenging research problems it poses and the potential benefits it can provide in many real life applications. Aspect-based opinion mining, in particular, is one of the fundamental challenges within this research field. In this work, we aim to solve the problem of aspect extraction from product reviews by proposing a novel rule-based approach that exploits common-sense knowledge and sentence dependency trees to detect both explicit and implicit aspects. Two popular review datasets were used for evaluating the system against state-of-the-art aspect extraction techniques, obtaining higher detection accuracy for both datasets.",
+     "query": "aspect term extraction product reviews",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2963063806",
+     "title": "Neural Aspect and Opinion Term Extraction with Mined Rules as Weak Supervision",
+     "url": "https://doi.org/10.18653/v1/p19-1520",
+     "year": 2019,
+     "text": "Lack of labeled training data is a major bottleneck for neural network based aspect and opinion term extraction on product reviews. To alleviate this problem, we first propose an algorithm to automatically mine extraction rules from existing training examples based on dependency parsing results. The mined rules are then applied to label a large amount of auxiliary data. Finally, we study training procedures to train a neural model which can learn from both the data automatically labeled by the rules and a small amount of data accurately annotated by human. Experimental results show that although the mined rules themselves do not perform well due to their limited flexibility, the combination of human annotated data and rule labeled auxiliary data can improve the neural model and allow it to",
+     "query": "aspect term extraction product reviews",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2121431359",
+     "title": "SAE: Syntactic-based aspect and opinion extraction from product reviews",
+     "url": "https://doi.org/10.1109/icaicta.2015.7335371",
+     "year": 2015,
+     "text": "Aspect extraction is an important task in sentiment analysis to identify aspects in customer review products. Most existing works defines the pattern set manually or using heuristic approach. In this paper, we propose SAE, a Syntactical-based Aspect Extraction using decision tree and rule learning to generate the pattern set based on sequence labelling. We provide a comprehensive analysis of aspect extraction using pattern-based method and typed-dependency. The patterns will be used to identify and extract aspect term candidates in customer product review. First, we generate pattern set that identify aspect term candidates using decision tree and rule learning such as ID3, J48, Random Tree, Part and Prism, based on sequence labelling. The set of pattern is employed to produced aspect term ",
+     "query": "aspect term extraction product reviews",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3115695977",
+     "title": "ATE_ABSITA @ EVALITA2020: Overview of the Aspect Term Extraction and Aspect-based Sentiment Analysis Task",
+     "url": "https://doi.org/10.4000/books.aaccademia.6849",
+     "year": 2020,
+     "text": "Over the last years, the rise of novel sentiment analysis techniques to assess aspect-based opinions on product reviews has become a key component for providing valuable insights to both consumers and businesses. To this extent, we propose ATE_ABSITA: the EVALITA 2020 shared task on Aspect Term Extraction and Aspect-Based Sentiment Analysis. In particular, we approach the task as a cascade of three subtasks: Aspect Term Extraction (ATE), Aspect-based Sentiment Analysis (ABSA) and Sentiment Analysis (SA). Therefore, we invited participants to submit systems designed to automatically identify the \"aspect term\" in each review and to predict the sentiment expressed for each aspect, along with the sentiment of the entire review. The task received broad interest, with 27 teams registered and mor",
+     "query": "aspect term extraction product reviews",
+     "query_kind": "different",
+     "label": "drop",
+     "reason": "Overview covering aspect extraction and aspect sentiment: mixed task."
+    },
+    {
+     "ref": "https://openalex.org/W3159675196",
+     "title": "Fake Reviews Detection: A Survey",
+     "url": "https://doi.org/10.1109/access.2021.3075573",
+     "year": 2021,
+     "text": "In e-commerce, user reviews can play a significant role in determining the revenue of an organisation. Online users rely on reviews before making decisions about any product and service. As such, the credibility of online reviews is crucial for businesses and can directly affect companies’ reputation and profitability. That is why some businesses are paying spammers to post fake reviews. These fake reviews exploit consumer purchasing decisions. Consequently, the techniques for detecting fake reviews have extensively been explored in the past twelve years. However, there still lacks a survey that can analyse and summarise the existing approaches. To bridge up the issue, this survey paper details the task of fake review detection, summing up the existing datasets and their collection methods",
+     "query": "fake review detection",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4283159949",
+     "title": "Graph Learning for Fake Review Detection",
+     "url": "https://doi.org/10.3389/frai.2022.922589",
+     "year": 2022,
+     "text": "Fake reviews have become prevalent on various social networks such as e-commerce and social media platforms. As fake reviews cause a heavily negative influence on the public, timely detection and response are of great significance. To this end, effective fake review detection has become an emerging research area that attracts increasing attention from various disciplines like network science, computational social science, and data science. An important line of research in fake review detection is to utilize graph learning methods, which incorporate both the attribute features of reviews and their relationships into the detection process. To further compare these graph learning methods in this paper, we conduct a detailed survey on fake review detection. The survey presents a comprehensive ",
+     "query": "fake review detection",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4410483920",
+     "title": "Fake Review Detection",
+     "url": "https://doi.org/10.22214/ijraset.2025.71137",
+     "year": 2025,
+     "text": "The Fake Review Detection System: A Review SHIKHAR RAJ GUPTA, RESHU SINGH Computer Science and Engineering, Babu Banarasi Das Northern Indian Institute of Technology Lucknow, India ABSTRACT Fake Reviews: In the age of digital commerce, user-generated reviews significantly influence consumer decisions and business reputations. However, the growing prevalence of deceptive or fake reviews undermines the credibility of online platforms. This project proposes a Fake Review Detection System that leverages natural language processing (NLP) and machine learning techniques to identify and filter out fraudulent reviews. The system analyses textual patterns, reviewer behaviour, and metadata to distinguish between genuine and suspicious content. By training classification models on labelled datasets, ",
+     "query": "fake review detection",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2487326407",
+     "title": "Exploiting Product Related Review Features for Fake Review Detection",
+     "url": "https://doi.org/10.1155/2016/4935792",
+     "year": 2016,
+     "text": "Product reviews are now widely used by individuals for making their decisions. However, due to the purpose of profit, reviewers game the system by posting fake reviews for promoting or demoting the target products. In the past few years, fake review detection has attracted significant attention from both the industrial organizations and academic communities. However, the issue remains to be a challenging problem due to lacking of labelling materials for supervised learning and evaluation. Current works made many attempts to address this problem from the angles of reviewer and review. However, there has been little discussion about the product related review features which is the main focus of our method. This paper proposes a novel convolutional neural network model to integrate the produc",
+     "query": "fake review detection",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3022791929",
+     "title": "Fake Review Detection",
+     "url": "https://openalex.org/W3022791929",
+     "year": 2020,
+     "text": "This paper is about revealing the truth of fake reviews posted by users to manipulate the audience about the product. In the era of e-commerce, reviews posted by the users are one of the sources for customers to make opinion and buy products online. Fake review detection is necessary to validate the truth of such reviews. For this, using various algorithms of machine learning and neural network techniques we will detect reviews and check accuracy of these algorithms. We will discuss the fake review detection procedure and the algorithms Support Vector Machine (SVM), Decision tree, Naive Bayes, and Iterative Computation Framework, compare them with product data set of Yelp and Amazon Reviews. Based on the results we see Support Vector Machine SVM has highest accuracy rate. We will discuss t",
+     "query": "fake review detection",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2810796800",
+     "title": "Fake reviews detection based on LDA",
+     "url": "https://doi.org/10.1109/infoman.2018.8392850",
+     "year": 2018,
+     "text": "It is necessary for potential consume to make decision based on online reviews. However, its usefulness brings forth a curse - deceptive opinion spam. The deceptive opinion spam mislead potential customers and organizations reshaping their businesses and prevent opinion-mining techniques from reaching accurate conclusions. Thus, the detection of fake reviews has become more and more fervent. In this work, we attempt to find out how to distinguish between fake reviews and non-fake reviews by using linguistic features in terms of Yelp Filter Dataset. To our surprise, the linguistic features performed well. Further, we proposed a method to extract features based on Latent Dirichlet Allocation. The result of experiment proved that the method is effective.",
+     "query": "fake review detection",
+     "query_kind": "different",
+     "label": "same_field_different"
+    }
+   ]
+  },
+  {
+   "id": "plant-disease",
+   "idea": "Detect plant leaf diseases from smartphone photos with a convolutional neural network so farmers can identify crop diseases early.",
+   "papers": [
+    {
+     "ref": "https://openalex.org/W2998673404",
+     "title": "Convolutional Neural Networks for Leaf Image-Based Plant Disease Classification",
+     "url": "https://doi.org/10.11591/ijai.v8.i4.pp328-341",
+     "year": 2019,
+     "text": "Plant pathologists desire soft computing technology for accurate and reliable diagnosis of plant diseases. In this study, we propose an efficient soybean disease identification method based on a transfer learning approach by using a pre-trained convolutional neural network (CNN’s) such as AlexNet, GoogleNet, VGG16, ResNet101, and DensNet201. The proposed convolutional neural networks were trained using 1200 plant village image dataset of diseased and healthy soybean leaves, to identify three soybean diseases out of healthy leaves. Pre-trained CNN used to enable a fast and easy system implementation in practice. We used the five-fold cross-validation strategy to analyze the performance of networks. In this study, we used a pre-trained convolutional neural network as feature extractors and c",
+     "query": "plant leaf disease classification convolutional neural network images",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3175187956",
+     "title": "Plant Leaf Disease Classification using Local-Based Image Augmentation and Convolutional Neural Network",
+     "url": "https://doi.org/10.1109/ecti-con51831.2021.9454672",
+     "year": 2021,
+     "text": "A local-based image augmentation method to cooperate with convolutional neural networks for plant leaf disease classification is proposed. There are three processes of the diseased classification such as: 1) the local-based image augmentation method, 2) the global-based image augmentation methods and 3) convolutional neural network (CNN) models. First process, the local-based image augmentation method is designed to distribute disease regions on the plant leaves for increasing the number of images in the datasets. The proposed method focuses on only the regions on the leaves which is called the local-based approach. Second process, the general global-based image augmentation methods are used to increase variety of the images regarding pose, brightness, blur and noise. Third process, the si",
+     "query": "plant leaf disease classification convolutional neural network images",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W7160377426",
+     "title": "Plant Leaf Disease Classification Using Convolutional Neural Network Based on Digital Images",
+     "url": "https://doi.org/10.59934/jaiea.v5i2.2183",
+     "year": 2026,
+     "text": "Monitoring plant health is an important factor in maintaining agricultural productivity. Manual identification of leaf diseases requires expert knowledge and is prone to errors due to visual similarities among disease symptoms. This study aims to develop a plant leaf disease classification system based on digital images using a Convolutional Neural Network (CNN) approach. The dataset consists of plant leaf images representing three disease classes: Corn–Common rust, Potato–Early blight, and Tomato–Bacterial spot. Prior to model training, the images undergo preprocessing steps including image resizing and pixel normalization. The performance of the CNN model is evaluated using a testing dataset that is not involved in the training process, employing accuracy, confusion matrix, precision, re",
+     "query": "plant leaf disease classification convolutional neural network images",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3138345935",
+     "title": "Development of Concise Convolutional Neural Network for Tomato Plant Disease Classification Based on Leaf Images",
+     "url": "https://doi.org/10.1088/1742-6596/1845/1/012009",
+     "year": 2021,
+     "text": "Early detection of plant diseases is one of the main keys to handling diseases quickly and successfully. The purpose of this study is to find out a simpler CNN architecture and meet an acceptable compromise between accuracy and simplification to detect diseases in tomato plants based on leaf images. This simpler architecture will allow the development of standalone and independent system model in the field to classify and identify the tomato plants diseases in low price and limited resources. This proposed architecture was developed from the CNN architecture baseline and is intended to classify 10 classes of tomato leaves consist of one healthy class and 9 classes of leaves diseases taken from the Plant Village dataset. In this study, the performance of the proposed architecture and compar",
+     "query": "plant leaf disease classification convolutional neural network images",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W7167266461",
+     "title": "A PLANT LEAF DISEASE IMAGE DETECTION AND CLASSIFICATION WITH CONVOLUTIONAL NEURAL NETWORKS (CNN) AND OPENCV",
+     "url": "https://doi.org/10.5281/zenodo.21155985",
+     "year": 2026,
+     "text": "This paper addresses the challenge of accurately classifying plant leaf diseases by proposing a novel deep learning approach based on Convolutional Neural Networks (CNN). Traditional CNN models often struggle to effectively capture the spatial and posture relationships of plant disease lesions, leading to issues with recognition accuracy and robustness. To overcome this limitation, we introduce an optimized CNN architecture designed specifically for plant leaf disease image classification. The proposed system enhances feature extraction by incorporating advanced convolutional layers that better capture the fine-grained details of leaf lesions. Additionally, a channel attention mechanism is integrated into the network to improve its focus on the most critical features associated with diseas",
+     "query": "plant leaf disease classification convolutional neural network images",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4391449839",
+     "title": "Implementation of Convolutional Neural Network (CNN) for Image Classification of Leaf Disease In Mango Plants Using Deep Learning Approach",
+     "url": "https://doi.org/10.57152/predatecs.v1i2.872",
+     "year": 2024,
+     "text": "Plant diseases pose a serious threat to a country's economy and food security. One way to identify diseases in plants is through the visible features on their leaves. Farmers need to conduct an active examination of the condition of the leaves of plants to eradicate this disease. In this case, automatic recognition and classification of diseases of leaf crops is required in order to obtain an accurate identification. Digital image processing technology can be used to solve this problem. One effective approach is the Convolutional Neural Network (CNN). The trial image used a dataset consisting of 4000 images of mango leaf disease, namely Anthracnose, Bacterial Canker, Cutting Weevil, Die Back, Gall Midge, Powdery Mildew, and Sooty Mould. This study aims to compare the accuracy of CNN, VGG16",
+     "query": "plant leaf disease classification convolutional neural network images",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W2106950129",
+     "title": "Plant species identification using leaf image retrieval",
+     "url": "https://doi.org/10.1145/1816041.1816089",
+     "year": 2010,
+     "text": "In this paper, an effective shape-based leaf image retrieval system is presented. A new contour descriptor is defined which reduces the number of points for the shape representation considerably. This shape representation is based on the curvature of the leaf contour and it deals with the scale factor in a novel and compact way. A two-step algorithm for retrieval is used. In a first step, the database is reduced using some geometrical features. Then a similarity measure between the contour representations is used to rank conveniently leaf images on the database. We implemented a prototype system based on these features and performed several experiments to show its effectiveness for plant species identification.",
+     "query": "plant species identification leaf images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2895466636",
+     "title": "Plant Species Identification from Occluded Leaf Images",
+     "url": "https://doi.org/10.1109/tcbb.2018.2873611",
+     "year": 2018,
+     "text": "We present an approach to identify the plant species from the contour information from occluded leaf image using a database of full plant leaves. Although contour based 2D shape matching has been studied extensively in the last couple of decades, matching occluded leaves with full leaf databases is an open and little worked on problem. Classifying occluded plant leaves is even more challenging than full leaf matching because of large variations and complexity of leaf structures. Matching an occluded contour with all the full contours in a database is an NP-hard problem, so our algorithm is necessarily suboptimal. First, we represent the 2D contour points as a β-Spline curve. Then, we extract interest points on these curves via the Discrete Contour Evolution (DCE) algorithm. We use subgraph",
+     "query": "plant species identification leaf images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2099125733",
+     "title": "Advanced shape context for plant species identification using leaf image retrieval",
+     "url": "https://doi.org/10.1145/2324796.2324853",
+     "year": 2012,
+     "text": "This paper presents a novel method for leaf species identification combining local and shape-based features. Our approach extends the shape context model in two ways. First of all, two different sets of points are distinguished when computing the shape contexts: the voting set, i.e. the points used to describe the coarse arrangement of the shape and the computing set containing the points where the shape contexts are computed. This representation is enriched by introducing local features computed in the neighborhood of the computing points. Experiments show the effectiveness of our approach.",
+     "query": "plant species identification leaf images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2925472267",
+     "title": "Plant Species Identification using Leaf Image Retrieval: A Study",
+     "url": "https://doi.org/10.1109/gucon.2018.8675114",
+     "year": 2018,
+     "text": "Human beings along with other living beings and their ecological system are completely inter-dependent. In the past few decades, the technological development has affected the environment more radically than ever before. It has posed grave threats to the natural resources including habitat loss and degradation, over-exploitation of resources and change in climatic condition. Most of plant species are on the verge of extinction. In the present circumstances, it is essential to conserve ecological system. Plant identification is a crucial step towards ecosystem diversity conservation. It is time consuming and requires lots of efforts, specialized knowledge and in-depth training. Recent technological advancement in the field of imaging, data analysis, and plant morphology has improved the dec",
+     "query": "plant species identification leaf images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7217212574",
+     "title": "Identification of Plant Species and Their Associated Diseases from Leaf Images using Machine Learning Approaches",
+     "url": "https://openalex.org/W7217212574",
+     "year": 2025,
+     "text": "The automatic identification of plant diseases from leaf images remains a significant challenge for researchers. Plant diseases adversely affect growth, leading to reduced agricultural productivity and economic losses. Early and accurate disease detection is crucial for implementing timely preventive measures. Traditional image processing techniques have been widely used, but recent advancements in deep learning, particularly Convolutional Neural Networks (CNNs), have revolutionized image analysis. Deep learning architectures consist of multiple processing layers that learn hierarchical data representations, making them highly effective compared to conventional methods. This paper presents a methodology for identifying plant species and detecting diseases from leaf images using deep CNNs. ",
+     "query": "plant species identification leaf images",
+     "query_kind": "different",
+     "label": "drop",
+     "reason": "Species identification and disease detection together: mixed task."
+    },
+    {
+     "ref": "https://openalex.org/W7170053382",
+     "title": "Next-Generation Automated System for Accurate and High-Precision Plant Species Identification Using Leaf Images",
+     "url": "https://doi.org/10.5281/zenodo.21491798",
+     "year": 2026,
+     "text": "Accurate plant species identification is a fundamental challenge in botany, agriculture, and ecological conservation, yet traditional manual approaches are time-consuming, error-prone, and require significant domain expertise. This paper presents a Next-Generation Automated System for Accurate and HighPrecision Plant Species Identification Using Leaf Images, leveraging state-of-the-art deep learning architectures — specifically Convolutional Neural Networks (CNN) combined with transfer learning techniques — to classify plant species from leaf morphology. The proposed system extracts discriminative features such as leaf shape, texture, venation patterns, color distribution, and margin characteristics to build a robust multi-class classification model. A comprehensive image preprocessing pip",
+     "query": "plant species identification leaf images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3082499117",
+     "title": "A Deep Learning Approach for Weed Detection in Lettuce Crops Using Multispectral Images",
+     "url": "https://doi.org/10.3390/agriengineering2030032",
+     "year": 2020,
+     "text": "Weed management is one of the most important aspects of crop productivity; knowing the amount and the locations of weeds has been a problem that experts have faced for several decades. This paper presents three methods for weed estimation based on deep learning image processing in lettuce crops, and we compared them to visual estimations by experts. One method is based on support vector machines (SVM) using histograms of oriented gradients (HOG) as feature descriptor. The second method was based in YOLOV3 (you only look once V3), taking advantage of its robust architecture for object detection, and the third one was based on Mask R-CNN (region based convolutional neural network) in order to get an instance segmentation for each individual. These methods were complemented with a NDVI index ",
+     "query": "weed detection crop images deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2898498213",
+     "title": "Deep Learning with Unsupervised Data Labeling for Weed Detection in Line Crops in UAV Images",
+     "url": "https://doi.org/10.3390/rs10111690",
+     "year": 2018,
+     "text": "In recent years, weeds have been responsible for most agricultural yield losses. To deal with this threat, farmers resort to spraying the fields uniformly with herbicides. This method not only requires huge quantities of herbicides but impacts the environment and human health. One way to reduce the cost and environmental impact is to allocate the right doses of herbicide to the right place and at the right time (precision agriculture). Nowadays, unmanned aerial vehicles (UAVs) are becoming an interesting acquisition system for weed localization and management due to their ability to obtain images of the entire agricultural field with a very high spatial resolution and at a low cost. However, despite significant advances in UAV acquisition systems, the automatic detection of weeds remains a",
+     "query": "weed detection crop images deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4404695265",
+     "title": "Deep Learning for Weed Detection and Segmentation in Agricultural Crops Using Images Captured by an Unmanned Aerial Vehicle",
+     "url": "https://doi.org/10.3390/rs16234394",
+     "year": 2024,
+     "text": "Artificial Intelligence (AI) has changed how processes are developed, and decisions are made in the agricultural area replacing manual and repetitive processes with automated and more efficient ones. This study presents the application of deep learning techniques to detect and segment weeds in agricultural crops by applying models with different architectures in the analysis of images captured by an Unmanned Aerial Vehicle (UAV). This study contributes to the computer vision field by comparing the performance of the You Only Look Once (YOLOv8n, YOLOv8s, YOLOv8m, and YOLOv8l), Mask R-CNN (with framework Detectron2), and U-Net models, making public the dataset with aerial images of soybeans and beans. The models were trained using a dataset consisting of 3021 images, randomly divided into te",
+     "query": "weed detection crop images deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7154407083",
+     "title": "Improving Crop and Weed Detection using Deep Learning-Based Image Augmentation",
+     "url": "https://doi.org/10.55041/ijcope.v2i4.378",
+     "year": 2026,
+     "text": "In recent years, the application of artificial intelligence and deep learning in agriculture has gained significant attention due to its ability to improve crop monitoring and field analysis. However, one of the major challenges in developing effective deep learning models is the limited availability of large and diverse datasets. Agricultural datasets are often small and do not represent real-world variations such as changes in lighting, soil conditions, and crop growth stages. Traditional data augmentation techniques such as rotation, flipping, and scaling help to increase dataset size but fail to capture realistic variations. To overcome this limitation, this work proposes a practical approach for generating synthetic agricultural images using segmentation-based augmentation. Crop and w",
+     "query": "weed detection crop images deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4292070756",
+     "title": "Uncertainty Estimation in Deep Meta-Learning for Crop and Weed Detection from Multispectral UAV Images",
+     "url": "https://doi.org/10.1109/m2garss52314.2022.9839758",
+     "year": 2022,
+     "text": "Knowing the confidence with which one can trust the crop and weed map is essential for decision-making in smart farming. In conventional deep learning approaches, crop and weed detection of the trained model can be just blindly assumed accurate but the truth is not. Due to the real observations in smart farming, uncertainty modeling should be an important stage of predictive algorithm output, such as crop and weed mapping. This study focuses on uncertainty estimation in deep meta-learning for crop and weed detection from multispectral UAV images by proposing a new deep meta-learning method based on squeeze-and-attention CNN. To build the effective trained model in crop and weed detection, deep meta-learning methods have been developed and prove to be a robust method in small training data.",
+     "query": "weed detection crop images deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3132708995",
+     "title": "Crop and weed detection using image processing and deep learning techniques",
+     "url": "https://openalex.org/W3132708995",
+     "year": 2020,
+     "text": "Artificial intelligence, specifically deep learning, is a fast-growing research field today. One of its various applications is object recognition, making use of computer vision. The combination of these two technologies leads to the purpose of this thesis. In this project, a system for the identification of different crops and weeds has been developed as an alternative to the system present on the FarmBot company’s robots. This is done by accessing the images through the FarmBot API, using computer vision for image processing, and artificial intelligence for the application of transfer learning to a RCNN that performs the plants identification autonomously. The results obtained show that the system works with an accuracy of 78.10% for the main crop and 53.12% and 44.76% for the two weeds ",
+     "query": "weed detection crop images deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    }
+   ]
+  },
+  {
+   "id": "speech-emotion",
+   "idea": "Recognise emotions such as anger, happiness and sadness from short speech recordings using spectrogram features and a deep neural network.",
+   "papers": [
+    {
+     "ref": "https://openalex.org/W2598207902",
+     "title": "Speech Emotion Recognition from Spectrograms with Deep Convolutional Neural Network",
+     "url": "https://doi.org/10.1109/platcon.2017.7883728",
+     "year": 2017,
+     "text": "This paper presents a method for speech emotion recognition using spectrograms and deep convolutional neural network (CNN). Spectrograms generated from the speech signals are input to the deep CNN. The proposed model consisting of three convolutional layers and three fully connected layers extract discriminative features from spectrogram images and outputs predictions for the seven emotions. In this study, we trained the proposed model on spectrograms obtained from Berlin emotions dataset. Furthermore, we also investigated the effectiveness of transfer learning for emotions recognition using a pre-trained AlexNet model. Preliminary results indicate that the proposed approach based on freshly trained model is better than the fine-tuned model, and is capable of predicting emotions accurately",
+     "query": "speech emotion recognition spectrogram convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3108618362",
+     "title": "Speech Emotion Recognition using Convolutional Recurrent Neural Networks and Spectrograms",
+     "url": "https://doi.org/10.1109/ccece47787.2020.9255752",
+     "year": 2020,
+     "text": "In this study, a speech emotion recognition technique based on a deep learning neural network that uses the King Saud University Emotions' Arabic dataset is presented. The convolutional neural network and long short-term memory (LSTM) are used to design the primary system of the convolutional recurrent neural network (CRNN). This study further investigates the use of linearly spaced spectrograms as inputs to the emotional speech recognizers. The performance of the CRNN system is compared with the results obtained through an experiment evaluating the human capability to perceive the emotion from speech. This human perceptual evaluation is considered as the baseline system. The overall CRNN system achieves 84.55% and 77.51% accuracies for file and segment levels, respectively. These values o",
+     "query": "speech emotion recognition spectrogram convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4410257828",
+     "title": "Speech Emotion Recognition using Mel Spectrogram and Convolutional Neural Networks (CNN)",
+     "url": "https://doi.org/10.1016/j.procs.2025.04.624",
+     "year": 2025,
+     "text": "Humans rely on emotions to express thoughts and engage in everyday activities such as interaction, learning, and decision-making. Speech Emotion Recognition (SER) systems process audio inputs to detect emotions, with applications in sectors like customer service, healthcare, education, and market research. This paper presents a method for SER using Mel spectrograms and Convolutional Neural Networks (CNNs). Audio samples are converted into Mel spectrogram images representing the frequency spectrum on the Mel scale and these images are then used to train a CNN model. The system predicts emotions such as anger, fear, disgust, neutral, happy, surprise, and sad. We evaluate the model using RAVDESS, SAVEE, TESS, and the combined dataset, attaining accuracies of 70% for RAVDESS, 60% for SAVEE, 99",
+     "query": "speech emotion recognition spectrogram convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3012976190",
+     "title": "A Light-Weight Deep Convolutional Neural Network for Speech Emotion Recognition using Mel-Spectrograms",
+     "url": "https://doi.org/10.1109/isai-nlp48611.2019.9045511",
+     "year": 2019,
+     "text": "At present, speech emotion recognition is a challenging field of studies about emotions of speakers. Speech emotion recognition also enhances interaction between humans and machines. In many situations (e.g. embedded systems), we have to detect emotion in speech within limitation of both computing and memory resources. Even several previous works reported that a reasonable recognition rate can be achieved using transfer learning techniques with popular models, such as AlexNet, they suffered with a large model size and can not be executed on an embedded system. To address this problem, we propose a lightweight deep convolutional neural network architecture, which utilizes only partial component of the AlexNet with Log-Mel-Spectrograms as input. Our result shows that the proposed lightweight",
+     "query": "speech emotion recognition spectrogram convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W7164610617",
+     "title": "Speech Emotion Recognition using Sub-Band Spectrogram fusion and Deep Convolutional Neural Network transfer learning",
+     "url": "https://doi.org/10.22044/jadm.2022.12241.2372",
+     "year": 2022,
+     "text": "Speech emotion recognition (SER) is a challenging field of research that has attracted research during the last two decades. Successful performance of Deep Convolutional Neural Networks (DNNs) in various difficult pattern recognition problems motivates researchers to develop SER systems based on deep learning algorithms. The most essential requirement in training a deep model is the presence of a large-scale dataset. However, in many cases, such an amount of data is not available. Transfer learning approaches provide a practical solution to this problem. In this paper, we proposed an SER system based on AlexNet, the well-known deep model trained on the large-scale ImageNet dataset. In this way, the novel enriched spectrogram calculated based on the fusion of wide-band and narrow-band spect",
+     "query": "speech emotion recognition spectrogram convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W2747664154",
+     "title": "Efficient Emotion Recognition from Speech Using Deep Learning on Spectrograms",
+     "url": "https://doi.org/10.21437/interspeech.2017-200",
+     "year": 2017,
+     "text": "We present a new implementation of emotion recognition from the para-lingual information in the speech, based on a deep neural network, applied directly to spectrograms. This new method achieves higher recognition accuracy compared to previously published results, while also limiting the latency. It processes the speech input in smaller segments — up to 3 seconds, and splits a longer input into non-overlapping parts to reduce the prediction latency. The deep network comprises common neural network tools — convolutional and recurrent networks — which are shown to effectively learn the information that represents emotions directly from spectrograms. Convolution-only lower-complexity deep network achieves a prediction accuracy of 66% over four emotions (tested on IEMOCAP — a common evaluation",
+     "query": "speech emotion recognition spectrogram convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W2577680292",
+     "title": "A review on Deep Learning approaches in Speaker Identification",
+     "url": "https://doi.org/10.1145/3015166.3015210",
+     "year": 2016,
+     "text": "Deep learning (DL) is becoming an increasingly interesting and powerful machine learning method with successful applications in many domains, such as natural language processing, image recognition, hand-written character recognition, and computer vision. Despite of its eminent success, limitations of traditional learning approach may still prevent deep learning from achieving a wide range of realistic learning tasks. DL approaches has shown success in speech recognition and speaker identification over traditional approaches such as those that use Mel Frequency Cepstrum Coefficients for feature extraction with Gaussian Mixture Models. However, speaker identification research community are not fully aware of the DL process and its application with respect to speaker identification. This pape",
+     "query": "speaker identification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4395015389",
+     "title": "DEEP LEARNING IN SPEAKER IDENTIFICATION: MODERN METHODS AND DEVELOPMENT PROSPECTS",
+     "url": "https://doi.org/10.54309/ijict.2024.17.1.008",
+     "year": 2024,
+     "text": "The article contains a review of the research on the use of deep learning in speaker identification. It examines the problems of voice identification, highlighting the relevance and the need for effective methods in this area. The evolution of speaker identification techniques from simple pattern matching to complex neural architectures is traced to understand the technological advancements in this field. Modern methods for speaker identification and the prospects for the development of such systems are considered. The two aims set by the authors are: to make comparative analysis of deep learning with traditional methods and to review the current state of technology. First they highlight the key differences and advantages of deep learning compared to traditional approaches to speaker ident",
+     "query": "speaker identification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2966889353",
+     "title": "Text-Independent Speaker Identification Using Deep Learning Model of Convolution Neural Network",
+     "url": "https://doi.org/10.18178/ijmlc.2019.9.2.778",
+     "year": 2019,
+     "text": "—Speaker recognition approach can be categorized into speaker identification and speaker verification. These two subfields have a bit varied in definition from domain usage. If we has a voice input, the goal of speaker verification is for authentication by determining an answer from a question: “is the voice someone’s voice?” For speaker identification, will try to find an answer: “the voice is whose voice?” It can be thought that verification is a special case of open-set identification. In this work, deep learning model using a convolution neural network (CNN) for speaker identification is proposed. The voice input to the method is no constrained on the words the speaker speaks. That means it is in a form of text-independent of which more difficult than text-dependent system. By the meth",
+     "query": "speaker identification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7104869915",
+     "title": "AMHARIC SPEAKER IDENTIFICATION IN TELEPHONE CALLING BY DEEP LEARNING APPROACH",
+     "url": "https://doi.org/10.20372/nadre:21343",
+     "year": 2025,
+     "text": "AMHARIC SPEAKER IDENTIFICATION IN TELEPHONE CALLING BY DEEP LEARNING APPROACH",
+     "query": "speaker identification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7105105943",
+     "title": "AMHARIC SPEAKER IDENTIFICATION IN TELEPHONE CALLING BY DEEP LEARNING APPROACH",
+     "url": "https://doi.org/10.20372/nadre:21344",
+     "year": 2025,
+     "text": "AMHARIC SPEAKER IDENTIFICATION IN TELEPHONE CALLING BY DEEP LEARNING APPROACH",
+     "query": "speaker identification deep learning",
+     "query_kind": "different",
+     "label": "drop",
+     "reason": "Exact duplicate of the previous record (same title and abstract)."
+    },
+    {
+     "ref": "https://openalex.org/W4318427124",
+     "title": "Speaker identification and localization using shuffled MFCC features and deep learning",
+     "url": "https://doi.org/10.1007/s10772-023-10023-2",
+     "year": 2023,
+     "text": "The use of machine learning in automatic speaker identification and localization systems has recently seen significant advances. However, this progress comes at the cost of using complex models, computations, and increasing the number of microphone arrays and training data. Therefore, in this work, we propose a new end-to-end identification and localization model based on a simple fully connected deep neural network (FC-DNN) and just two input microphones. This model can jointly or separately localize and identify an active speaker with high accuracy in single and multi-speaker scenarios by exploiting a new data augmentation approach. In this regard, we propose using a novel Mel Frequency Cepstral Coefficients (MFCC) based feature called Shuffled MFCC (SHMFCC) and its variant Difference Sh",
+     "query": "speaker identification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3135448569",
+     "title": "Music Genre Classification using Spectrograms",
+     "url": "https://doi.org/10.1109/picc51425.2020.9362364",
+     "year": 2020,
+     "text": "Music genre recognition (MGR) is an area of research in the broad scope of music information retrieval (MIR) and audio signal processing. Music genres are categorical labels created by humans to determine the style of music. The paper proposes a method to classify music using spectrograms. A spectrogram is the Short Time Fourier Transform (STFT) of an audio signal. They are images showing time and frequency components of an audio signal. In this work, the music signals are first converted to their corresponding spectrograms. These spectrograms are then given as input to the classifier. The classifier used in this work is a Convolutional Neural Network (CNN). Two CNN models are discussed in this paper: A user-defined CNN model and a pre-trained convnet. Pre-trained convnet makes use of the ",
+     "query": "music genre classification spectrogram",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2076941229",
+     "title": "Music genre classification by analyzing the subband spectrogram",
+     "url": "https://doi.org/10.1109/infoseee.2014.6946207",
+     "year": 2014,
+     "text": "In this study, music genre classification based on the characteristics of spectrogram was studied. In the proposed method, the capability of multi-resolution analysis of the wavelet package decomposition (WPD) as well as the dimension reduction ability of the singular value decomposition (SVD) was integrated to extract the desired features. Experimental results with the well-known ISMIR 2004 and GTZAN database were used to verify the performance of the proposed method.",
+     "query": "music genre classification spectrogram",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4402716144",
+     "title": "Utilizing Spectrograms and Deep Learning Techniques for Improved Music Genre Classification",
+     "url": "https://doi.org/10.1109/iccpct61902.2024.10673160",
+     "year": 2024,
+     "text": "In the modern world, music occupies a major and possibly even vital position in our day-to-day behaviors. The variety of musical genres is extraordinarily extensive, and each genre possesses its own set of traits that are unique to itself. Individuals are able to acquire their own distinct musical preferences and styles as a result of this variation. Accordingly, it has become a relevant and contemporary problem to accurately categorize music as well as propose new tracks to consumers on music streaming services and purposes. This is because of the fact that music is always evolving. In order to effectively solve this difficulty, one of the most successful techniques is to categorize music according to the genre it belongs to. This method not only helps in organizing the vast selection of ",
+     "query": "music genre classification spectrogram",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7118908798",
+     "title": "Music Genre Classification Based on Spectrogram Using CNN-MobileNet",
+     "url": "https://doi.org/10.46984/sebatik.v29i2.2634",
+     "year": 2025,
+     "text": "Music is a universal form of art that has a significant impact on human life. In the digital era, managing increasingly large music collections requires an effective classification system to facilitate searching and storage. One of the growing methods is music genre classification, which helps organize music based on specific characteristics. This study explores the application of Convolutional Neural Network (CNN) and the MobileNet architecture for music genre classification based on spectrogram images. Spectrogram representation is used to convert audio signals into visual form, allowing the classification problem to be approached as an image classification task. The dataset used is GTZAN, consisting of six genres: blues, classical, country, hiphop, jazz, and metal. Image augmentation is",
+     "query": "music genre classification spectrogram",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4410939501",
+     "title": "Music Genre Classification with Multi-Modal Properties of Lyrics and Spectrograms",
+     "url": "https://doi.org/10.4038/icter.v18i2.7292",
+     "year": 2025,
+     "text": "Music Genre classification is widely used in online music streaming platforms. Deep learning has enabled extract-ing musical information more effectively, and there have been various research works done to improve their accuracy with power spectrogram images and lyrical features. This paper evaluated the optimum usage of multiple modalities such as lyrics and spectrogram images based on the richness of their features. Furthermore, it proposes a hybrid-fusion-based deep learning multi-modal, multi-class classifier, that employs Mel Spectrograms, Mel-Frequency Cepstral Coefficients, and Lyrics to classify musical genres more accurately. Finally, the proposed model benchmarked with 3 previous studies, with a prepossessed dataset from the Music4All dataset with country, jazz, metal, and pop ge",
+     "query": "music genre classification spectrogram",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4285338761",
+     "title": "Music Genre Classification Based on Visualized Spectrogram",
+     "url": "https://doi.org/10.1109/taai54685.2021.00048",
+     "year": 2021,
+     "text": "In recent year, society is faster than before, and many people cannot be properly released under high pressure, resulting in a steadily increasing suicide and crime rate. To prevent the increasing pressure index, it is necessary to properly release the pressure. Therefore, how to release the pressure quickly and conveniently is an important issue for today’s society. In order to improve the accuracy of the therapist’s selection of the correct music genre when performing music therapy, we propose the use of a visual spectrogram, and apply the YOLOv4 for \"Spectrogram based on Mel spectrum using MFCC conversion\", and using mAP as our scoring standard. We get the average accuracy by 10 times experiments, and obtain 92.4% in the highest mAP value, and 91.33% in the average mAP value.",
+     "query": "music genre classification spectrogram",
+     "query_kind": "different",
+     "label": "same_field_different"
+    }
+   ]
+  },
+  {
+   "id": "fake-news",
+   "idea": "Detect fake news articles and misleading headlines with a text classifier trained on labelled news data.",
+   "papers": [
+    {
+     "ref": "https://openalex.org/W3213218849",
+     "title": "Detection of Fake News Text Classification on COVID-19 Using Deep Learning Approaches",
+     "url": "https://doi.org/10.1155/2021/5514220",
+     "year": 2021,
+     "text": "A vast amount of data is generated every second for microblogs, content sharing via social media sites, and social networking. Twitter is an essential popular microblog where people voice their opinions about daily issues. Recently, analyzing these opinions is the primary concern of Sentiment analysis or opinion mining. Efficiently capturing, gathering, and analyzing sentiments have been challenging for researchers. To deal with these challenges, in this research work, we propose a highly accurate approach for SA of fake news on COVID-19. The fake news dataset contains fake news on COVID-19; we started by data preprocessing (replace the missing value, noise removal, tokenization, and stemming). We applied a semantic model with term frequency and inverse document frequency weighting for dat",
+     "query": "fake news detection text classification deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W7128927264",
+     "title": "Fake News Detection in Online Media Using Deep Learning–Based Text Classification",
+     "url": "https://doi.org/10.55041/ijsrem56548",
+     "year": 2026,
+     "text": "Online media platforms have exploded in recent years, and with that, fake news has spread everywhere. It’s become a real problem—socially, politically, and even economically. Because it’s so easy to publish and share anything online, most people have a tough time figuring out what’s actually true. This makes automated fake news detection more important than ever. That’s where machine learning and deep learning come in. Researchers are putting a lot of energy into using these tools to spot fake news. The deep learning approach that relies on a Convolutional Neural Network (CNN) to classify news articles as real or fake. start by cleaning up the news text—breaking it into tokens, removing stop words, and normalizing everything so it all lines up. Turn the text into numbers using word embeddi",
+     "query": "fake news detection text classification deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W7224098159",
+     "title": "An intelligent deep learning and natural language processing framework for fake news detection and text classification in social media forwarded messages",
+     "url": "https://doi.org/10.47974/jcmiss-2026-06001",
+     "year": 2026,
+     "text": "Social media platforms such as WhatsApp, Facebook, Twitter and Instagram have become primary channels for news dissemination, but they also allow false information to spread quickly and largely unverified, fueling confusion, fear and mistrust. The volume of forwarded content makes manual verification impractical, so automated detection is needed. This paper presents a reproducible NLP pipeline for fake news detection and text classification, built in five stages: dataset description, data pre-processing, feature extraction, model selection and training, and model evaluation. The Kaggle “Fake and Real News” dataset was used, with Reuters articles as real news and articles from sources known for hoaxes or hyperpartisan content as fake news. A subset of 5,000 articles was used for experiments",
+     "query": "fake news detection text classification deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4200114368",
+     "title": "Active Learning for Text Classification and Fake News Detection",
+     "url": "https://doi.org/10.1109/iscsic54682.2021.00027",
+     "year": 2021,
+     "text": "Supervised classification of texts relies on the availability of reliable class labels for the training data. However, the process of collecting data labels can be complex and costly. A standard procedure is to add labels sequentially by querying an annotator until reaching satisfactory performance. Active learning is a process of selecting unlabeled data records for which the knowledge of the label would bring the highest discriminability of the dataset. In this paper, we provide a comparative study of various active learning strategies for different embeddings of the text on various datasets. We focus on Bayesian active learning methods that are used due to their ability to represent the uncertainty of the classification procedure. We compare three types of uncertainty representation: i)",
+     "query": "fake news detection text classification deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4312891395",
+     "title": "A Brief Survey for Fake News Detection via Deep Learning Models",
+     "url": "https://doi.org/10.1016/j.procs.2022.11.314",
+     "year": 2022,
+     "text": "Social networks have become indispensable in people's lives. Despite the conveniences brought by social networks, the fake news on those online platforms also induces negative impacts and losses for users. With the development of deep learning technologies, detecting fake news in a data-driven manner has attracted great attention. In this paper, we give a brief survey that discusses the recent development of deep learning methods in fake news detection. Compared with previous surveys, we focus on the different data structures instead of the models they used to process those data. We give a new taxonomy that categorizes current models into the following three parts: models that formulate fake news detection as text classification, models that formulate fake news detection as graph classific",
+     "query": "fake news detection text classification deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3210486008",
+     "title": "Combining vagueness detection with deep learning to identify fake news",
+     "url": "https://doi.org/10.23919/fusion49465.2021.9626899",
+     "year": 2021,
+     "text": "In this paper, we combine two independent detection methods for identifying fake news: the algorithm VAGO uses semantic rules combined with NLP techniques to measure vagueness and subjectivity in texts, while the classifier FAKE-CLF relies on Convolutional Neural Network classification and supervised deep learning to classify texts as biased or legitimate. We compare the results of the two methods on four corpora. We find a positive correlation between the vagueness and subjectivity measures obtained by VAGO, and the classification o f t ext a s b iased by FAKE-CLF. The comparison yields mutual benefits: VAGO helps explain the results of FAKE-CLF. Conversely FAKE-CLF helps us corroborate and expand VAGO’s database. The use of two complementary techniques (rule-based vs data-driven) proves ",
+     "query": "fake news detection text classification deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W2787933113",
+     "title": "DRN: A Deep Reinforcement Learning Framework for News Recommendation",
+     "url": "https://doi.org/10.1145/3178876.3185994",
+     "year": 2018,
+     "text": "In this paper, we propose a novel Deep Reinforcement Learning framework for news recommendation. Online personalized news recommendation is a highly challenging problem due to the dynamic nature of news features and user preferences. Although some online recommendation models have been proposed to address the dynamic nature of news recommendation, these methods have three major issues. First, they only try to model current reward (e.g., Click Through Rate). Second, very few studies consider to use user feedback other than click / no click labels (e.g., how frequent user returns) to help improve recommendation. Third, these methods tend to keep recommending similar news to users, which may cause users to get bored. Therefore, to address the aforementioned challenges, we propose a Deep Q-Lea",
+     "query": "news recommendation deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4408017942",
+     "title": "Research on News Recommendation Algorithm Based on Deep Learning",
+     "url": "https://doi.org/10.1109/aiac63745.2024.10899545",
+     "year": 2024,
+     "text": "With the rapid development of Internet technology, the problem of news information overload is becoming increasingly serious. How to efficiently filter out the news that users are interested in has become a current research hotspot. This article mainly discusses the news recommendation algorithm based on deep learning, and constructs an efficient recommendation model by analyzing user behavior data and news content. Research has found that deep learning techniques can significantly improve the accuracy of news recommendations and user satisfaction. This article provides a detailed introduction to the development history of news recommendation systems, the limitations of traditional recommendation algorithms, and the advantages of applying deep learning in news recommendation. In addition, ",
+     "query": "news recommendation deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4293222880",
+     "title": "A News Recommendation Algorithm Based on Deep Learning",
+     "url": "https://doi.org/10.1109/ictech55460.2022.00058",
+     "year": 2022,
+     "text": "It has become a trend to obtain news information through network media, but everyone has different tendencies. People are more willing to browse the news they are interested in, so news recommendation becomes very important. The recommendation algorithm can screen out the news that the user is interested in from the massive information, so as to alleviate the problem of information overload in the era of big data. Deep learning model, this paper used to mining the characteristics of the users and news, to learn and build the model, the traditional recommendation algorithm of sparse matrix and the disadvantage of cold start, the experimental results show that this model adopted by the run on Adressa 1G data set is good, at the same time, accuracy and recall rate compared with the traditiona",
+     "query": "news recommendation deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4362670107",
+     "title": "Research of News Recommendation Algorithms based on Deep Learning",
+     "url": "https://doi.org/10.54097/hset.v39i.6641",
+     "year": 2023,
+     "text": "Deep learning is the key development trend of news recommendation technology, which has been thoroughly studied by most researchers. In today's social, news recommendation has become a very essential way for people to acquire news. The fundamental idea and procedure of news modeling are covered in this paper's main body, and one of our research interests is how to leverage convolutional neural networks to create news recommendation technology. We also looked at the news recommendation evaluation index, which looks at things like satisfaction, accuracy, diversity, and innovation. Additionally, this paper analyses numerous traditional algorithms and contrast the benefits and drawbacks of each. We also outlined a number of the challenges that the current study has faced. To contribute to this",
+     "query": "news recommendation deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2807955117",
+     "title": "Towards Better Representation Learning for Personalized News Recommendation: a Multi-Channel Deep Fusion Approach",
+     "url": "https://doi.org/10.24963/ijcai.2018/529",
+     "year": 2018,
+     "text": "Millions of news articles emerge every day. How to provide personalized news recommendations has become a critical task for service providers. In the past few decades, latent factor models has been widely used for building recommender systems (RSs). With the remarkable success of deep learning techniques especially in visual computing and natural language understanding, more and more researchers have been trying to leverage deep neural networks to learn latent representations for advanced RSs. Following mainstream deep learning-based RSs, we propose a novel deep fusion model (DFM), which aims to improve the representation learning abilities in deep RSs and can be used for both candidate retrieval and item re-ranking. There are two key components in our DFM approach, namely an inception mod",
+     "query": "news recommendation deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4281480469",
+     "title": "Multimodal News Recommendation Based on Deep Reinforcement Learning",
+     "url": "https://doi.org/10.1109/icsp54964.2022.9778361",
+     "year": 2022,
+     "text": "Multimodal news recommendation is a challenging problem due to the rapid expansion of Internet information, bringing different levels of knowledge expression such as text, images, audio, and video, etc. In this paper, we propose a multimodal news recommendation method based on a deep reinforcement learning framework to represent user interests as multimodal information. The proposed method feeds the multimodal fusion feature into the rainbow agent of deep reinforcement learning to learn news representation. The experiment on the MIND and IM-MIND datasets give the result of AUC, MRR, nDCG@5, and nDCG@10 scores, which outperform LSTUR, FIM, and DKN, NRMS, NPA, and DeepFM models. It shows that reinforcement learning is an excellent choice to fulfill recommendation tasks, and the multimodal fu",
+     "query": "news recommendation deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2149538587",
+     "title": "An Effective Approach for News Article Summarization",
+     "url": "https://doi.org/10.5120/13329-0797",
+     "year": 2013,
+     "text": "Information on the World Wide Web and in other electronic form is increasing tremendously. Therefore there is a need for some form of information compression which can be achieved by various mining tasks like classification, clustering and summarization that help in understanding the information. Large amount of web content is news. News websites are daily overwhelmed with plenty of news articles. This paper presents an effective approach for single document news article summarization to help people obtain the most important information in the shortest time. The proposed approach is query based news article summarization. The results from web based on user query are filtered and refined and then result is directed to user. The technique used for summarization is keyword based extractive su",
+     "query": "news article summarization",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2945760033",
+     "title": "Question Answering as an Automatic Evaluation Metric for News Article Summarization",
+     "url": "https://doi.org/10.18653/v1/n19-1395",
+     "year": 2019,
+     "text": "Recent work in the field of automatic summarization and headline generation focuses on maximizing ROUGE scores for various news datasets. We present an alternative, extrinsic, evaluation metric for this task, Answering Performance for Evaluation of Summaries. APES utilizes recent progress in the field of reading-comprehension to quantify the ability of a summary to answer a set of manually created questions regarding central entities in the source article. We first analyze the strength of this metric by comparing it to known manual evaluation metrics. We then present an end-to-end neural abstractive model that maximizes APES, while increasing ROUGE scores to competitive results.",
+     "query": "news article summarization",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2808163286",
+     "title": "Automatic News Article Summarization",
+     "url": "https://doi.org/10.26438/ijcse/v6i2.230237",
+     "year": 2018,
+     "text": "A summary condenses a lengthy document by highlighting salient features. It helps reader to understand completely just by reading summary so that the reader can save time and also can decide whether to go through the entire document. Summaries should be shorter than the original article so make sure that to select only pertinent information to include the article. The main goal of newspaper article summary is, the readers to walk away with knowledge on what the newspaper article is all about without the need to read the entire article. This work proposes a news article summarization system which access information from various local on-line newspapers automatically and summarizes information using heterogeneous articles. To make ad-hoc keyword based extraction of news articles, the system ",
+     "query": "news article summarization",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2255705929",
+     "title": "Arabic News Article Summarization",
+     "url": "https://openalex.org/W2255705929",
+     "year": 2015,
+     "text": "This project involves taking Arabic PDF news articles to produce results from our new program that indexes, categorizes, and summarizes them. We fill out a template to summarize news articles with predetermined attributes. These values will be extracted using a named entity recognizer (NER) which will recognize organizations and people, topic generation using an LDA algorithm, and direct information extraction from news articles’ authors and dates. We use Fusion LucidWorks (a Solr based system) to help with the indexing of our data and provide an interface for the user to search and browse the articles with their summaries. Solr is used for information retrieval. The final program should enable end users to sift through news articles quickly.",
+     "query": "news article summarization",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2577581976",
+     "title": "Using Relevant Public Posts to Enhance News Article Summarization",
+     "url": "https://openalex.org/W2577581976",
+     "year": 2016,
+     "text": "A news article summary usually consists of 2-3 key sentences that reflect the gist of that news article. In this paper we explore using public posts following a new article to improve automatic summary generation for the news article. We propose different approaches to incorporate information from public posts, including using frequency information from the posts to re-estimate bigram weights in the ILP-based summarization model and to re-weight a dependency tree edge’s importance for sentence compression, directly selecting sentences from posts as the final summary, and finally a strategy to combine the summarization results generated from news articles and posts. Our experiments on data collected from Facebook show that relevant public posts provide useful information and can be effectiv",
+     "query": "news article summarization",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W286511961",
+     "title": "Combining Semantics and Social Knowledge for News Article Summarization",
+     "url": "https://doi.org/10.4018/978-1-4666-6086-1.ch012",
+     "year": 2014,
+     "text": "With the diffusion of online newspapers and social media, users are becoming capable of retrieving dozens of news articles covering the same topic in a short time. News article summarization is the task of automatically selecting a worthwhile subset of news' sentences that users could easily explore. Promising research directions in this field are the use of semantics-based models (e.g., ontologies and taxonomies) to identify key document topics and the integration of social data analysis to also consider the current user's interests during summary generation. The chapter overviews the most recent research advances in document summarization and presents a novel strategy to combine ontology-based and social knowledge for addressing the problem of generic (not query-based) multi-document sum",
+     "query": "news article summarization",
+     "query_kind": "different",
+     "label": "same_field_different"
+    }
+   ]
+  },
+  {
+   "id": "chest-xray",
+   "idea": "Classify chest X-ray images as normal or pneumonia with transfer learning from an ImageNet-pretrained CNN, with attention to class imbalance.",
+   "papers": [
+    {
+     "ref": "https://openalex.org/W3017309755",
+     "title": "Transfer Learning with Deep Convolutional Neural Network (CNN) for Pneumonia Detection Using Chest X-ray",
+     "url": "https://doi.org/10.3390/app10093233",
+     "year": 2020,
+     "text": "Pneumonia is a life-threatening disease, which occurs in the lungs caused by either bacterial or viral infection. It can be life-endangering if not acted upon at the right time and thus the early diagnosis of pneumonia is vital. The paper aims to automatically detect bacterial and viral pneumonia using digital x-ray images. It provides a detailed report on advances in accurate detection of pneumonia and then presents the methodology adopted by the authors. Four different pre-trained deep Convolutional Neural Network (CNN): AlexNet, ResNet18, DenseNet201, and SqueezeNet were used for transfer learning. A total of 5247 chest X-ray images consisting of bacterial, viral, and normal chest x-rays images were preprocessed and trained for the transfer learning-based classification task. In this st",
+     "query": "pneumonia detection chest x-ray transfer learning convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3199380665",
+     "title": "Pneumonia Detection on Chest X-Ray Using Convolutional Neural Network and Transfer Learning",
+     "url": "https://openalex.org/W3199380665",
+     "year": 2021,
+     "text": "Diagnosis of thorax diseases is most commonly done by examining the Chest X-rays (CXR). Computer-aided diagnosis (CAD) System assist radiologists in the interpretation of medical images. CADimproves the quality of diagnosis and leverages the productivity of radiologists. Several Deep Learning algorithms have been successfully implemented inorder to provide fully-automated, high precision Computer-aided diagnosis (CAD) Systems. In this paper, a dedicated X-ray network trained from scratch for Chest X-Ray image classification is explored. Further, transfer learning using powerful network architecture like MobileNet, InceptionV3, VGG19 and ResNet-50 are investigated indetail. Limited availability of annotated Chest X-ray images makes medical image classification challenging. Transfer learning",
+     "query": "pneumonia detection chest x-ray transfer learning convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W7216269866",
+     "title": "Pneumonia Detection from Chest X-ray Images using Convolutional Neural Networks and Transfer Learning Techniques",
+     "url": "https://doi.org/10.14456/jait.2025.25",
+     "year": 2025,
+     "text": "According to data from the Bureau of Epidemiology, between January 1 and October 31, 2023, a total of 239,197 cases of pneumonia or lung inflammation were reported. Over the past five years (2018–2022), the average number of cases was approximately 20,000 per month, with a continuously increasing trend. Early detection and treatment of pneumonia can significantly reduce mortality rates. This study proposes a classification model for pneumonia based on chest X-ray images using Convolutional Neural Networks (CNNs), specifically the VGG16 and VGG19 architectures, in conjunction with the transfer learning technique. The Chest X-Ray Images (Pneumonia) dataset, consisting of 5,232 images (4,273 pneumonia cases and 1,583 normal cases), was used. Data augmentation techniques were applied, and the ",
+     "query": "pneumonia detection chest x-ray transfer learning convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3081351413",
+     "title": "COVID-19 Pneumonia Detection in Chest X-ray Images Using Transfer Learning of Convolutional Neural Networks",
+     "url": "https://doi.org/10.1145/3414274.3414496",
+     "year": 2020,
+     "text": "The COVID-19 pandemic is the defining global health crisis and the greatest challenge. Since its emergence and has spread rising daily worldwide. The early diagnosis of COVID-19 can improve a chance of survival and can support clinical treatment. An automatically COVID-19 pneumonia detection will support the medical diagnosis to examine the chest X-ray image. For this reason, this work intent to develop the CNN model by the process of transfer learning. The models will be created from the three pre-trained models include Xception, VGG16, and Inception-Resnet-V2 model. Then, these newly proposed models will be applied to detect COVID-19 pneumonia from the X-ray image dataset. The proposed models enhance to diagnose the chest X-ray images of patients who have pneumonia by COVID-19. Since the",
+     "query": "pneumonia detection chest x-ray transfer learning convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W7172517922",
+     "title": "Comparative Performance Analysis of Convolutional Neural Network and EfficientNet-B0 Transfer Learning for Pneumonia Detection in Chest X-Ray Images",
+     "url": "https://doi.org/10.32520/stmsi.v15i7.6639",
+     "year": 2026,
+     "text": "Pneumonia is an acute lung infection and remains one of the leading causes of mortality among children under five in Indonesia. Pneumonia is commonly diagnosed through the analysis of chest X-ray (CXR) images by radiologists; however, this process is still subject to human variability and the limited availability of medical specialists. This study aims to develop a Convolutional Neural Network (CNN)-based pneumonia detection system by comparing four model variants: CNN with Color Jitter (Model 1), CNN with Color Jitter and Layer Augmentation (Model 2), CNN with Batch Normalization and Color Jitter (Model 3), and EfficientNet-B0 transfer learning (Model 4). The experiments were conducted using the Chest X-Ray Images (Pneumonia) dataset from Kaggle, comprising 5,856 images, which were divide",
+     "query": "pneumonia detection chest x-ray transfer learning convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4389941185",
+     "title": "Transfer Learning and Feature Extraction of Chest X-ray Images for Deep Convolutional Neural Network (CNN)- based Pneumonia Detection",
+     "url": "https://doi.org/10.1109/gcat59970.2023.10353421",
+     "year": 2023,
+     "text": "Pneumonia is a lung inflammation that mostly affects the tiny air sacs known as alveoli. A productive or dry cough, chest discomfort, a fever, and breathing difficulties are typical symptoms. The disorder can range in severity. The most prevalent causes of pneumonia are infections with viruses or bacteria; other microbes, certain drugs, or illnesses including autoimmune disorders are less frequently to blame. Cystic fibrosis, chronic obstructive pulmonary disease (COPD), asthma, diabetes, heart failure, a history of smoking, having a defective cough reflex, such as after a stroke, and having a weakened immune system are risk factors. The physical exam and symptoms are frequently used to make a diagnosis. Blood tests, sputum culture, and chest X-rays can all support the diagnosis. The locat",
+     "query": "pneumonia detection chest x-ray transfer learning convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4385546024",
+     "title": "Evaluating progress in automatic chest X-ray radiology report generation",
+     "url": "https://doi.org/10.1016/j.patter.2023.100802",
+     "year": 2023,
+     "text": "Artificial intelligence (AI) models for automatic generation of narrative radiology reports from images have the potential to enhance efficiency and reduce the workload of radiologists. However, evaluating the correctness of these reports requires metrics that can capture clinically pertinent differences. In this study, we investigate the alignment between automated metrics and radiologists' scoring of errors in report generation. We address the limitations of existing metrics by proposing new metrics, RadGraph F1 and RadCliQ, which demonstrate stronger correlation with radiologists' evaluations. In addition, we analyze the failure modes of the metrics to understand their limitations and provide guidance for metric selection and interpretation. This study establishes RadGraph F1 and RadCli",
+     "query": "radiology report generation chest x-ray",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4404389169",
+     "title": "PadChest-GR: A Bilingual Chest X-Ray Dataset for Grounded Radiology Report Generation",
+     "url": "https://doi.org/10.1056/aidbp2401120",
+     "year": 2025,
+     "text": "BACKGROUND: Artificial intelligence (AI)-powered radiology report generation (RRG) aims to create free-text radiology reports from clinical imaging. Grounded radiology report generation (GRRG) augments RRG by including the localization of individual findings on the image. Currently, to our knowledge, no manually annotated chest x-ray (CXR) datasets exist on which to train GRRG models. METHODS: In this article, we present a dataset called PadChest-GR (grounded reporting), which is derived from the CXR dataset, PadChest, and aimed at training GRRG models to analyze CXR images. First, we selected a subset of studies from PadChest that contained images with frontal projection; studies that were originally labeled as suboptimal and those involving pediatric patients were excluded. Then, using G",
+     "query": "radiology report generation chest x-ray",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4406682036",
+     "title": "ChestX-Transcribe: a multimodal transformer for automated radiology report generation from chest x-rays",
+     "url": "https://doi.org/10.3389/fdgth.2025.1535168",
+     "year": 2025,
+     "text": "Radiology departments are under increasing pressure to meet the demand for timely and accurate diagnostics, especially with chest x-rays, a key modality for pulmonary condition assessment. Producing comprehensive and accurate radiological reports is a time-consuming process prone to errors, particularly in high-volume clinical environments. Automated report generation plays a crucial role in alleviating radiologists' workload, improving diagnostic accuracy, and ensuring consistency. This paper introduces ChestX-Transcribe, a multimodal transformer model that combines the Swin Transformer for extracting high-resolution visual features with DistilGPT for generating clinically relevant, semantically rich medical reports. Trained on the Indiana University Chest x-ray dataset, ChestX-Transcribe",
+     "query": "radiology report generation chest x-ray",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4313525846",
+     "title": "Clinically Coherent Radiology Report Generation with Imbalanced Chest X-rays",
+     "url": "https://doi.org/10.1109/bibm55620.2022.9994871",
+     "year": 2022,
+     "text": "Automatically generating radiology reports given radiographs has considerable promise for easing clinical workflows, reducing diagnostic errors, and ultimately streamlining clinical care. Therefore, this work has attracted much attention and early studies mainly employed cutting-edge techniques from computer vision and natural language generation to improve the readability of generated reports. However, those methods often fail to accurately convey critical information such as the presence status of disease, which is the first priority of medical image-to-text generation. Additionally, the class imbalance issues are frequently found in a number of radiographic datasets, resulting in missed diagnosis of some uncommon diseases. In this manuscript, we propose a clinically coherent radiology r",
+     "query": "radiology report generation chest x-ray",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7235119927",
+     "title": "GraphR-RAG: Knowledge-Grounded Radiology Report Generation from Chest X-Rays",
+     "url": "https://doi.org/10.1109/icbet70050.2026.11781512",
+     "year": 2026,
+     "text": "Automating radiology report generation helps reduce clinical workload, but traditional AI models often suffer from limited clinical grounding, poor negation handling and hallucinations. We present GraphR-RAG, a knowledge-grounded retrieval-augmented generation (RAG) system for structured radiology report generation from chest X-rays. Unlike standard RAG approaches that rely solely on vector similarity, our method integrates multi-modal embeddings, negation-aware textual retrieval, and structured expansion using a biomedical knowledge graph with MeSH hierarchies. The aggregated context is then provided to MedGemma for report generation. The model was trained on ReXGradient-160k, a recently released dataset not previously explored for this task and was evaluated on a subset of both IU X-Ray ",
+     "query": "radiology report generation chest x-ray",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4382896573",
+     "title": "Cross-modal Deep Learning-based Clinical Recommendation System for Radiology Report Generation from Chest X-rays",
+     "url": "https://doi.org/10.5829/ije.2023.36.08b.16",
+     "year": 2023,
+     "text": "Radiology report generation is a critical task for radiologists, and automating the process can significantly simplify their workload. However, creating accurate and reliable radiology reports requires radiologists to have sufficient experience and time to review medical images. Unfortunately, many radiology reports end with ambiguous conclusions, resulting in additional testing and diagnostic procedures for patients. To address this, we proposed an encoder-decoder-based deep learning framework that utilizes chest X-ray images to produce diagnostic radiology reports. In our study, we have introduced a novel text modelling and visual feature extraction strategy as part of our proposed encoder-decoder-based deep learning framework. Our approach aims to extract essential visual and textual in",
+     "query": "radiology report generation chest x-ray",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3049587623",
+     "title": "Brain Tumor Identification and Classification of MRI Images Using Deep Learning Techniques",
+     "url": "https://doi.org/10.1109/access.2020.3016319",
+     "year": 2020,
+     "text": "The detection, segmentation, and extraction from Magnetic Resonance Imaging (MRI) images of contaminated tumor areas are significant concerns; however, a repetitive and extensive task executed by radiologists or clinical experts relies on their expertise. Image processing concepts can imagine the various anatomical structure of the human organ. Detection of human brain abnormal structures by basic imaging techniques is challenging. In this paper, a Fully Automatic Heterogeneous Segmentation using Support Vector Machine (FAHS-SVM) has been proposed for brain tumor segmentation based on deep learning techniques. The present work proposes the separation of the whole cerebral venous system into MRI imaging with the addition of a new, fully automatic algorithm based on structural, morphological",
+     "query": "brain tumor MRI classification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3136979370",
+     "title": "MRI-Based Brain Tumor Classification Using Ensemble of Deep Features and Machine Learning Classifiers",
+     "url": "https://doi.org/10.3390/s21062222",
+     "year": 2021,
+     "text": "Brain tumor classification plays an important role in clinical diagnosis and effective treatment. In this work, we propose a method for brain tumor classification using an ensemble of deep features and machine learning classifiers. In our proposed framework, we adopt the concept of transfer learning and uses several pre-trained deep convolutional neural networks to extract deep features from brain magnetic resonance (MR) images. The extracted deep features are then evaluated by several machine learning classifiers. The top three deep features which perform well on several machine learning classifiers are selected and concatenated as an ensemble of deep features which is then fed into several machine learning classifiers to predict the final output. To evaluate the different kinds of pre-tr",
+     "query": "brain tumor MRI classification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4220879402",
+     "title": "Deep Transfer Learning Approaches in Performance Analysis of Brain Tumor Classification Using MRI Images",
+     "url": "https://doi.org/10.1155/2022/3264367",
+     "year": 2022,
+     "text": "Brain tumor classification is a very important and the most prominent step for assessing life-threatening abnormal tissues and providing an efficient treatment in patient recovery. To identify pathological conditions in the brain, there exist various medical imaging technologies. Magnetic Resonance Imaging (MRI) is extensively used in medical imaging due to its excellent image quality and independence from ionizing radiations. The significance of deep learning, a subset of artificial intelligence in the area of medical diagnosis applications, has macadamized the path in rapid developments for brain tumor detection from MRI to higher prediction rate. For brain tumor analysis and classification, the convolution neural network (CNN) is the most extensive and widely used deep learning algorith",
+     "query": "brain tumor MRI classification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4410228127",
+     "title": "Brain tumor classification using MRI images and deep learning techniques",
+     "url": "https://doi.org/10.1371/journal.pone.0322624",
+     "year": 2025,
+     "text": "Brain tumors pose a significant medical challenge, necessitating early detection and precise classification for effective treatment. This study aims to address this challenge by introducing an automated brain tumor classification system that utilizes deep learning (DL) and Magnetic Resonance Imaging (MRI) images. The main purpose of this research is to develop a model that can accurately detect and classify different types of brain tumors, including glioma, meningioma, pituitary tumors, and normal brain scans. A convolutional neural network (CNN) architecture with pretrained VGG16 as the base model is employed, and diverse public datasets are utilized to ensure comprehensive representation. Data augmentation techniques are employed to enhance the training dataset, resulting in a total of 1",
+     "query": "brain tumor MRI classification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4385659001",
+     "title": "A robust MRI-based brain tumor classification via a hybrid deep learning technique",
+     "url": "https://doi.org/10.1007/s11227-023-05549-w",
+     "year": 2023,
+     "text": "The brain is the most vital component of the neurological system. Therefore, brain tumor classification is a very challenging task in the field of medical image analysis. There has been a qualitative leap in the field of artificial intelligence, deep learning, and their medical imaging applications in the last decade. The importance of this remarkable development has emerged in the field of biomedical engineering due to the sensitivity and seriousness of the issues related to it. The use of deep learning in the field of detecting and classifying tumors in general and brain tumors in particular using magnetic resonance imaging (MRI) is a crucial factor in the accuracy and speed of diagnosis. This is due to its great ability to deal with huge amounts of data and avoid errors resulting from h",
+     "query": "brain tumor MRI classification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4211216283",
+     "title": "Deep Learning for Brain Tumor Classification from MRI Images",
+     "url": "https://doi.org/10.1109/iciip53038.2021.9702609",
+     "year": 2021,
+     "text": "Magnetic Resonance Imaging popularly known as MRI is one of the primary scans to visualize the brain tumor. The detailed pictures obtained from MRI when processed using deep learning methods help the neurologist in classifying brain tumor. The paper shows the exploratory analysis of brain MRI images based on extracted features and also a comparative analysis of different CNN based transfer learning models for the classification of MRI images for brain tumor. It shows the efficiency of deep learning techniques for the detection of brain cancer from the MRI images of the brain. The performance is measured in terms of training accuracy and test accuracy. Here binary classification is done with no tumor and with tumor classes. The goal of our study is to accurately detect tumors in the brain a",
+     "query": "brain tumor MRI classification deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    }
+   ]
+  },
+  {
+   "id": "sign-language",
+   "idea": "Recognise American Sign Language alphabet hand signs from webcam images in real time with a lightweight neural network.",
+   "papers": [
+    {
+     "ref": "https://openalex.org/W4315836470",
+     "title": "Static Alphabet American Sign Language Recognition using Convolutional Neural Networks",
+     "url": "https://doi.org/10.1109/icaccm56405.2022.10009175",
+     "year": 2022,
+     "text": "Sign language recognition is one of the vital research problems in computer vision systems. Sign language is used as a natural mode of communication by speech and hearing-impaired people in their daily life activities. This paper proposes a useful method to recognize static gestures with the application of Deep Learning. The pre-trained deep learning models trained on the ImageNet data and transfer learning technique are used to recognize 24 static alphabets of the American Sign Language (ASL) dataset. The publicly available benchmark American Fingerspelling dataset is used for the training of models. The paper presents the comparison of Convolutional Neural Network (CNN) models like VGG16, VGG19 and MobileNet on the same dataset and achieved average validation accuracy of 94.9% using the ",
+     "query": "american sign language alphabet recognition convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3208505503",
+     "title": "Arabic and American Sign Languages Alphabet Recognition by Convolutional Neural Network",
+     "url": "https://doi.org/10.12913/22998624/142012",
+     "year": 2021,
+     "text": "Hearing loss is a common disability that occurs in many people worldwide. Hearing loss can be mild to complete deafness. Sign language is used to communicate with the deaf community. Sign language comprises hand gestures and facial expressions. However, people find it challenging to communicate in sign language as not all know sign language. Every country has developed its sign language like spoken languages, and there is no standard syntax and grammatical structure. The main objective of this research is to facilitate the communication between deaf people and the community around them. Since sign language contains gestures for words, sentences, and letters, this research implemented a system to automatically recognize the gestures and signs using imaging devices like cameras. Two types of",
+     "query": "american sign language alphabet recognition convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4404915570",
+     "title": "American Sign Language Alphabet Recognition Using Convolutional Neural Network",
+     "url": "https://doi.org/10.1109/ictiia61827.2024.10761663",
+     "year": 2024,
+     "text": "Non-verbal communication involves transmitting information through body language, facial expressions, and gestures. Smiling when meeting someone can indicate friendliness, acceptance, and openness. Unlike verbal communication, which uses language to convey information through text, speech, or sign language, nonverbal communication relies on physical expressions and gestures. American Sign Language (ASL) is widely used in the United States, second to English and Spanish. Technological advancements have enabled the recognition of sign language through machine learning. Machine learning, a method in information technology, allows computers to study data patterns to produce models for classification tasks like recognizing text, sound, and images. Using Convolutional Neural Networks (CNNs), res",
+     "query": "american sign language alphabet recognition convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3165546691",
+     "title": "Sign Language Alphabet Recognition Using Convolution Neural Network",
+     "url": "https://doi.org/10.1109/iciccs51141.2021.9432296",
+     "year": 2021,
+     "text": "Sign Language plays an indispensable role in the lives of people having speaking and hearing disabilities. Recognition of American Sign Language using Computer Vision is very challenging due to its increasing complexity and high intraclass variations. In this paper, convolutional neural networks (CNNs) are used to recognize the ASL Alphabets. This algorithm is useful to recognize it as a deep network, which is expected for the ASL alphabet classification task. Pre-Processing steps of the MNIST dataset are done in the first phase. After the first phase, different important features of pre-processed hand gesture image are computed. In the final phase, depending on the properties computed or calculated in the initial phases, the accuracy and AUC score of the network model with which it can re",
+     "query": "american sign language alphabet recognition convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3016565263",
+     "title": "A New Benchmark on American Sign Language Recognition using Convolutional Neural Network",
+     "url": "https://doi.org/10.1109/sti47673.2019.9067974",
+     "year": 2019,
+     "text": "The listening or hearing impaired (deaf/dumb) people use a set of signs, called sign language instead of speech for communication among them. However, it is very challenging for non-sign language speakers to communicate with this community using signs. It is very necessary to develop an application to recognize gestures or actions of sign languages to make easy communication between the normal and the deaf community. The American Sign Language (ASL) is one of the mostly used sign languages in the World, and considering its importance, there are already existing methods for recognition of ASL with limited accuracy. The objective of this study is to propose a novel model to enhance the accuracy of the existing methods for ASL recognition. The study has been performed on the alphabet and nume",
+     "query": "american sign language alphabet recognition convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3094900254",
+     "title": "Static Hand Gesture Recognition for American Sign Language using Deep Convolutional Neural Network",
+     "url": "https://doi.org/10.1109/tensymp50017.2020.9230772",
+     "year": 2020,
+     "text": "One of the complicated issues of computer vision is the recognition of any sign languages. The deaf and the dumb people use these sign languages to communicate. In the area of deep learning at recent progress there are numerous applications that neural networks can have for interpreting sign languages. The recognition of American Sign Language static images employing a capable artificial intelligence tool, Convolutional Neural Network has been proposed in this paper. ASL dataset of 1815 images of 26 English alphabets has been used to train and validate our model. Validation accuracy has been found 94.34% which is better than many existing methods.",
+     "query": "american sign language alphabet recognition convolutional neural network",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W7128962235",
+     "title": "PSL-mCFRT: A Multi-View Video Dataset for Continuous Finger-Spelling Recognition and Translation in Pakistan Sign Language",
+     "url": "https://doi.org/10.6084/m9.figshare.31178401",
+     "year": 2026,
+     "text": "a multi-angle comprehensive data set of continuous finger spelling of Pakistan Sign Language (PSL). This dataset is created with the support of domain experts. At first, 70 most commonly terms finger spelled by deaf community were identified and documented. Subsequently, 05 signers including two males and three females finger spelled all these terms individually. This dataset is created using three came views: front, +45o (left) and -45o (right) from the center of signers’ face. In this dataset, there are total 350 videos. All these videos contain continuous signing of identified terms.",
+     "query": "continuous sign language translation video",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7130854235",
+     "title": "PSL-mCFRT: A Multi-View Video Dataset for Continuous Finger-Spelling Recognition and Translation in Pakistan Sign Language",
+     "url": "https://doi.org/10.6084/m9.figshare.31378705",
+     "year": 2026,
+     "text": "This dataset is a comprehensive, multi-angle collection of continuous finger spelling in Pakistan Sign Language (PSL), developed with the support and guidance of domain experts. Initially, 70 of the most commonly finger-spelled terms used by the Deaf community were identified and documented. Five signers—two males and three females—were recruited to individually finger-spell all selected terms. The recordings were captured using three camera angles: front view, +45° (left), and –45° (right) relative to the center of the signer’s face. During the recording sessions, each signer was filmed from head to knees. To comply with ethical publication guidelines and ensure anonymization, the videos were subsequently processed to conceal the signers’ identities. Specifically, only the region surround",
+     "query": "continuous sign language translation video",
+     "query_kind": "different",
+     "label": "drop",
+     "reason": "Second record of the same dataset as the previous entry."
+    },
+    {
+     "ref": "https://openalex.org/W2799020610",
+     "title": "Neural Sign Language Translation",
+     "url": "https://doi.org/10.1109/cvpr.2018.00812",
+     "year": 2018,
+     "text": "Sign Language Recognition (SLR) has been an active research field for the last two decades. However, most research to date has considered SLR as a naive gesture recognition problem. SLR seeks to recognize a sequence of continuous signs but neglects the underlying rich grammatical and linguistic structures of sign language that differ from spoken language. In contrast, we introduce the Sign Language Translation (SLT) problem. Here, the objective is to generate spoken language translations from sign language videos, taking into account the different word orders and grammar. We formalize SLT in the framework of Neural Machine Translation (NMT) for both end-to-end and pretrained settings (using expert knowledge). This allows us to jointly learn the spatial representations, the underlying langu",
+     "query": "continuous sign language translation video",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3015075688",
+     "title": "Sign Language Transformers: Joint End-to-End Sign Language Recognition and Translation",
+     "url": "https://doi.org/10.1109/cvpr42600.2020.01004",
+     "year": 2020,
+     "text": "Prior work on Sign Language Translation has shown that having a mid-level sign gloss representation (effectively recognizing the individual signs) improves the translation performance drastically. In fact, the current state-of-the-art in translation requires gloss level tokenization in order to work. We introduce a novel transformer based architecture that jointly learns Continuous Sign Language Recognition and Translation while being trainable in an end-to-end manner. This is achieved by using a Connectionist Temporal Classification (CTC) loss to bind the recognition and translation problems into a single unified architecture. This joint approach does not require any ground-truth timing information, simultaneously solving two co-dependant sequence-to-sequence learning problems and leads t",
+     "query": "continuous sign language translation video",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2964253156",
+     "title": "Video-Based Sign Language Recognition Without Temporal Segmentation",
+     "url": "https://doi.org/10.1609/aaai.v32i1.11903",
+     "year": 2018,
+     "text": "Millions of hearing impaired people around the world routinely use some variants of sign languages to communicate, thus the automatic translation of a sign language is meaningful and important. Currently, there are two sub-problems in Sign Language Recognition (SLR), i.e., isolated SLR that recognizes word by word and continuous SLR that translates entire sentences. Existing continuous SLR methods typically utilize isolated SLRs as building blocks, with an extra layer of preprocessing (temporal segmentation) and another layer of post-processing (sentence synthesis). Unfortunately, temporal segmentation itself is non-trivial and inevitably propagates errors into subsequent steps. Worse still, isolated SLR methods typically require strenuous labeling of each word separately in a sentence, se",
+     "query": "continuous sign language translation video",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3103017991",
+     "title": "Everybody Sign Now: Translating Spoken Language to Photo Realistic Sign Language Video",
+     "url": "https://doi.org/10.48550/arxiv.2011.09846",
+     "year": 2020,
+     "text": "To be truly understandable and accepted by Deaf communities, an automatic Sign Language Production (SLP) system must generate a photo-realistic signer. Prior approaches based on graphical avatars have proven unpopular, whereas recent neural SLP works that produce skeleton pose sequences have been shown to be not understandable to Deaf viewers. In this paper, we propose SignGAN, the first SLP model to produce photo-realistic continuous sign language videos directly from spoken language. We employ a transformer architecture with a Mixture Density Network (MDN) formulation to handle the translation from spoken language to skeletal pose. A pose-conditioned human synthesis model is then introduced to generate a photo-realistic sign language video from the skeletal pose sequence. This allows the",
+     "query": "continuous sign language translation video",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2964093990",
+     "title": "3D Hand Shape and Pose Estimation From a Single RGB Image",
+     "url": "https://doi.org/10.1109/cvpr.2019.01109",
+     "year": 2019,
+     "text": "This work addresses a novel and challenging problem of estimating the full 3D hand shape and pose from a single RGB image. Most current methods in 3D hand analysis from monocular RGB images only focus on estimating the 3D locations of hand keypoints, which cannot fully express the 3D shape of hand. In contrast, we propose a Graph Convolutional Neural Network (Graph CNN) based method to reconstruct a full 3D mesh of hand surface that contains richer information of both 3D hand shape and pose. To train networks with full supervision, we create a large-scale synthetic dataset containing both ground truth 3D meshes and 3D poses. When fine-tuning the networks on real-world datasets without 3D ground truth, we propose a weakly-supervised approach by leveraging the depth map as a weak supervision",
+     "query": "3D hand pose estimation RGB images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7106010915",
+     "title": "Review on 3D Hand Pose Estimation Based on a RGB Image",
+     "url": "https://doi.org/10.3724/sp.j.1089.2024.20158",
+     "year": 2024,
+     "text": "Due to the ubiquity of RGB cameras in mobile computing devices such as virtual reality headsets, the 3D hand pose estimation technology based on a RGB image has broad application prospects and research value, which becomes a research hotspot in the field of computer vision in recent years. Thanks to the development of deep learning technology, algorithms related to 3D hand pose estimation emerge in endlessly. This paper reviews and summarizes the 3D hand pose estimation technology. Firstly the relevant work on 3D hand pose estimation is briefly described, and the current challenges it faces are pointed out; then the algorithms of 3D hand pose estimation from a single RGB image are reviewed, and the existing model-based methods and model-free methods are discussed; then the relevant dataset",
+     "query": "3D hand pose estimation RGB images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3025684118",
+     "title": "3D Hand Pose Estimation Using Synthetic Data and Weakly Labeled RGB Images",
+     "url": "https://doi.org/10.1109/tpami.2020.2993627",
+     "year": 2020,
+     "text": "Compared with depth-based 3D hand pose estimation, it is more challenging to infer 3D hand pose from monocular RGB images, due to the substantial depth ambiguity and the difficulty of obtaining fully-annotated training data. Different from the existing learning-based monocular RGB-input approaches that require accurate 3D annotations for training, we propose to leverage the depth images that can be easily obtained from commodity RGB-D cameras during training, while during testing we take only RGB inputs for 3D joint predictions. In this way, we alleviate the burden of the costly 3D annotations in real-world dataset. Particularly, we propose a weakly-supervised method, adaptating from fully-annotated synthetic dataset to weakly-labeled real-world single RGB dataset with the aid of a depth r",
+     "query": "3D hand pose estimation RGB images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2901459687",
+     "title": "RGB-based 3D Hand Pose Estimation via Privileged Learning with Depth Images",
+     "url": "https://doi.org/10.48550/arxiv.1811.07376",
+     "year": 2018,
+     "text": "This paper proposes a method for hand pose estimation from RGB images that uses both external large-scale depth image datasets and paired depth and RGB images as privileged information at training time. We show that providing depth information during training significantly improves performance of pose estimation from RGB images during testing. We explore different ways of using this privileged information: (1) using depth data to initially train a depth-based network, (2) using the features from the depth-based network of the paired depth images to constrain mid-level RGB network weights, and (3) using the foreground mask, obtained from the depth data, to suppress the responses from the background area. By using paired RGB and depth images, we are able to supervise the RGB-based network to",
+     "query": "3D hand pose estimation RGB images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3009175371",
+     "title": "DGGAN: Depth-image Guided Generative Adversarial Networks for Disentangling RGB and Depth Images in 3D Hand Pose Estimation",
+     "url": "https://doi.org/10.1109/wacv45572.2020.9093380",
+     "year": 2020,
+     "text": "Estimating 3D hand poses from RGB images is essential to a wide range of potential applications, but is challenging owing to substantial ambiguity in the inference of depth information from RGB images. State-of-the-art estimators address this problem by regularizing 3D hand pose estimation models during training to enforce the consistency between the predicted 3D poses and the ground-truth depth maps. However, these estimators rely on both RGB images and the paired depth maps during training. In this study, we propose a conditional generative adversarial network (GAN) model, called Depth-image Guided GAN (DGGAN), to generate realistic depth maps conditioned on the input RGB image, and use the synthesized depth maps to regularize the 3D hand pose estimation model, therefore eliminating the ",
+     "query": "3D hand pose estimation RGB images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3127162599",
+     "title": "Latent Distribution-Based 3D Hand Pose Estimation From Monocular RGB Images",
+     "url": "https://doi.org/10.1109/tcsvt.2021.3055862",
+     "year": 2021,
+     "text": "In this article, we propose a novel compressed latent distribution representation for 3D hand pose estimation from monocular RGB images to alleviate the channel correspondence problem. The channel correspondence problem occurs when the 2D and depth coordinates are estimated from independent feature maps, which means the 2D and depth channel sequences may not match during the cross-dataset inference. In contrast, we propose a compressed latent distribution representation that the 2D and depth feature maps for each joint are interconnected and inter-constrained more directly, effectively alleviating the channel correspondence problem and improving cross-dataset performance. Moreover, we design an efficient encoder-decoder network that can maintain the resolution of feature maps to enable bet",
+     "query": "3D hand pose estimation RGB images",
+     "query_kind": "different",
+     "label": "same_field_different"
+    }
+   ]
+  },
+  {
+   "id": "paper-summarization",
+   "idea": "Generate abstractive summaries of long scientific papers with a pretrained sequence-to-sequence transformer and evaluate them with ROUGE.",
+   "papers": [
+    {
+     "ref": "https://openalex.org/W7160888252",
+     "title": "Transformer-Based Topic Modeling and Abstractive Summarization of Scientific Research Papers",
+     "url": "https://doi.org/10.5281/zenodo.20138985",
+     "year": 2026,
+     "text": "The rapid expansion of scientific repositories such as arXiv has made it difficult for researchers to efficiently identify relevant themes and extract key insights from large volumes of text. The paper presents an integrated pipeline for joint topic modeling and abstractive summarization of large-scale scientific text. The proposed system combines the BERTopic framework with Sentence-Transformer encoders all-MiniLM-L6-v2 and all-mpnet-base-v2, and processes the same document set through the T5-based falconsai/textsummarization model for abstractive summarization. To ensure robustness, experiments are conducted on a 2.7 million-record arXiv corpus using stratified random sampling at two scales (N = 30,000 and N = 50,000). For each scale, three independent subsets are generated using differe",
+     "query": "abstractive summarization scientific papers transformer",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4399485742",
+     "title": "Text Summarization for Research Papers using Transformers",
+     "url": "https://doi.org/10.1109/i2ct61223.2024.10543503",
+     "year": 2024,
+     "text": "Scientific research frequently begins with a thorough review of the body of previous work, which includes a wide range of publications. This study process might be shortened by automatically summarizing scientific publications, which would be of great use to researchers. Because scientific papers have a different structure and require citation phrases, summarizing them presents different issues than summarizing other forms of literature. Furthermore, algorithmic pseudocode, figures, tables, and other elements not typically present in generic text, often contain valuable content that is not readily visible in plain language. Our Research Paper assistant presents a comprehensive investigation into the development and analysis of the summary of a complex research paper leveraging a robust seq",
+     "query": "abstractive summarization scientific papers transformer",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3098136301",
+     "title": "On Extractive and Abstractive Neural Document Summarization with Transformer Language Models",
+     "url": "https://doi.org/10.18653/v1/2020.emnlp-main.748",
+     "year": 2020,
+     "text": "We present a method to produce abstractive summaries of long documents that exceed several thousand words via neural abstractive summarization. We perform a simple extractive step before generating a summary, which is then used to condition the transformer language model on relevant information before being tasked with generating a summary. We also show that this approach produces more abstractive summaries compared to prior work that employs a copy mechanism while still achieving higher ROUGE scores. We provide extensive comparisons with strong baseline methods, prior state of the art work as well as multiple variants of our approach including those using only transformers, only extractive techniques and combinations of the two. We examine these models using four different summarization t",
+     "query": "abstractive summarization scientific papers transformer",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4401633956",
+     "title": "Integrating Topic-Aware Heterogeneous Graph Neural Network With Transformer Model for Medical Scientific Document Abstractive Summarization",
+     "url": "https://doi.org/10.1109/access.2024.3443730",
+     "year": 2024,
+     "text": "The development of abstractive summarization methods is a crucial task in Natural Language Processing (NLP) that presents challenges, which require the creation of intelligent systems that are capable of extracting the main idea from text effectively and generate coherent summary. Numerous existing abstractive approaches do not take into account the importance of the broader context or fail to capture the global semantics in identifying salient content for summary. Moreover, there is lack of studies that extensively evaluated abstractive summarization models for specific domains, such as medical scientific document summarization. With this motivation behind, this paper developed an integrated framework for abstractive summarization of medical scientific documents that integrates topic-awar",
+     "query": "abstractive summarization scientific papers transformer",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4415933164",
+     "title": "Long-Text Abstractive Summarization using Transformer Models: A Systematic Review",
+     "url": "https://doi.org/10.5753/jbcs.2025.5786",
+     "year": 2025,
+     "text": "Transformer models have significantly advanced abstractive summarization, achieving near-human performance. However, while effective for short texts, long-text summarization remains a challenge. This systematic review analyzes 56 studies on transformer-based long-text abstractive summarization published between 2017 and 2024, following predefined inclusion criteria. Findings indicate that 69.64% of studies adopt a hybrid approach while 30.36% focus on improving transformer attention mechanisms. News articles and scientific papers are the most studied domains, with widely used datasets including CNN/Daily Mail, PubMed, arXiv, GovReport, QMSum, and XSum. ROUGE is the dominant evaluation metric (61%), followed by BERTScore (20%), with others such as BARTScore, human evaluation, METEOR, and BL",
+     "query": "abstractive summarization scientific papers transformer",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W3103385281",
+     "title": "Using Pre-Trained Transformer for Better Lay Summarization",
+     "url": "https://doi.org/10.18653/v1/2020.sdp-1.38",
+     "year": 2020,
+     "text": "In this paper, we tack lay summarization tasks, which aim to automatically produce lay summaries for scientific papers, to participate in the first CL-LaySumm 2020 in SDP workshop at EMNLP 2020. We present our approach of using Pre-training with Extracted Gap-sentences for Abstractive Summarization (PEGASUS; Zhang et al., 2019b) to produce the lay summary and combining those with the extractive summarization model using Bidirectional Encoder Representations from Transformers (BERT; Devlin et al., 2018) and readability metrics that measure the readability of the sentence to further improve the quality of the summary. Our model achieves a remarkable performance on ROUGE metrics, demonstrating the produced summary is more readable while it summarizes the main points of the document.",
+     "query": "abstractive summarization scientific papers transformer",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4206015719",
+     "title": "Faculty Opinions recommendation of Specialized terminology reduces the number of citations of scientific papers.",
+     "url": "https://doi.org/10.3410/f.739903679.793584769",
+     "year": 2021,
+     "text": "Words are the building blocks of communicating science. As our understanding of the world progresses, scientific disciplines naturally enrich their specialized vocabulary (jargon). However, in the era of interdisciplinarity, the use of jargon may hinder effective communication among scientists that do not share a common scientific background. The question of how jargon limits the transmission of scientific knowledge has long been debated but rarely addressed quantitatively. We explored the relationship between the use of jargon and citations, using 21 486 articles focusing on cave research, a multidisciplinary field particularly prone to terminological specialization, and where linguistic disagreement among peers is frequent. We demonstrate a significant negative relationship between the p",
+     "query": "citation recommendation scientific papers",
+     "query_kind": "different",
+     "label": "drop",
+     "reason": "A recommendation record about terminology and citations: unclear."
+    },
+    {
+     "ref": "https://openalex.org/W1480013115",
+     "title": "DiSCern: A diversified citation recommendation system for scientific queries",
+     "url": "https://doi.org/10.1109/icde.2015.7113314",
+     "year": 2015,
+     "text": "Performing literature survey for scholarly activities has become a challenging and time consuming task due to the rapid growth in the number of scientific articles. Thus, automatic recommendation of high quality citations for a given scientific query topic is immensely valuable. The state-of-the-art on the problem of citation recommendation suffers with the following three limitations. First, most of the existing approaches for citation recommendation require input in the form of either the full article or a seed set of citations, or both. Nevertheless, obtaining the recommendation for citations given a set of keywords is extremely useful for many scientific purposes. Second, the existing techniques for citation recommendation aim at suggesting prestigious and well-cited articles. However,",
+     "query": "citation recommendation scientific papers",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2905586594",
+     "title": "Bibliographic Network Representation Based Personalized Citation Recommendation",
+     "url": "https://doi.org/10.1109/access.2018.2885507",
+     "year": 2018,
+     "text": "With the increasing number of scientific papers, researchers find it more and more difficult to obtain relevant and appropriate papers to cite. Citation recommendation aims to overcome this problem by providing a reference paper list for a given manuscript. In this paper, we propose a bibliographic network representation (BNR) model, which simultaneously incorporates bibliographic network structure and content of different kinds of objects (authors, papers, and venues) for efficient recommendation. The proposed model also makes personalized citation recommendation possible, which is a new issue that a few papers addressed in the past. When conducting experiments on the ACL Anthology Network and DBLP datasets, the results demonstrate that the proposed BNR-based citation recommendation appro",
+     "query": "citation recommendation scientific papers",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2802966978",
+     "title": "A Three-Layered Mutually Reinforced Model for Personalized Citation Recommendation",
+     "url": "https://doi.org/10.1109/tnnls.2018.2817245",
+     "year": 2018,
+     "text": "Fast-growing scientific papers pose the problem of rapidly and accurately finding a list of reference papers for a given manuscript. Citation recommendation is an indispensable technique to overcome this obstacle. In this paper, we propose a citation recommendation approach via mutual reinforcement on a three-layered graph, in which each paper, author or venue is represented as a vertex in the paper layer, author layer, and venue layer, respectively. For personalized recommendation, we initiate the random walk separately for each query researcher. However, this has a high computational complexity due to the large graph size. To solve this problem, we apply a three-layered interactive clustering approach to cluster related vertices in the graph. Personalized citation recommendations are the",
+     "query": "citation recommendation scientific papers",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3138892498",
+     "title": "Citation Recommendation based on Citation links Explanation",
+     "url": "https://doi.org/10.1088/1742-6596/1827/1/012069",
+     "year": 2021,
+     "text": "With the rapid increase of scientific papers, it is difficult for researchers to obtain appropriate references. Due to the black-box property of neural network, the existing content-based citation recommendation methods are mainly embedding text into a low-dimensional space, and citation links are not interpretable (e.g., paper A cites paper B because of topic X). To solve this problem, we propose a Weighted Citation Network with Citation Links Explanation (WCN-CLE) algorithm. Because citation links mainly depends on the content, we need to explore textual reasons for citation links. Firstly, we extract word fragments through citation network information for each citation link as its explanation. Secondly, we construct a weighted HIN network with two kinds of vertex (paper and author). The",
+     "query": "citation recommendation scientific papers",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2895692483",
+     "title": "A LSTM Based Model for Personalized Context-Aware Citation Recommendation",
+     "url": "https://doi.org/10.1109/access.2018.2872730",
+     "year": 2018,
+     "text": "The rapid growth of scientific papers makes it difficult to find relevant and appropriate citations. Context-aware citation recommendation aims to overcome this problem by providing a list of scientific papers given a short passage of text. In this paper, we propose a long-short-term memory (LSTM)based model for context-aware citation recommendation, which first learns the distributed representations of the citation contexts and the scientific papers separately based on LSTM, and then measures the relevance based on the learned distributed representation of citation contexts and the scientific papers. Finally, the scientific papers with high relevance scores are selected as the recommendation list. In particular, we try to incorporate author information, venue information, and content info",
+     "query": "citation recommendation scientific papers",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W1971947061",
+     "title": "Re-examining automatic keyphrase extraction approaches in scientific articles",
+     "url": "https://doi.org/10.3115/1698239.1698242",
+     "year": 2009,
+     "text": "We tackle two major issues in automatic keyphrase extraction using scientific articles: candidate selection and feature engineering. To develop an efficient candidate selection method, we analyze the nature and variation of keyphrases and then select candidates using regular expressions. Secondly, we re-examine the existing features broadly used for the supervised approach, exploring different ways to enhance their performance. While most other approaches are supervised, we also study the optimal features for unsupervised keyphrase extraction. Our research has shown that effective candidate selection leads to better performance as evaluation accounts for candidate coverage. Our work also attests that many of existing features are also usable in unsupervised extraction.",
+     "query": "keyphrase extraction scientific articles",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2175961425",
+     "title": "Keyphrase Extraction in Scientific Articles: A Supervised Approach",
+     "url": "https://openalex.org/W2175961425",
+     "year": 2012,
+     "text": "This paper contains the detailed approach of automatic extraction of Keyphrases from scientific articles (i.e. research paper) using supervised tool like Conditional Random Fields (CRF). Keyphrase is a word or set of words that describe the close relationship of content and context in the document. Keyphrases are sometimes topics of the document that represent the key ideas of the document. Automatic Keyphrase extraction is a very important module for the automatic systems like query or topic independent summarization, question-answering (QA), information retrieval (IR), document classification etc. The system was developed for the Task 5 of SemEval-2. The system is trained using 144 scientific articles and tested on 100 scientific articles. Different combinations of features have been use",
+     "query": "keyphrase extraction scientific articles",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2804950764",
+     "title": "Key2Vec: Automatic Ranked Keyphrase Extraction from Scientific Articles using Phrase Embeddings",
+     "url": "https://doi.org/10.18653/v1/n18-2100",
+     "year": 2018,
+     "text": "Keyphrase extraction is a fundamental task in natural language processing that facilitates mapping of documents to a set of representative phrases. In this paper, we present an unsupervised technique (Key2Vec) that leverages phrase embeddings for ranking keyphrases extracted from scientific articles. Specifically, we propose an effective way of processing text documents for training multi-word phrase embeddings that are used for thematic representation of scientific articles and ranking of keyphrases extracted from them using theme-weighted PageRank. Evaluations are performed on benchmark datasets producing state-of-the-art results.",
+     "query": "keyphrase extraction scientific articles",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4399907922",
+     "title": "Keyphrase Extraction from Scientific Articles",
+     "url": "https://doi.org/10.32628/cseit24103210",
+     "year": 2024,
+     "text": "Keyphrase extraction is a crucial task in natural language processing (NLP) that involves identifying important terms and phrases in a text. This paper presents a methodology for extracting keyphrases from scientific articles using a combination of preprocessing techniques and the term frequency-inverse document frequency (TF-IDF) algorithm. The approach includes tokenization, stopword removal, and punctuation elimination, followed by the application of the TF-IDF vectorizer to identify and score keyphrases. The results demonstrate the effectiveness of the method in highlighting significant terms in scientific texts.",
+     "query": "keyphrase extraction scientific articles",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2102733276",
+     "title": "SemEval-2010 Task 5 : Automatic Keyphrase Extraction from Scientific Articles",
+     "url": "https://openalex.org/W2102733276",
+     "year": 2010,
+     "text": "This paper describes Task 5 of the Workshop on Semantic Evaluation 2010 (SemEval-2010). Systems are to automatically",
+     "query": "keyphrase extraction scientific articles",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W3048338659",
+     "title": "Fine-tuning BERT Models for Keyphrase Extraction in Scientific Articles",
+     "url": "https://doi.org/10.14801/jaitc.2020.10.1.45",
+     "year": 2020,
+     "text": "Despite extensive research, performance enhancement of keyphrase (KP) extraction remains a challenging problem in modern informatics. Recently, deep learning-based supervised approaches have exhibited state-of-the-art accuracies with respect to this problem, and several of the previously proposed methods utilize Bidirectional Encoder Representations from Transformers (BERT)-based language models. However, few studies have investigated the effective application of BERT-based fine-tuning techniques to the problem of KP extraction. In this paper, we consider the aforementioned problem in the context of scientific articles by investigating the fine-tuning characteristics of two distinct BERT models — BERT (i.e., base BERT model by Google) and SciBERT (i.e., a BERT model trained on scientific t",
+     "query": "keyphrase extraction scientific articles",
+     "query_kind": "different",
+     "label": "same_field_different"
+    }
+   ]
+  },
+  {
+   "id": "toxic-comments",
+   "idea": "Detect toxic, abusive and hateful comments in online discussions with a multi-label text classifier to support content moderation.",
+   "papers": [
+    {
+     "ref": "https://openalex.org/W4366376871",
+     "title": "Interpretable Multi Labeled Bengali Toxic Comments Classification using Deep Learning",
+     "url": "https://doi.org/10.1109/ecce57851.2023.10101588",
+     "year": 2023,
+     "text": "This paper presents a deep learning-based pipeline for categorizing Bengali toxic comments, in which at first a binary classification model is used to determine whether a comment is toxic or not, and then a multi-label classifier is employed to determine which toxicity type the comment belongs to. For this purpose, we have prepared a manually labeled dataset consisting of 16,073 instances among which 8,488 are Toxic and any toxic comment may correspond to one or more of the six toxic categories - vulgar, hate, religious, threat, troll, and insult simulta-neously. Long Short Term Memory (LSTM) with BERT Embedding achieved 89.42% accuracy for the binary classification task while as a multi-label classifier, a combination of Convolutional Neural Network and Bi-directional Long Short Term Memo",
+     "query": "toxic comment classification multi-label deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4415647461",
+     "title": "A Multi-Label Toxic Comment Classification Framework using under Sampling and Deep Learning Models",
+     "url": "https://doi.org/10.54392/irjmt2565",
+     "year": 2025,
+     "text": "Toxic online content poses significant challenges to digital communication platforms, necessitating accurate and balanced classification strategies. Unlike traditional binary classification approaches, this study focuses on multi-label toxic comment classification using the Jigsaw dataset, where each comment may exhibit multiple overlapping toxicity types. To address the severe class imbalance inherent in the dataset, three tailored undersampling strategies—One-vs-Rest Undersampling, Multilabel Random Undersampling (MLRU), and an Improved Threshold-Based Undersampling—are proposed to enhance the representation of minority labels such as threat and identity hate. These undersampled datasets are evaluated using a diverse set of ML and DL models, including Random Forest, XGBoost, CNN, RNN, LS",
+     "query": "toxic comment classification multi-label deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W2908694192",
+     "title": "Imbalanced Toxic Comments Classification Using Data Augmentation and Deep Learning",
+     "url": "https://doi.org/10.1109/icmla.2018.00141",
+     "year": 2018,
+     "text": "Recently cyber-bullying and online harassment have become two of the most serious issues in many public online communities. In this paper, we use data from Wikipedia talk page edits to train multi-label classifier that detects different types of toxicity in online user-generated content. We present different data augmentation techniques to overcome the data imbalance problem in the Wikipedia dataset. The proposed solution is an ensemble of three models: convolutional neural network (CNN), bidirectional long short-term memory (LSTM) and bidirectional gated recurrent units (GRU). We divide the classification problem into two steps, first we determine whether or not the input is toxic then we find the types of toxicity present in the toxic content. The evaluation results show that the propose",
+     "query": "toxic comment classification multi-label deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4385256195",
+     "title": "Bangla Toxic Comment Classification and Severity Measure Using Deep Learning",
+     "url": "https://doi.org/10.1109/icrpset57982.2022.10188551",
+     "year": 2022,
+     "text": "Online users nowadays leave a lot of comments on various social networks, news websites, and forums. Certain comments are harmful or abusive. Since it is impractical to manually monitor so many comments, the majority of systems employ some form of a machine learning model to automatically identify harmful content. Much of the work has been done for the English language. However, only a few approaches have been taken to classify toxic comments in the Bangla language. A multi-label classification technique for Bangla comments is offered in the study that follows to classify the numerous toxic comments into six categories: toxic, severe toxic, obscene, threat, insult, and identity hate, and also measure the severity of these comments. For the experiment, we compiled a dataset of 12634 comment",
+     "query": "toxic comment classification multi-label deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W2963218179",
+     "title": "Stop Illegal Comments: A Multi-Task Deep Learning Approach",
+     "url": "https://doi.org/10.1145/3299819.3299845",
+     "year": 2018,
+     "text": "Deep learning methods are often difficult to apply in the legal domain due to the large amount of labeled data required by deep learning methods. A recent new trend in the deep learning community is the application of multi-task models that enable single deep neural networks to perform more than one task at the same time, for example classification and translation tasks. These powerful novel models are capable of transferring knowledge among different tasks or training sets and therefore could open up the legal domain for many deep learning applications. In this paper, we investigate the transfer learning capabilities of such a multi-task model on a classification task on the publicly available Kaggle toxic comment dataset for classifying illegal comments and we can report promising result",
+     "query": "toxic comment classification multi-label deep learning",
+     "query_kind": "near",
+     "label": "drop",
+     "reason": "Illegal comments in the legal domain: unclear whether toxicity."
+    },
+    {
+     "ref": "https://openalex.org/W4416925210",
+     "title": "A Bidirectional LSTM-Based Approach for Multi-Label Toxic Comment Classification",
+     "url": "https://doi.org/10.1109/mpcon66082.2025.11256698",
+     "year": 2025,
+     "text": "A deep learning-based approach is presented for multi-label toxic comment classification on online platforms using the Jigsaw Toxic Comment Classification Challenge dataset, which includes 159,571 training and 153,164 test samples. A Bidirectional Long Short-Term Memory (BiLSTM) model is designed to classify six toxicity categories: toxic, severe toxic, obscene, threat, insult, and identity hate. Class imbalance is addressed using a custom weighted binary cross-entropy loss function, enhancing the model’s sensitivity to underrepresented classes. Evaluation using precision, recall, and F1-score metrics yields a macro-average F1-score of 0.30 and a micro-average F1-score of 0.38. F1-scores for rare classes such as threat, identity hate, and severe toxic are 0.06, 0.15, and 0.12 respectively,",
+     "query": "toxic comment classification multi-label deep learning",
+     "query_kind": "near",
+     "label": "near_duplicate"
+    },
+    {
+     "ref": "https://openalex.org/W4319430985",
+     "title": "Hybrid Particle Swarm Optimization with Deep Learning Driven Sarcasm Detection on Social Media",
+     "url": "https://doi.org/10.1109/icacrs55517.2022.10029167",
+     "year": 2022,
+     "text": "Sarcasm is a language phrase that transports the polar opposite of what is being said, usually something extremely disagreeable to mock or offend someone. Sarcasm was commonly employed on social networking sites daily. Since sarcasm might alter the significance of statement, the opinion analysis process is error-prone. Concerns regarding the integrity of analytics have developed as the utilization of automatic social media analytics apparatuses has extended. Based on the earlier study, sarcastic statements alone have considerably decreased the performance of automated sentiment analysis. This article develops a Hybrid Particle Swarm Optimization with Deep Learning Driven Sarcasm Detection (HPSO-DLSD) technique. The presented HPSO-DLSD technique mainly concentrates on the recognition of sar",
+     "query": "sarcasm detection social media deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4409755023",
+     "title": "Deep Learning Multimodal Sarcasm Detection in Social Media Comments: The Role of Memes and Emojis",
+     "url": "https://doi.org/10.37965/jait.2025.0699",
+     "year": 2025,
+     "text": "Social media has become a crucial platform for interaction, information exchange, and market analysis. Businesses and researchers rely on it for sentiment and emotion analysis, yet sarcasm detection remains a major challenge due to its ability to alter sentiment polarity. Traditional text-based analysis struggles with sarcasm as it lacks tone and facial expressions. Additionally, crucial indicators of sarcasm—repeated emojis, punctuation, and characters—are often discarded during preprocessing. To address this issue, we proposed a multimodal deep-learning approach that integrated text, emojis, and images to improve sarcasm detection. This approach preserved and transformed repeated emojis, punctuation, and characters into structured features rather than removing them. Images were processed",
+     "query": "sarcasm detection social media deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7225158459",
+     "title": "Deep Learning Enhanced NLP for Sarcasm Detection in English Social Media Text",
+     "url": "https://doi.org/10.1109/aidml70736.2026.11749049",
+     "year": 2026,
+     "text": "Sarcasm detection is a very important activity in natural language processing since the meanings that are expressed by sarcastic words are not the literal meaning of the words used in social media text in English. With the rise in UGC and informal language patterns, intelligent models are needed to capture the contextual and semantic nuances. Traditional sentiment analysis and classical machine learning systems are unable to identify sarcasm because of the fact that they are based on lexical superficial cues and shallow representation of context. The proposed S3DNet (Social-media Sarcasm Semantic Detection Network) is an NLP architecture based on deep learning methods that incorporate contextual word embeddings, BiLSTM based sequential models and attention-based neural networks. The model ",
+     "query": "sarcasm detection social media deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4408860913",
+     "title": "A Multi Model Deep Learning Framework for Sarcasm Detection in Regional Social Media: An Overview",
+     "url": "https://doi.org/10.1109/icaet63349.2025.10932319",
+     "year": 2025,
+     "text": "Sarcasm detection in social media is a challenging task due to its inherent reliance on contextual cues, tone, and cultural nuances. In recent years, multi-model deep learning frameworks have emerged as a powerful approach for addressing these challenges, particularly in regional social media, where language variations and local idiomatic expressions complicate the detection process. This survey explores the latest developments in multi-model deep learning frameworks for sarcasm detection, focusing on their application in regional social media. The survey begins by reviewing foundational techniques in sarcasm detection, including traditional machine learning approaches that rely on handcrafted features. These methods, although effective in certain contexts, often fail to capture the subtle",
+     "query": "sarcasm detection social media deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7125599729",
+     "title": "A Deep Learning Approach to Multi-Modal Sarcasm Detection on Social Media",
+     "url": "https://doi.org/10.1109/iciteics64870.2025.11341343",
+     "year": 2025,
+     "text": "The intricacy of text and facial expression interactions on social media demonstrates the importance of sarcasm recognition in user-generated content. Traditional approaches that rely solely on textual or visual characteristics frequently lack context and may lead to incorrect classification. Text-based models overlook the significance of body language, while image-based systems ignore the unique characteristics of language. To overcome these constraints, it proposes a multi-modal system based on Convolutional Neural Networks (CNNs) and Long Short-Term Memory (LSTM) that can analyze text and facial emotions, respectively. To provide precise sarcasm detection performance, it combines and extracts features from both modalities. The methodology can significantly beat current methods, accordin",
+     "query": "sarcasm detection social media deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W7130703377",
+     "title": "Deep Learning-Based Sarcasm Detection in Social Media Images Using Facial and Textual Features",
+     "url": "https://doi.org/10.1109/computingcon64838.2025.11378023",
+     "year": 2025,
+     "text": "Sarcasm in online social media messages is difficult to identify due to the intricate interplay between textual semantics and facial expressions. This study introduces a novel multimodal sarcasm detection system that utilizes deep learning to combine textual and facial signals, thereby improving accuracy and interpretability. A cross-modal attention fusion module combines the system's text encoder, which was pretrained and built on BERT, and facial expression encoder, which was pretrained on AffectNet. Auxiliary contrastive and modality-alignment loss functions enhance discriminative learning and semantic coherence. Social media post pairs of images and captions which have been labeled with sarcasm make up the hand-picked dataset. Experimental assessments show that it outperforms current u",
+     "query": "sarcasm detection social media deep learning",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2963492501",
+     "title": "Community Identity and User Engagement in a Multi-Community Landscape",
+     "url": "https://doi.org/10.1609/icwsm.v11i1.14904",
+     "year": 2017,
+     "text": "A community's identity defines and shapes its internal dynamics. Our current understanding of this interplay is mostly limited to glimpses gathered from isolated studies of individual communities. In this work we provide a systematic exploration of the nature of this relation across a wide variety of online communities. To this end we introduce a quantitative, language-based typology reflecting two key aspects of a community's identity: how distinctive, and how temporally dynamic it is. By mapping almost 300 Reddit communities into the landscape induced by this typology, we reveal regularities in how patterns of user engagement vary with the characteristics of a community. Our results suggest that the way new and existing users engage with a community depends strongly and systematically on",
+     "query": "online community user engagement prediction",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4411635605",
+     "title": "KEGNN: Knowledge-Enhanced Graph Neural Networks for User Engagement Prediction",
+     "url": "https://doi.org/10.1145/3731715.3733368",
+     "year": 2025,
+     "text": "Accurate user engagement prediction is critical to the success of crowdsourcing in online communities. This study focuses on analyzing user behavior in crowd-driven platforms, addressing the challenge of predicting engagement levels based on behavioral dynamics in online knowledge-sharing environments. We propose a comprehensive framework, Knowledge-Enhanced Graph Neural Networks (KEGNN), which begins by collecting and refining user activity data from a real-world platform and quantifying user engagement using the RFE (Recency, Frequency, Engagement) model to extract meaningful insights from the comprehensive record of the user's behavior. KEGNN leverages a graph neural network (GNN)-based architecture to capture temporal and spatial patterns in user dynamics, incorporating user-generated ",
+     "query": "online community user engagement prediction",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4400461181",
+     "title": "User Engagement Triggers in Social Media Discourse on Biodiversity Conservation",
+     "url": "https://doi.org/10.1145/3662685",
+     "year": 2024,
+     "text": "Studies in digital conservation have increasingly used social media in recent years as a source of data to understand the interactions between humans and nature, model and monitor biodiversity, and analyse online discourse about the conservation of species. Current approaches to digital conservation are for the most part purely frequentist, i.e., focused on easily trackable and quantifiable features, or purely qualitative, which allows a deeper level of interpretation but is less scalable. Our approach aims to evaluate the applicability of recent advances in deep learning in combination with semi-automatic analysis. We present a multimodal neural learning framework that experiments with different combinations of linguistic and visual features and metadata of tweets to predict user engageme",
+     "query": "online community user engagement prediction",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2972659741",
+     "title": "GeoLifecycle: User Engagement of Geographical Exploration and Churn Prediction in LBSNs",
+     "url": "https://doi.org/10.1145/3351250",
+     "year": 2019,
+     "text": "As Location-Based Social Networks (LBSNs) have become widely used by users, understanding user engagement and predicting user churn are essential to the maintainability of the services. In this work, we conduct a quantitative analysis to understand user engagement patterns exhibited both offline and online in LBSNs. We employ two large-scale datasets which consist of 1.3 million and 62 million users with 5.3 million reviews and 19 million tips in Yelp and Foursquare, respectively. We discover that users keep traveling to diverse locations where they have not reviewed before, which is in contrast to \"human life\" analogy in real life, an initial exploration followed by exploitation of existing preferences. Interestingly, we find users who eventually leave the community show distinct engageme",
+     "query": "online community user engagement prediction",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W2788115864",
+     "title": "Engagement and Incentives in Online Community: Observational Data, Prediction Models, and Field Experiments",
+     "url": "https://doi.org/10.1145/3159652.3170457",
+     "year": 2018,
+     "text": "This proposal aims to study user engagement pattern and how different incentive mechanisms influence user behavior in online communities. Work in this proposal investigates the diverse behavior patterns that different individuals follow in various online communities, and how incentive design can help increase user engagement. First, our work on MOOCs leads to the discovery of behavioral heterogeneity in students course selection as well as their learning patterns. Secondly, our work on social messaging groups characterizes the formation and evolution pattern of chat groups regarding their lifecycles, structures dynamics, and underlying diffusion processes. Finally, we design and deploy a large-scale online experiment to explore how social tie, as a type of incentive, can help call back dro",
+     "query": "online community user engagement prediction",
+     "query_kind": "different",
+     "label": "same_field_different"
+    },
+    {
+     "ref": "https://openalex.org/W4409874476",
+     "title": "Analyzing user behavior in online communities using data crawling and machine learning algorithms",
+     "url": "https://doi.org/10.1117/12.3067933",
+     "year": 2025,
+     "text": "The rapid growth of online communities as knowledge-sharing platforms has led to an unprecedented influx of user-generated content, posing challenges such as information overload and dynamic changes in user interests. Understanding user behavior patterns is critical for optimizing personalized recommendations, enhancing community engagement, and improving knowledge dissemination. This study adopts an interdisciplinary approach by integrating data crawling techniques and machine learning algorithms to analyze user behavior in online communities. A distributed multi-process Python crawler is designed to collect real-time data efficiently, enabling the construction of a community label network. By extracting both network structural features and statistical attribute features, this study devel",
+     "query": "online community user engagement prediction",
+     "query_kind": "different",
+     "label": "same_field_different"
+    }
+   ]
+  }
+ ]
+}

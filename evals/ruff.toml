@@ -1,0 +1,5 @@
+extend = "../backend/pyproject.toml"
+
+[lint]
+# Report strings and the synthetic reports are long prose lines.
+extend-ignore = ["E501"]

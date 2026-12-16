@@ -139,6 +139,9 @@ class Paper(SQLModel, table=True):
     authors: str = ""
     cited_by: int | None = None
     summary: str = Field(default="", sa_column=Column(Text))
+    # The abstract as the search tool returned it (OpenAlex / arXiv), kept so the ML layer embeds the
+    # authors' own text rather than the agent's summary. Empty when the paper did not come from a search.
+    abstract: str = Field(default="", sa_column=Column(Text, nullable=False, server_default=""))
     relevance: str = Field(default="", sa_column=Column(Text))
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 

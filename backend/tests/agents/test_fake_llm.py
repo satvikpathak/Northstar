@@ -6,7 +6,7 @@ from sqlmodel import select
 
 from app.agents import fake_llm, llm
 from app.main import app
-from app.models import Proposal, Review
+from app.models import AgentStep, Proposal, Review
 
 from .conftest import auth
 from .test_routes import parse_sse
@@ -86,3 +86,6 @@ def test_reviewer_run_finishes_a_review(client, session, project, submission, st
     session.refresh(review)
     assert review.status == "done" and review.run_id == events[0][1]["run_id"]
     assert len(review.items) == 3 and review.verdict == "Needs work"
+    # The scripted reviewer searches the submission with find_evidence before it assesses.
+    searches = session.exec(select(AgentStep).where(AgentStep.tool == "find_evidence")).all()
+    assert searches and all(s.type in ("tool_call", "tool_result") for s in searches)

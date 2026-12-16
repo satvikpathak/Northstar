@@ -7,7 +7,9 @@ import { ArrowLeft, CircleCheck, ExternalLink, FileSearch, ListTodo, LoaderCircl
 import { HealthBadge } from "@/components/health";
 import { Markdown } from "@/components/markdown";
 import { useProjectId } from "@/components/project/use-project-id";
+import { PriorChip } from "@/components/ml/prior-chip";
 import { ItemStatusChip, verdictVariant } from "@/components/reviews/review-bits";
+import type { ChecklistPrior } from "@/lib/ml";
 import { ScoreRing, scoreColor } from "@/components/score-ring";
 import { EmptyState, ErrorState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -44,7 +46,10 @@ function ItemCard({ item }: { item: ReviewItem }) {
     <div className="grid gap-2 rounded-lg border p-3">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium">{item.title}</p>
-        <ItemStatusChip status={item.status} />
+        <div className="flex flex-wrap justify-end gap-1">
+          <PriorChip prior={(item as ReviewItem & { prior?: ChecklistPrior }).prior} />
+          <ItemStatusChip status={item.status} />
+        </div>
       </div>
       {item.status !== "na" && <ScoreBar score={item.score} />}
       <Evidence text={item.evidence} />
@@ -234,7 +239,10 @@ export default function ReviewReportPage() {
                           <div className="font-mono text-[10px] font-normal text-muted-foreground">{it.item_id}</div>
                         </TableCell>
                         <TableCell className="align-top">
-                          <ItemStatusChip status={it.status} />
+                          <div className="flex flex-col items-start gap-1">
+                            <ItemStatusChip status={it.status} />
+                            <PriorChip prior={(it as ReviewItem & { prior?: ChecklistPrior }).prior} />
+                          </div>
                         </TableCell>
                         <TableCell className="align-top">{it.status === "na" ? <span className="text-muted-foreground">-</span> : <ScoreBar score={it.score} />}</TableCell>
                         <TableCell className="max-w-xs align-top">
