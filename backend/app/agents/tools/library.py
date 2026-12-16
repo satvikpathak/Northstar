@@ -8,8 +8,11 @@ from urllib.parse import urlsplit
 
 from sqlmodel import select
 
+from app.agents.tools.papers import recalled_abstract
 from app.agents.tools.registry import ToolContext, ToolError, ToolOutput, integer, obj, string, tool
 from app.agents.tools.web import verify_url
+from app.ml.models import MLScore
+from app.ml.service import rescore_off_loop
 from app.models import DatasetCandidate, Paper
 
 DATASET_SOURCES = ["huggingface", "kaggle", "uci", "zenodo", "web", "other"]
@@ -26,7 +29,9 @@ def _check_http_url(url: str) -> str:
     "save_dataset_candidate",
     "Save a dataset to the project's dataset shortlist (status 'suggested'). The link is verified first and "
     "the dataset is NOT saved if it does not resolve. Saving the same URL again updates the entry. Only save "
-    "datasets you found with a search tool; record licence and size exactly as the source states them.",
+    "datasets you found with a search tool; record licence and size exactly as the source states them. "
+    "The stored fit_score is the system's hybrid ranking score (semantic similarity to the project, BM25 "
+    "and metadata priors); your fit_score is kept alongside it for comparison.",
     obj(
         {
             "source": string("Where the dataset is hosted.", DATASET_SOURCES),
@@ -38,7 +43,19 @@ def _check_http_url(url: str) -> str:
             "description": string("One or two sentences on what it contains."),
             "fit_score": integer("0-100: how well it fits this project's objectives."),
             "rationale": string("Why it fits and any caveats (licence, size, labels, bias)."),
-        }
+            "downloads": integer("Download count from search_hf_datasets, if the tool returned one."),
+        },
+        required=[
+            "source",
+            "name",
+            "url",
+            "license",
+            "size",
+            "modality",
+            "description",
+            "fit_score",
+            "rationale",
+        ],
     ),
 )
 async def save_dataset_candidate(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
@@ -72,11 +89,21 @@ async def save_dataset_candidate(ctx: ToolContext, args: dict[str, Any]) -> Tool
     ctx.session.add(row)
     ctx.session.commit()
     ctx.session.refresh(row)
-    action = "updated" if existing else "saved"
-    return ToolOutput(
-        {"id": row.id, "action": action, "name": row.name, "url": row.url, "link_ok": True},
-        f"{action} dataset {row.name}",
+    downloads = args.get("downloads")
+    ranked = await rescore_off_loop(
+        ctx.session, project.id, {("dataset", row.id): {"llm_fit_score": fit, "downloads": downloads}}
     )
+    ctx.session.refresh(row)
+    action = "updated" if existing else "saved"
+    output = {"id": row.id, "action": action, "name": row.name, "url": row.url, "link_ok": True}
+    if ranked:
+        score = ctx.session.exec(
+            select(MLScore).where(MLScore.owner_type == "dataset", MLScore.owner_id == row.id)
+        ).first()
+        output |= {"fit_score": row.fit_score, "your_fit_score": fit}
+        if score is not None:
+            output["score_components"] = {k: score.components.get(k) for k in ("semantic", "bm25", "prior")}
+    return ToolOutput(output, f"{action} dataset {row.name} (fit {row.fit_score})")
 
 
 @tool(
@@ -108,10 +135,16 @@ async def save_paper(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     row.authors = args["authors"].strip()
     row.cited_by = args.get("cited_by")
     row.summary = args["summary"].strip()
+    abstract = recalled_abstract(ctx, args["url"], row.title)
+    if abstract or not existing:
+        row.abstract = abstract  # the authors' text for the ML layer; never the summary
     row.relevance = args["relevance"].strip()
     ctx.session.add(row)
     ctx.session.commit()
     ctx.session.refresh(row)
+    await rescore_off_loop(
+        ctx.session, project.id, {}
+    )  # papers change the candidate set the datasets are ranked in
     action = "updated" if existing else "saved"
     return ToolOutput(
         {"id": row.id, "action": action, "title": row.title}, f"{action} paper {row.title[:60]}"

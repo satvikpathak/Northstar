@@ -466,4 +466,7 @@ def seed_demo(session: Session, today: date | None = None) -> bool:
         )
     )
     session.commit()
+    from app.ml.service import safe_rescore  # local import: the demo seed should not load ML eagerly
+
+    safe_rescore(session, project, {})  # fit_score and its breakdown come from the hybrid reranker
     return True
