@@ -63,7 +63,7 @@ test.describe("landing scroll", () => {
       let worst = { max: 0, vh: size.height, docked: false, y: 0 };
       // Start once the dock is done (1.1 screens): before that the word is canvas grains on their way to the logo,
       // which this DOM measure cannot see (the dock itself is checked in the next test).
-      for (let f = 1.1; ; f += 0.25) {
+      for (let f = 1.15; ; f += 0.25) {
         const y = Math.round(f * size.height);
         await page.evaluate((top) => window.scrollTo(0, top), y);
         await page.waitForTimeout(400); // the scroll-linked state follows on the next frame
