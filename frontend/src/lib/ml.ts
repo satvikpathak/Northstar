@@ -59,6 +59,8 @@ export interface ScoreBreakdown {
 
 export interface MlScores {
   weights: { semantic: number; bm25: number; prior: number };
+  /** True when the inputs changed since scoring; the server is recomputing them in the background. */
+  stale: boolean;
   datasets: Record<string, ScoreBreakdown>;
   papers: Record<string, ScoreBreakdown>;
 }

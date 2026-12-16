@@ -47,6 +47,9 @@ def applicable_items(checklist: Checklist, stage: str | None) -> list[dict[str, 
 
 
 def latest_scope(session: Session, project_id: int) -> ScopeVersion | None:
+    """The project's current scope: the accepted version (only one is ever accepted, and re-accepting an
+    older version makes it the current one), else the newest draft when none is accepted. Same rule as
+    ``app.api.projects.current_scope``."""
     versions = session.exec(
         select(ScopeVersion)
         .where(ScopeVersion.project_id == project_id)

@@ -19,7 +19,7 @@ from app.api.deps import CurrentUser, ProjectDep, SessionDep, StaffUser
 from app.ml.encoder import get_encoder
 from app.ml.novelty import project_novelty
 from app.ml.refresh import refresh_project_ml
-from app.ml.service import project_text, score_breakdowns
+from app.ml.service import project_text, score_breakdowns, scores_stale
 from app.ml.settings import get_ml_settings, ml_parameters
 from app.ml.similar import refresh_project_vectors, shared_terms, similar_pairs, similar_to
 from app.models import Project, Role, User
@@ -86,11 +86,19 @@ def project_insights(
 
 
 @router.get("/projects/{project_id}/ml/scores")
-def project_scores(project: ProjectDep, session: SessionDep) -> dict[str, Any]:
-    """How the hybrid reranker scored each dataset and paper (every component, for the score tooltip)."""
+def project_scores(project: ProjectDep, session: SessionDep, background: BackgroundTasks) -> dict[str, Any]:
+    """How the hybrid reranker scored each dataset and paper (every component, for the score tooltip).
+
+    ``stale`` is True when the project text, the candidate set or the reranker settings changed since the
+    scores were computed; a background step then recomputes them (the next read shows the new scores).
+    """
     weights = get_ml_settings()
+    stale = scores_stale(session, project)
+    if stale:
+        background.add_task(refresh_project_ml, project.id)
     return {
         "weights": {"semantic": weights.w_semantic, "bm25": weights.w_lexical, "prior": weights.w_prior},
+        "stale": stale,
         **score_breakdowns(session, project.id),
     }
 

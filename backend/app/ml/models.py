@@ -60,4 +60,7 @@ class MLScore(SQLModel, table=True):
     score: float = 0.0  # 0-1 hybrid score
     components: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     inputs: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))  # e.g. downloads, llm fit
+    # Hash of everything the score depends on (project text, candidate set and texts, metadata, weights,
+    # model); a read that computes a different one knows the score is stale (app.ml.service.scores_stale).
+    fingerprint: str = ""
     updated_at: datetime = Field(default_factory=utcnow)
