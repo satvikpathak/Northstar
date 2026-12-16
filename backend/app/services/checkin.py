@@ -11,7 +11,7 @@ at_risk
   - any milestone is overdue
   - a milestone due within 7 days has not been started
   - the plan is 15+ points behind the timeline
-  - no commits since the last check-in (when a GitHub repo is linked and the project is a week old)
+  - no commits in the commit window (when a GitHub repo is linked and the project is a week old)
   - the latest review scored below 60
   - no plan yet although 25% of the time has gone
   - two weeks or less to the deadline with less than 75% of the planned effort done
@@ -27,7 +27,7 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlmodel import Session, col, select
@@ -65,7 +65,7 @@ class CheckinFacts:
     due_soon_not_started: list[dict[str, Any]] = field(default_factory=list)
     next_milestone: dict[str, Any] | None = None
     github_url: str | None = None
-    commits_since_last_checkin: int | None = None
+    commits_in_window: int | None = None  # commits since `since`
     commits_error: str | None = None
     last_review_score: float | None = None
     last_review_verdict: str | None = None
@@ -79,8 +79,21 @@ class HealthAssessment:
     reasons: list[str]
 
 
+COMMIT_WINDOW_DAYS = 7
+
+
 def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def commit_window_start(project: Project, today: date) -> datetime:
+    """Count commits since the last check-in, but always over at least the past week (and never before
+    the project started), so an extra manual check-in cannot shrink the window to minutes and report
+    "no commits"."""
+    week_ago = datetime.combine(today - timedelta(days=COMMIT_WINDOW_DAYS), time.min, tzinfo=UTC)
+    start = datetime.combine(project.start_date, time.min, tzinfo=UTC)
+    last = _aware(project.last_checkin_at) if project.last_checkin_at else start
+    return max(start, min(last, week_ago))
 
 
 async def gather_facts(
@@ -91,11 +104,7 @@ async def gather_facts(
     commit_counter: CommitCounter | None = None,
 ) -> CheckinFacts:
     today = on or project_today()
-    since = (
-        _aware(project.last_checkin_at)
-        if project.last_checkin_at
-        else datetime.combine(project.start_date, datetime.min.time(), tzinfo=UTC)
-    )
+    since = commit_window_start(project, today)
     milestones = session.exec(
         select(Milestone).where(Milestone.project_id == project.id).order_by(col(Milestone.due_date))
     ).all()
@@ -150,7 +159,7 @@ async def gather_facts(
         due_soon_not_started=due_soon,
         next_milestone=brief(upcoming[0]) if upcoming else None,
         github_url=project.github_url,
-        commits_since_last_checkin=commits,
+        commits_in_window=commits,
         commits_error=commits_error,
         last_review_score=review.overall_score if review else None,
         last_review_verdict=review.verdict if review else None,
@@ -189,8 +198,8 @@ def assess_health(facts: CheckinFacts) -> HealthAssessment:
         at_risk.append(
             f"Work done ({facts.effort_done_pct}%) trails time elapsed ({facts.timeline_elapsed_pct}%)."
         )
-    if facts.commits_since_last_checkin == 0 and facts.project_age_days >= 7:
-        at_risk.append("No commits since the last check-in.")
+    if facts.commits_in_window == 0 and facts.project_age_days >= 7:
+        at_risk.append(f"No commits since {facts.since[:10]}.")
     if facts.last_review_score is not None and 40 <= facts.last_review_score < 60:
         at_risk.append(f"The latest review scored {facts.last_review_score:.0f}/100.")
     if not has_plan and facts.timeline_elapsed_pct >= 25:
@@ -224,8 +233,8 @@ def template_message(facts: CheckinFacts, assessment: HealthAssessment) -> str:
         parts.append("Nice work - you are on track.")
     else:
         parts.append(assessment.reasons[0])
-    if facts.commits_since_last_checkin is not None:
-        parts.append(f"{facts.commits_since_last_checkin} commits since the last check-in.")
+    if facts.commits_in_window is not None:
+        parts.append(f"{facts.commits_in_window} commits since {facts.since[:10]}.")
     if facts.next_milestone:
         m = facts.next_milestone
         parts.append(f"Next up: {m['key']} {m['title']}, due {m['due_date']}.")
