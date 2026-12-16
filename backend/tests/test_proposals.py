@@ -234,3 +234,12 @@ def test_apply_proposal_service_directly(session, student, project):
     with pytest.raises(HTTPException) as exc:
         apply_proposal(session, proposal, student.user)
     assert exc.value.status_code == 409
+
+
+def test_plan_payload_tolerates_agent_number_formats():
+    plan = _plan()
+    plan["milestones"][0]["effort_hours"] = 12.6
+    plan["milestones"][0]["slack_days"] = 2.0
+    plan["milestones"][0]["extra_field_from_agent"] = "ignored"
+    parsed = PlanPayload.model_validate(plan)
+    assert (parsed.milestones[0].effort_hours, parsed.milestones[0].slack_days) == (13, 2)

@@ -11,7 +11,15 @@ import re
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from app.models import Health, ProjectStatus, Role
 
@@ -30,6 +38,16 @@ def _as_utc(value: datetime | None) -> datetime | None:
 
 
 UTCDateTime = Annotated[datetime, AfterValidator(_as_utc)]
+
+
+def _round_number(value: Any) -> Any:
+    # Agent payloads sometimes carry 12.5 hours or a 72.0 score; round instead of rejecting the proposal.
+    if isinstance(value, float) and not value.is_integer():
+        return round(value)
+    return value
+
+
+RoundedInt = Annotated[int, BeforeValidator(_round_number)]
 
 
 def normalize_email(value: str) -> str:
@@ -181,7 +199,7 @@ class ScopeIn(BaseModel):
     deliverables: list[str] = Field(default_factory=list, max_length=50)
     success_metrics: list[str] = Field(default_factory=list, max_length=50)
     risks: list[RiskIn] = Field(default_factory=list, max_length=50)
-    feasibility_score: int = Field(default=0, ge=0, le=100)
+    feasibility_score: RoundedInt = Field(default=0, ge=0, le=100)
     feasibility_notes: str = Field(default="", max_length=10_000)
 
     @field_validator("problem_statement")
@@ -478,11 +496,11 @@ class PlanMilestoneIn(BaseModel):
     description: str = Field(default="", max_length=10_000)
     deliverables: list[str] = Field(default_factory=list, max_length=50)
     depends_on: list[str] = Field(default_factory=list, max_length=50)
-    effort_hours: int = Field(default=0, ge=0, le=5000)
+    effort_hours: RoundedInt = Field(default=0, ge=0, le=5000)
     start_date: date
     due_date: date
     on_critical_path: bool = False
-    slack_days: int = Field(default=0, ge=0)
+    slack_days: RoundedInt = Field(default=0, ge=0)
     checklist_item_ids: list[str] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
