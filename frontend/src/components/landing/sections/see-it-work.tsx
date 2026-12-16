@@ -188,7 +188,7 @@ export function SeeItWork(props: SectionProps) {
   const current = PANELS[front];
   return (
     <SectionFrame {...props} headline="The real app, as students and supervisors see it.">
-      <div ref={stageRef} className={styles.ringStage}>
+      <div ref={stageRef} className={styles.ringStage} data-band>
         <div className={styles.ringWrap}>
           <div ref={ringRef} className={styles.ring3d}>
             {PANELS.map((p, i) => (
