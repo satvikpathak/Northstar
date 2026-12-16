@@ -73,6 +73,8 @@ export default function ReviewsPage() {
   const submissions = useQuery({ queryKey: qk.submissions(id), queryFn: () => api.submissions.list(id) });
   const [uploading, setUploading] = React.useState(false);
   const submittedRef = React.useRef<number | null>(null);
+  // The finished review could not be looked up (network or API error): shown, never swallowed.
+  const [lookupError, setLookupError] = React.useState<unknown>(null);
 
   const runner = useRunAgent(id, {
     onDone: async (s) => {
@@ -87,14 +89,16 @@ export default function ReviewsPage() {
           [...list].filter((r) => sid != null && r.submission_id === sid).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
         if (match) router.push(`/projects/${id}/reviews/${match.id}`);
         else toast.warning("The reviewer finished without saving a report", { description: "Open the trace to see what happened." });
-      } catch {
-        /* the history list below still refreshes */
+      } catch (err) {
+        setLookupError(err);
+        toast.error("Could not open the review report", { description: err instanceof Error ? err.message : undefined });
       }
     },
   });
 
   async function handleSubmit(input: SubmissionInput, checklistId: number | null) {
     setUploading(true);
+    setLookupError(null);
     try {
       const sub = await api.submissions.create(id, input);
       submittedRef.current = sub.id;
@@ -156,6 +160,17 @@ export default function ReviewsPage() {
             <CardDescription>{list.length ? `${list.length} review${list.length === 1 ? "" : "s"}, newest first` : "Reviews will appear here"}</CardDescription>
           </CardHeader>
           <CardContent>
+            {lookupError != null && (
+              <ErrorState
+                error={lookupError}
+                title="Couldn't open the review that just finished"
+                onRetry={() => {
+                  setLookupError(null);
+                  reviews.refetch();
+                }}
+                className="mb-3"
+              />
+            )}
             {reviews.isLoading ? (
               <div className="grid gap-2">
                 {Array.from({ length: 3 }).map((_, i) => (

@@ -134,6 +134,21 @@ async def read_submission(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     return ToolOutput(output, f"chars {offset}-{offset + len(chunk)} of {len(text)}")
 
 
+# The prior stored with each assessed item: its label and inputs, plus the configured formula (variant,
+# weights, thresholds) so the report shows the formula that produced the signal.
+STORED_PRIOR_KEYS = (
+    "label",
+    "signal",
+    "similarity",
+    "coverage",
+    "best_marker",
+    "variant",
+    "weights",
+    "met_at",
+    "missing_below",
+)
+
+
 @tool(
     "assess_item",
     "Record your assessment of ONE checklist item for the review in progress (call once per item; calling "
@@ -186,7 +201,7 @@ async def assess_item(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
 
     prior = (await priors_for(ctx, checklist)).get(item["id"])
     if prior is not None:
-        record["prior"] = {k: prior[k] for k in ("label", "signal", "similarity", "coverage", "best_marker")}
+        record["prior"] = {k: prior[k] for k in STORED_PRIOR_KEYS}
     from app.ml.settings import get_ml_settings
 
     # The stored record keeps the prior for the report and the evals; the agent sees it only when the prior

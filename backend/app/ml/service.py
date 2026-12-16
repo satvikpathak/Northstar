@@ -318,6 +318,12 @@ def _rescore_when_ready(bind, project_id: int, inputs: dict[tuple[str, int], dic
     return in_session(bind, safe_rescore_by_id, project_id, inputs)
 
 
+def ml_fit_scores(session: Session, project_id: int) -> dict[tuple[str, int], int | None]:
+    """{(owner_type, owner_id): the fit score the reranker stored} for a project's datasets and papers."""
+    rows = session.exec(select(MLScore).where(MLScore.project_id == project_id)).all()
+    return {(row.owner_type, row.owner_id): (row.components or {}).get("fit_score") for row in rows}
+
+
 def score_breakdowns(session: Session, project_id: int) -> dict[str, Any]:
     """Stored score breakdowns of a project's datasets and papers, keyed by id, for the UI tooltip."""
     rows = session.exec(

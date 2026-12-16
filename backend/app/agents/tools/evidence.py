@@ -98,6 +98,11 @@ async def priors_for(ctx: ToolContext, checklist: Checklist) -> dict[str, dict[s
                     "coverage": row["coverage"],
                     "best_marker": row["best_marker"],
                     "keywords_missing": row["keywords_missing"],
+                    # the configured formula, so the UI shows the one that produced this signal
+                    "variant": row["variant"],
+                    "weights": row["weights"],
+                    "met_at": row["met_at"],
+                    "missing_below": row["missing_below"],
                 }
         except Exception:  # noqa: BLE001 - the prior is a hint; the review must go on without it
             log.exception("Checklist prior failed for submission %s", sid)

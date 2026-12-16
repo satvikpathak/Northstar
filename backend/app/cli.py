@@ -1,0 +1,408 @@
+"""Command line tools: ``python -m app.cli demo-run --max-usd 2.00``.
+
+``demo-run`` produces every output of the seeded demo project with the real agents and ML, once:
+
+1. mentor -> scope agent -> accept the scope proposal;
+2. mentor -> Dataset Scout -> shortlist the best-fitting datasets (fit scores from the ML reranker);
+3. mentor -> planner -> accept the plan proposal;
+4. the reviewer on the seeded progress report;
+5. one check-in (health rules plus the model-written nudge).
+
+It drives the app's own HTTP routes in process (no lifespan, so no scheduler), so every model call goes
+through the normal agent runtime and spend ledger. Guarantees:
+
+- a hard USD cap: a model call is refused once this command's ledger charges (reservations of calls in flight
+  included) plus the call's worst-case reservation would pass ``--max-usd``;
+- no retries: the client has SDK retries off, and a failed step stops the command;
+- idempotent: a step whose output already exists is skipped (a waiting proposal is accepted without a model
+  call), so running it again only does what is missing;
+- it refuses the scripted fake model (LLM_FAKE): the demo outputs must come from the real model.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy import Engine, func
+from sqlmodel import Session, col, select
+
+from app.agents import fake_llm, llm
+from app.agents.schema import upgrade_agent_tables
+from app.agents.seed import ensure_agent_configs
+from app.auth import create_token
+from app.config import get_settings
+from app.db import engine, init_db
+from app.ml.schema import upgrade_ml_tables
+from app.models import (
+    AgentRun,
+    DatasetCandidate,
+    Milestone,
+    ModelCallLedger,
+    Nudge,
+    Project,
+    Proposal,
+    Review,
+    ScopeVersion,
+    Submission,
+    User,
+)
+from app.seeds.demo import DEMO_STUDENT, DEMO_TITLE
+from app.seeds.loader import seed_checklists, seed_demo
+from app.services import spend_ledger
+from app.services.usage_limits import CHARGE, LimitExceeded
+
+# What the "student" asks the mentor in each step. Each names the specialist so the mentor delegates.
+SCOPE_ASK = (
+    "Please turn our idea into a concrete project scope: delegate to the scope agent so it drafts a scope "
+    "proposal (objectives, in and out of scope, deliverables, success metrics, risks, feasibility) "
+    "we can accept."
+)
+DATASETS_ASK = (
+    "Please find public datasets and related papers for our project: delegate to the datasets agent so it "
+    "searches, verifies the links and saves the best candidates."
+)
+PLAN_ASK = (
+    "Please draft our milestone plan: delegate to the planner agent so it proposes milestones with "
+    "dependencies that fit our deadline, for us to accept."
+)
+
+EXIT_OK, EXIT_STEP_FAILED, EXIT_REFUSED = 0, 1, 2
+
+
+class StepFailed(Exception):
+    pass
+
+
+@dataclass
+class StepResult:
+    name: str
+    status: str  # done | skipped | failed
+    detail: str
+    run_ids: list[int] = field(default_factory=list)
+
+
+def _charged(db: Any, project_id: int, after_id: int) -> float:
+    """This command's ledger charges: calls on the project recorded after it started (in flight included)."""
+    query = select(func.coalesce(func.sum(CHARGE), 0.0)).where(
+        col(ModelCallLedger.kind) == "call",
+        col(ModelCallLedger.project_id) == project_id,
+        col(ModelCallLedger.id) > after_id,
+    )
+    return float(db.execute(query).scalar() or 0.0)
+
+
+@contextmanager
+def spend_cap(bind: Engine, project_id: int, after_id: int, max_usd: float) -> Iterator[None]:
+    """Refuse every model call that would take this command's ledger charges past ``max_usd``.
+
+    Wraps ``spend_ledger.reserve`` (used by the agent runtime and the check-in), so the daily caps still apply
+    as well. Calls are sequential in this command, so the check and the reservation cannot interleave.
+    """
+    original = spend_ledger.reserve
+
+    def capped(db_bind: Engine, *, amount: float, **kwargs: Any):
+        with db_bind.connect() as conn:
+            spent = _charged(conn, project_id, after_id)
+        if spent + amount > max_usd:
+            message = (
+                f"demo-run cap: ${spent:.4f} charged, and the next call reserves up to ${amount:.4f}, "
+                f"which would pass --max-usd {max_usd:.2f}"
+            )
+            return None, LimitExceeded(message, 0)
+        return original(db_bind, amount=amount, **kwargs)
+
+    spend_ledger.reserve = capped  # type: ignore[assignment]
+    try:
+        yield
+    finally:
+        spend_ledger.reserve = original  # type: ignore[assignment]
+
+
+def _sse_events(body: str) -> list[tuple[str, dict[str, Any]]]:
+    events = []
+    for chunk in body.replace("\r\n", "\n").split("\n\n"):
+        name, data = None, []
+        for line in chunk.split("\n"):
+            if line.startswith("event:"):
+                name = line[6:].strip()
+            elif line.startswith("data:"):
+                data.append(line[5:].strip())
+        if name and data:
+            events.append((name, json.loads("\n".join(data))))
+    return events
+
+
+class DemoRun:
+    def __init__(self, project: Project, student: User, out: Callable[[str], None]):
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        self.pid = project.id
+        self.out = out
+        # Not used as a context manager: the API's lifespan (scheduler, warm-up) must not start here.
+        self.http = TestClient(app, raise_server_exceptions=True)
+        self.headers = {"Authorization": f"Bearer {create_token(student)}"}
+
+    def _url(self, path: str) -> str:
+        return f"/api/projects/{self.pid}{path}"
+
+    def _ok(self, response: Any, what: str) -> Any:
+        if response.status_code >= 400:
+            raise StepFailed(f"{what}: HTTP {response.status_code} {response.text[:300]}")
+        return response
+
+    def _stream(self, path: str, body: dict[str, Any], what: str) -> tuple[list[int], dict[str, Any]]:
+        """POST an SSE route; returns (every run id started, the top run's run_finished data)."""
+        events = _sse_events(
+            self._ok(self.http.post(self._url(path), json=body, headers=self.headers), what).text
+        )
+        started = [d["run_id"] for name, d in events if name == "run_started"]
+        top = started[0] if started else None
+        finished = next((d for name, d in events if name == "run_finished" and d.get("run_id") == top), {})
+        if finished.get("status") != "done":
+            reason = finished.get("error") or finished.get("status") or "no run finished"
+            raise StepFailed(f"{what}: run {top} did not finish ({reason})")
+        return started, finished
+
+    def _mentor(self, message: str, what: str) -> list[int]:
+        runs, _ = self._stream("/chat", {"message": message, "agent": "mentor"}, what)
+        return runs
+
+    def _draft(self, db: Session, kind: str) -> Proposal | None:
+        return db.exec(
+            select(Proposal)
+            .where(Proposal.project_id == self.pid, Proposal.kind == kind, Proposal.status == "draft")
+            .order_by(col(Proposal.id).desc())
+        ).first()
+
+    def _accept_proposal(self, kind: str, ask: str, what: str) -> tuple[str, list[int]]:
+        runs: list[int] = []
+        with Session(engine) as db:
+            draft = self._draft(db, kind)
+        if draft is None:
+            runs = self._mentor(ask, what)
+            with Session(engine) as db:
+                draft = self._draft(db, kind)
+            if draft is None:
+                raise StepFailed(f"{what}: the agents finished without a {kind} proposal (runs {runs})")
+        self._ok(self.http.post(self._url(f"/proposals/{draft.id}/accept"), headers=self.headers), what)
+        return f"accepted {kind} proposal #{draft.id}", runs
+
+    # ---------------------------------------------------------------- steps
+
+    def scope(self) -> StepResult:
+        with Session(engine) as db:
+            accepted = db.exec(
+                select(ScopeVersion).where(ScopeVersion.project_id == self.pid, ScopeVersion.accepted)
+            ).first()
+        if accepted is not None:
+            return StepResult("scope", "skipped", f"scope v{accepted.version} already accepted")
+        detail, runs = self._accept_proposal("scope", SCOPE_ASK, "scope")
+        return StepResult("scope", "done", detail, runs)
+
+    def datasets(self, shortlist: int) -> StepResult:
+        with Session(engine) as db:
+            listed = db.exec(select(DatasetCandidate).where(DatasetCandidate.project_id == self.pid)).all()
+        if any(d.status == "shortlisted" for d in listed):
+            return StepResult("datasets", "skipped", "a dataset is already shortlisted")
+        runs: list[int] = []
+        if not listed:
+            runs = self._mentor(DATASETS_ASK, "datasets")
+        ranked = self._ok(self.http.get(self._url("/datasets"), headers=self.headers), "datasets").json()
+        if not ranked:
+            raise StepFailed(f"datasets: the agents saved no dataset (runs {runs})")
+        picked = ranked[:shortlist]  # the API orders by fit score, highest first
+        for d in picked:
+            self._ok(
+                self.http.patch(
+                    self._url(f"/datasets/{d['id']}"), json={"status": "shortlisted"}, headers=self.headers
+                ),
+                "datasets",
+            )
+        names = ", ".join(f"{d['name']} (fit {d['fit_score']}, {d.get('score_source')})" for d in picked)
+        return StepResult("datasets", "done", f"shortlisted {names}", runs)
+
+    def plan(self) -> StepResult:
+        with Session(engine) as db:
+            planned = db.exec(select(Milestone.id).where(Milestone.project_id == self.pid)).first()
+        if planned is not None:
+            return StepResult("plan", "skipped", "the project already has milestones")
+        detail, runs = self._accept_proposal("plan", PLAN_ASK, "plan")
+        return StepResult("plan", "done", detail, runs)
+
+    def review(self) -> StepResult:
+        with Session(engine) as db:
+            submission = db.exec(
+                select(Submission)
+                .where(Submission.project_id == self.pid)
+                .order_by(col(Submission.id).desc())
+            ).first()
+            if submission is None:
+                raise StepFailed("review: the project has no submission to review")
+            done = db.exec(
+                select(Review).where(Review.submission_id == submission.id, Review.status == "done")
+            ).first()
+        if done is not None:
+            return StepResult(
+                "review", "skipped", f"submission #{submission.id} already has review #{done.id}"
+            )
+        runs, _ = self._stream(f"/submissions/{submission.id}/review", {}, "review")
+        with Session(engine) as db:
+            review = db.exec(
+                select(Review).where(Review.submission_id == submission.id).order_by(col(Review.id).desc())
+            ).first()
+        if review is None or review.status != "done":
+            raise StepFailed(f"review: the reviewer did not finalise a review (runs {runs})")
+        return StepResult(
+            "review", "done", f"review #{review.id}: {review.overall_score}/100, {review.verdict}", runs
+        )
+
+    def checkin(self) -> StepResult:
+        with Session(engine) as db:
+            nudges = db.exec(select(Nudge).where(Nudge.project_id == self.pid, Nudge.kind == "checkin")).all()
+            before = db.exec(select(func.max(AgentRun.id))).one() or 0
+        if any((n.data or {}).get("source") == "llm" for n in nudges):
+            return StepResult("checkin", "skipped", "a model-written check-in already exists")
+        nudge = self._ok(self.http.post(self._url("/checkin"), headers=self.headers), "checkin").json()
+        with Session(engine) as db:
+            runs = list(
+                db.exec(
+                    select(AgentRun.id).where(
+                        AgentRun.project_id == self.pid,
+                        AgentRun.trigger == "checkin",
+                        col(AgentRun.id) > before,
+                    )
+                ).all()
+            )
+        source = (nudge.get("data") or {}).get("source")
+        if source != "llm":  # the template fallback: the model call failed or was refused by a cap
+            raise StepFailed(f"checkin: the nudge fell back to the template (runs {runs})")
+        return StepResult("checkin", "done", f"nudge #{nudge['id']}: {nudge['health']}", runs)
+
+
+def _bootstrap(out: Callable[[str], None]) -> None:
+    init_db()
+    upgrade_agent_tables(engine)
+    upgrade_ml_tables(engine)
+    spend_ledger.backfill_from_runs(engine)
+    with Session(engine) as session:
+        seed_checklists(session)
+        if not get_settings().is_production and seed_demo(session):
+            out("Seeded the demo inputs (empty database).")
+        ensure_agent_configs(session)
+
+
+def _summary(
+    out: Callable[[str], None],
+    results: list[StepResult],
+    start_run: int,
+    start_ledger: int,
+    pid: int,
+    cap: float,
+) -> None:
+    out("")
+    out(f"{'step':<9} {'status':<8} detail")
+    for r in results:
+        out(f"{r.name:<9} {r.status:<8} {r.detail}")
+    with Session(engine) as db:
+        runs = db.exec(
+            select(AgentRun)
+            .where(AgentRun.project_id == pid, col(AgentRun.id) > start_run)
+            .order_by(col(AgentRun.id))
+        ).all()
+        charged = _charged(db, pid, start_ledger)
+    out("")
+    out(
+        f"{'run':>5} {'agent':<9} {'trigger':<9} {'model':<20} {'status':<10} {'in':>8} {'out':>7} {'usd':>9}"
+    )
+    for r in runs:
+        out(
+            f"{r.id:>5} {r.agent:<9} {r.trigger:<9} {r.model:<20} {r.status:<10} "
+            f"{r.input_tokens:>8} {r.output_tokens:>7} {r.cost_usd:>9.4f}"
+        )
+    total = sum(r.cost_usd for r in runs)
+    out(
+        f"Total: {len(runs)} run(s), ${total:.4f} by the runs; "
+        f"${charged:.4f} charged in the spend ledger (cap ${cap:.2f})."
+    )
+
+
+def demo_run(max_usd: float, shortlist: int = 2, out: Callable[[str], None] = print) -> int:
+    if fake_llm.fake_enabled():
+        out(
+            "Refusing to run: LLM_FAKE is on. The demo outputs must come from the real model; unset LLM_FAKE."
+        )
+        return EXIT_REFUSED
+    if max_usd <= 0:
+        out("Refusing to run: --max-usd must be above 0.")
+        return EXIT_REFUSED
+    if not llm.llm_configured():
+        out(f"Refusing to run: {llm.MISSING_KEY_MESSAGE}")
+        return EXIT_REFUSED
+    if llm.is_scripted(llm.get_client()):
+        out("Refusing to run: the scripted fake model is installed. The demo needs the real model.")
+        return EXIT_REFUSED
+    _bootstrap(out)
+    with Session(engine) as db:
+        student = db.exec(select(User).where(User.email == DEMO_STUDENT)).first()
+        project = (
+            db.exec(
+                select(Project).where(Project.owner_id == student.id, Project.title == DEMO_TITLE)
+            ).first()
+            if student
+            else None
+        )
+        if student is None or project is None:
+            out(
+                f"Refusing to run: no demo project {DEMO_TITLE!r} owned by {DEMO_STUDENT} "
+                "(seed it on an empty database)."
+            )
+            return EXIT_REFUSED
+        start_run = db.exec(select(func.max(AgentRun.id))).one() or 0
+        start_ledger = db.exec(select(func.max(ModelCallLedger.id))).one() or 0
+    out(f"demo-run on project #{project.id} {project.title!r}, cap ${max_usd:.2f}")
+    runner = DemoRun(project, student, out)
+    steps: list[tuple[str, Callable[[], StepResult]]] = [
+        ("scope", runner.scope),
+        ("datasets", lambda: runner.datasets(shortlist)),
+        ("plan", runner.plan),
+        ("review", runner.review),
+        ("checkin", runner.checkin),
+    ]
+    results: list[StepResult] = []
+    code = EXIT_OK
+    with spend_cap(engine, project.id, start_ledger, max_usd):
+        for name, step in steps:
+            try:
+                result = step()
+            except StepFailed as exc:
+                results.append(StepResult(name, "failed", str(exc)))
+                code = EXIT_STEP_FAILED
+                break  # no retries, and later steps build on this one
+            results.append(result)
+            out(f"{result.name}: {result.status} - {result.detail}")
+    _summary(out, results, start_run, start_ledger, project.id, max_usd)
+    return code
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.cli")
+    sub = parser.add_subparsers(dest="command", required=True)
+    demo = sub.add_parser("demo-run", help="Produce the demo project's outputs with the real agents, once")
+    demo.add_argument("--max-usd", type=float, required=True, help="Hard cap on this command's model spend")
+    demo.add_argument("--shortlist", type=int, default=2, help="How many top-fit datasets to shortlist")
+    args = parser.parse_args(argv)
+    if args.command == "demo-run":
+        return demo_run(args.max_usd, shortlist=max(args.shortlist, 1))
+    return EXIT_REFUSED  # pragma: no cover - argparse rejects unknown commands
+
+
+if __name__ == "__main__":
+    sys.exit(main())
