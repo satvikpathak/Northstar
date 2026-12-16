@@ -8,14 +8,19 @@ through `UTCDateTime`, which marks naive values as UTC.
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.models import Role
+from app.models import Health, ProjectStatus, Role
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# https://github.com/<owner>/<repo>, optionally with a trailing slash or ".git".
+GITHUB_REPO_RE = re.compile(
+    r"^https?://(?:www\.)?github\.com/(?P<owner>[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/"
+    r"(?P<repo>[A-Za-z0-9._-]{1,100}?)(?:\.git)?/?$"
+)
 
 
 def _as_utc(value: datetime | None) -> datetime | None:
@@ -32,6 +37,14 @@ def normalize_email(value: str) -> str:
     if not EMAIL_RE.match(value) or len(value) > 254:
         raise ValueError("Invalid email address")
     return value
+
+
+def normalize_github_repo_url(value: str) -> str:
+    """Return the canonical https://github.com/<owner>/<repo> form, or raise ValueError."""
+    match = GITHUB_REPO_RE.match(value.strip())
+    if match is None or match["repo"] in {".", ".."}:
+        raise ValueError("Must be a GitHub repository URL like https://github.com/owner/repo")
+    return f"https://github.com/{match['owner']}/{match['repo']}"
 
 
 class ORMModel(BaseModel):
@@ -123,3 +136,262 @@ class ChecklistOut(ORMModel):
     is_default: bool
     customized: bool
     updated_at: UTCDateTime
+
+
+class ChecklistBrief(ORMModel):
+    id: int
+    slug: str
+    name: str
+
+
+# ---------------------------------------------------------------- project children
+
+
+class RiskIn(BaseModel):
+    risk: str = Field(min_length=1, max_length=2000)
+    likelihood: Literal["low", "medium", "high"] = "medium"
+    impact: Literal["low", "medium", "high"] = "medium"
+    mitigation: str = Field(default="", max_length=2000)
+
+
+class ScopeIn(BaseModel):
+    problem_statement: str = Field(min_length=1, max_length=10_000)
+    objectives: list[str] = Field(default_factory=list, max_length=50)
+    in_scope: list[str] = Field(default_factory=list, max_length=50)
+    out_of_scope: list[str] = Field(default_factory=list, max_length=50)
+    deliverables: list[str] = Field(default_factory=list, max_length=50)
+    success_metrics: list[str] = Field(default_factory=list, max_length=50)
+    risks: list[RiskIn] = Field(default_factory=list, max_length=50)
+    feasibility_score: int = Field(default=0, ge=0, le=100)
+    feasibility_notes: str = Field(default="", max_length=10_000)
+
+
+class ScopeOut(ORMModel):
+    id: int
+    project_id: int
+    version: int
+    problem_statement: str
+    objectives: list[str]
+    in_scope: list[str]
+    out_of_scope: list[str]
+    deliverables: list[str]
+    success_metrics: list[str]
+    risks: list[dict[str, Any]]
+    feasibility_score: int
+    feasibility_notes: str
+    accepted: bool
+    created_by: str
+    created_at: UTCDateTime
+
+
+class MilestoneOut(ORMModel):
+    id: int
+    project_id: int
+    key: str
+    title: str
+    description: str
+    deliverables: list[str]
+    depends_on: list[str]
+    effort_hours: int
+    start_date: date
+    due_date: date
+    on_critical_path: bool
+    slack_days: int
+    checklist_item_ids: list[str]
+    status: str
+    completed_at: UTCDateTime | None
+
+
+class DatasetOut(ORMModel):
+    id: int
+    project_id: int
+    source: str
+    name: str
+    url: str
+    license: str
+    size: str
+    modality: str
+    description: str
+    fit_score: int
+    rationale: str
+    link_ok: bool | None
+    verified_at: UTCDateTime | None
+    status: str
+    created_at: UTCDateTime
+
+
+class PaperOut(ORMModel):
+    id: int
+    project_id: int
+    title: str
+    url: str
+    year: int | None
+    venue: str
+    authors: str
+    cited_by: int | None
+    summary: str
+    relevance: str
+    created_at: UTCDateTime
+
+
+class ReviewOut(ORMModel):
+    id: int
+    project_id: int
+    submission_id: int
+    checklist_id: int
+    run_id: int | None
+    items: list[dict[str, Any]]
+    overall_score: float
+    verdict: str
+    summary: str
+    strengths: list[str]
+    next_actions: list[str]
+    schedule_status: Health
+    status: str
+    created_at: UTCDateTime
+
+
+class NudgeOut(ORMModel):
+    id: int
+    project_id: int
+    kind: str
+    health: Health
+    title: str
+    body: str
+    data: dict[str, Any]
+    read: bool
+    created_at: UTCDateTime
+
+
+class ProposalOut(ORMModel):
+    id: int
+    project_id: int
+    run_id: int | None
+    kind: str
+    title: str
+    payload: dict[str, Any]
+    status: str
+    decided_by: int | None
+    decided_at: UTCDateTime | None
+    created_at: UTCDateTime
+
+
+# ---------------------------------------------------------------- projects
+
+
+class ProjectCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    idea: str = Field(min_length=1, max_length=20_000)
+    course: str = Field(default="", max_length=120)
+    domain: str = Field(default="", max_length=120)
+    team_size: int = Field(default=1, ge=1, le=20)
+    weekly_hours: int = Field(default=8, ge=1, le=80)
+    start_date: date
+    deadline: date
+    github_url: str | None = None
+    checklist_id: int | None = None
+
+    @field_validator("title", "idea")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Must not be blank")
+        return value.strip()
+
+    @field_validator("github_url")
+    @classmethod
+    def _github(cls, value: str | None) -> str | None:
+        return normalize_github_repo_url(value) if value else None
+
+    @model_validator(mode="after")
+    def _dates(self) -> ProjectCreate:
+        if self.deadline <= self.start_date:
+            raise ValueError("deadline must be after start_date")
+        return self
+
+
+class ProjectUpdate(BaseModel):
+    """Every field optional; only the fields sent are changed."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    idea: str | None = Field(default=None, min_length=1, max_length=20_000)
+    course: str | None = Field(default=None, max_length=120)
+    domain: str | None = Field(default=None, max_length=120)
+    team_size: int | None = Field(default=None, ge=1, le=20)
+    weekly_hours: int | None = Field(default=None, ge=1, le=80)
+    start_date: date | None = None
+    deadline: date | None = None
+    github_url: str | None = None
+    checklist_id: int | None = None
+    status: ProjectStatus | None = None
+
+    @field_validator("github_url")
+    @classmethod
+    def _github(cls, value: str | None) -> str | None:
+        return normalize_github_repo_url(value) if value else None
+
+
+class ProjectOut(ORMModel):
+    id: int
+    owner_id: int
+    title: str
+    idea: str
+    course: str
+    domain: str
+    team_size: int
+    weekly_hours: int
+    start_date: date
+    deadline: date
+    github_url: str | None
+    checklist_id: int | None
+    status: ProjectStatus
+    health: Health
+    last_checkin_at: UTCDateTime | None
+    created_at: UTCDateTime
+    updated_at: UTCDateTime
+
+
+class NextMilestoneOut(BaseModel):
+    id: int
+    key: str
+    title: str
+    due_date: date
+    status: str
+
+
+class ProjectSummary(BaseModel):
+    id: int
+    owner_id: int
+    title: str
+    course: str
+    status: ProjectStatus
+    health: Health
+    start_date: date
+    deadline: date
+    progress_pct: int
+    next_milestone: NextMilestoneOut | None
+    open_nudges: int
+
+
+class ProjectDetail(ProjectOut):
+    progress_pct: int
+    next_milestone: NextMilestoneOut | None
+    owner: UserOut
+    members: list[UserOut]
+    checklist: ChecklistBrief | None
+    scope: ScopeOut | None
+    milestones: list[MilestoneOut]
+    datasets: list[DatasetOut]
+    papers: list[PaperOut]
+    latest_review: ReviewOut | None
+    nudges: list[NudgeOut]
+    pending_proposals: list[ProposalOut]
+
+
+class MemberIn(BaseModel):
+    email: str
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, value: str) -> str:
+        return normalize_email(value)
