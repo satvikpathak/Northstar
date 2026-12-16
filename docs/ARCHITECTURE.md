@@ -45,9 +45,12 @@ stream through `llm.message_stream`: Opus 5.5 and Sonnet 5.5 requests go through
 with server-side refusal fallbacks (`betas=["server-side-fallback-2026-07-01"]`, `fallbacks="default"`), so a
 request the safety classifiers decline is re-run on the recommended fallback model in the same call; Haiku 5.5
 has no server-side fallback and uses `client.messages.stream`. If the API rejects the fallback parameter with
-a 400, the request is sent once more without it and a warning is logged.
+a definite first-attempt 400, the request is sent once more without it and a warning is logged. The client
+is built with SDK retries off (`max_retries=0`) so each call is billed for at most the attempts the spend
+ledger reserved.
 
-1. Build the request from the agent's config: system prompt (cached), tools (strict schemas), project context.
+1. Build the request from the agent's config: system prompt and tools (strict schemas) with a cache breakpoint, plus
+   top-level automatic caching so each turn of the tool loop reads the earlier turns from the cache; project context.
 2. Stream the response. Thinking summaries, text deltas and tool calls are emitted as SSE events and stored as
    `agent_step` rows.
 3. Run each tool call. Tools marked `requires_approval` (`propose_scope`, `propose_plan`) do not write final
@@ -64,27 +67,29 @@ heartbeat instead.
 
 ### SSE event contract (`GET /api/runs/{run_id}/events`, also streamed from `POST /api/projects/{id}/chat`)
 
-Each event is `event: <type>` + `data: <json>`.
+Each event is `event: <type>` + `data: <json>`. Every `data` also carries `agent` and `run_id`, so a delegated
+specialist's events can be told apart from the mentor's in the same stream.
 
 | type | data |
 |---|---|
-| `run_started` | `{run_id, agent, model}` |
+| `run_started` | `{run_id, agent, model, parent_run_id}` (+ `review_id` on a review stream) |
 | `thinking` | `{text}` (summarised reasoning) |
 | `text` | `{delta}` |
 | `tool_call` | `{step_id, tool, input}` |
 | `tool_result` | `{step_id, tool, ok, summary, output}` |
 | `delegate` | `{to_agent, task, child_run_id}` |
 | `proposal` | `{proposal_id, kind, title}` |
-| `usage` | `{input_tokens, output_tokens, cost_usd}` |
+| `usage` | `{input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd}` (run totals so far; `input_tokens` counts only uncached input) |
 | `fallback` | `{from_model, to_model, category, sticky}` (a refusal moved the turn to a fallback model; `sticky` when the API routed it there directly because an earlier turn fell back) |
-| `run_finished` | `{run_id, status, final_text}` |
+| `run_finished` | `{run_id, status, final_text, error}` |
 | `error` | `{message}` |
 
 ## Data model (`backend/app/models.py`)
 
 `user` · `project` (+ `project_member`) · `scope_version` · `dataset_candidate` · `paper` · `milestone` ·
 `checklist` (items as JSON) · `submission` · `review` (per-item results as JSON) · `proposal` ·
-`agent_config` · `agent_run` · `agent_step` · `chat_message` · `nudge`.
+`agent_config` · `agent_run` · `agent_step` · `chat_message` · `nudge` · `model_call_ledger` (content-free spend
+accounting that the cost caps read; kept when a project is deleted, see API.md).
 
 ## Autonomy
 
@@ -99,4 +104,5 @@ it reads new GitHub commits since the last check, compares them with upcoming mi
   `backend/app/seeds/checklists/`.
 - Semester calendar and weekly hours used by the scheduler: project settings.
 - Check-in frequency: `CHECKIN_CRON` env var.
-- Cost and abuse caps: `MAX_DAILY_COST_USD_PER_PROJECT`, `MAX_RUNS_PER_HOUR_PER_USER` env vars.
+- Cost and abuse caps: `MAX_DAILY_COST_USD_GLOBAL`, `MAX_DAILY_COST_USD_PER_PROJECT`,
+  `MAX_RUNS_PER_HOUR_PER_USER` env vars.
