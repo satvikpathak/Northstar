@@ -104,6 +104,10 @@
   :focus-visible {
     outline: none;
   }
+  /* Grid items default to min-width: auto, which lets wide content (Gantt, tables) blow out the page. */
+  :where(.grid) > * {
+    min-width: 0;
+  }
 }
 
 @utility bg-grid {

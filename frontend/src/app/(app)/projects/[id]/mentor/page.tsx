@@ -285,7 +285,7 @@ export default function MentorPage() {
         </div>
 
         <div className="mx-auto mt-3 w-full max-w-3xl">
-          <Composer onSend={send} onStop={stream.abort} streaming={stream.isStreaming} disabled={history.isLoading} />
+          <Composer onSend={send} onStop={stream.abort} streaming={stream.isStreaming} />
         </div>
       </section>
 
