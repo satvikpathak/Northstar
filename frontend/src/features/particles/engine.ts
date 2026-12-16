@@ -46,7 +46,6 @@ export interface EngineOptions {
 
 export interface ParticleEngine {
   setColor(rgb: [number, number, number]): void;
-  /** Dock into the logo (or come back). `instant` lands at once, for jumps to a section. */
   /** Dock progress from the scroll position: 0 = the big word, 1 = the small logo. */
   setDockProgress(progress: number): void;
   skipIntro(): void;
@@ -256,7 +255,8 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     // scroll), no simulation loop. Back home: run the loop so the crisp word takes over.
     if (introDone && p > 0) {
       simulate(0);
-      requestDraw();
+      if (raf) needsDraw = true;
+      else draw(1);
     } else wake();
   }
 

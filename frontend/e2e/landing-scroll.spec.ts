@@ -61,12 +61,12 @@ test.describe("landing scroll", () => {
       await page.keyboard.press("Escape"); // skip the intro
       await page.waitForTimeout(1200);
       let worst = { max: 0, vh: size.height, docked: false, y: 0 };
-      // Start after the pinned hero (1.1 screens): during the pin the word is the canvas grains on their way to the
-      // logo, which this DOM measure cannot see.
-      for (let f = 1.25; ; f += 0.25) {
+      // Start once the dock is done (1.1 screens): before that the word is canvas grains on their way to the logo,
+      // which this DOM measure cannot see (the dock itself is checked in the next test).
+      for (let f = 1.1; ; f += 0.25) {
         const y = Math.round(f * size.height);
         await page.evaluate((top) => window.scrollTo(0, top), y);
-        await page.waitForTimeout(700); // the dock flight (~0.45 s) and the scroll-linked fades settle
+        await page.waitForTimeout(400); // the scroll-linked state follows on the next frame
         const band = await emptyBand(page);
         expect(band.docked).toBe(true);
         if (band.max > worst.max) worst = band;
@@ -76,6 +76,34 @@ test.describe("landing scroll", () => {
       expect(worst.max / worst.vh, `largest empty band ${Math.round(worst.max)} px at scrollY ${worst.y}`).toBeLessThanOrEqual(MAX_BAND);
     });
   }
+
+  test("the dock follows the scroll position and reverses", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(800);
+    const state = () =>
+      page.evaluate(() => {
+        const r = document.querySelector<HTMLElement>("[data-docked]")!;
+        return { docked: r.dataset.docked, logo: r.dataset.logo, pin: Number(r.style.getPropertyValue("--pin")) };
+      });
+    await page.evaluate(() => window.scrollTo(0, innerHeight * 0.55));
+    await page.waitForTimeout(400);
+    let s = await state();
+    expect(s.docked).toBe("false");
+    expect(s.pin).toBeGreaterThan(0.4);
+    expect(s.pin).toBeLessThan(0.6);
+    await page.evaluate(() => window.scrollTo(0, innerHeight * 1.2));
+    await page.waitForTimeout(400);
+    s = await state();
+    expect(s.docked).toBe("true");
+    expect(s.logo).toBe("on");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(400);
+    s = await state();
+    expect(s.docked).toBe("false");
+    expect(s.logo).toBe("off");
+  });
 
   test("the hero copy steps aside once the sections start, and comes back at the top", async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });

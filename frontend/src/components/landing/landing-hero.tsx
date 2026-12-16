@@ -44,6 +44,8 @@ function supportsWebGL2(): boolean {
 /** The dock is scrubbed over this many viewport heights of scroll (the hero stays pinned meanwhile); then the pin
  *  releases and section 01 comes up at normal scroll speed. Must match .spacer in landing.module.css. */
 const HERO_PIN = 1.1;
+// The first section starts rising at 0.4 of a screen of scroll (under the grains, which draw above it), so when the
+// dock is done it is already most of the way up; the page never sits empty. .spacer = 100svh + 40vh.
 
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -154,7 +156,8 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       if (next === docked) return;
       docked = next;
       root.dataset.docked = String(docked);
-      if (!engine) root.dataset.logo = docked ? "on" : "off";
+      // With the engine the logo link turns on when the grains have landed (onDocked); off at once when leaving.
+      if (!engine || !docked) root.dataset.logo = docked ? "on" : "off";
     };
     let ticking = false;
     const onScroll = () => {
@@ -170,7 +173,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         // The copy and the bottom row scroll away at normal speed (as if in the page flow) and fade on the way.
         setVar("--pin", pin.toFixed(4));
         setVar("--scroll", String(Math.round(y)));
-        root.dataset.heroOut = String(pin >= 0.15);
+        root.dataset.heroOut = String(pin >= 0.14);
         // The nav underlines the section whose top has passed the middle of the screen.
         let current: string | undefined;
         if (docked)
@@ -182,6 +185,8 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    // The pin is measured in viewport heights: a resize (or a phone's URL bar) changes where the dock is.
+    window.addEventListener("resize", onScroll);
 
     // In-page links (#how, #faculty...) and deep links: scroll there (the dock follows the scroll position).
     const jumpTo = (hash: string, smooth: boolean) => {
@@ -237,6 +242,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
     if (reduced || !supportsWebGL2()) {
       root.dataset.mode = "static";
       showFinal();
+      onScroll(); // sync the scroll-linked state (a reload can land mid-page)
       if (window.location.hash) jumpTo(window.location.hash, false);
     } else {
       (async () => {
@@ -258,6 +264,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
           // Still no face (blocked font, very slow network): show the plain wordmark rather than particles of the wrong shape.
           root.dataset.mode = "static";
           showFinal();
+          onScroll(); // sync the scroll-linked state (a reload can land mid-page)
           if (window.location.hash) jumpTo(window.location.hash, false);
           return;
         }
@@ -302,6 +309,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
             root.dataset.mode = "static";
             root.dataset.logo = docked ? "on" : "off";
             showFinal();
+            onScroll(); // sync the scroll-linked state (a reload can land mid-page)
           },
         });
         engine.setColor(intro ? INTRO_INK : ink);
@@ -312,6 +320,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         if (cancelled) return;
         root.dataset.mode = "static";
         showFinal();
+        onScroll(); // sync the scroll-linked state (a reload can land mid-page)
       });
     }
 
@@ -326,6 +335,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       html.style.overflowAnchor = prevAnchor;
       themeObserver.disconnect();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("wheel", skip);
       window.removeEventListener("touchstart", skip);
