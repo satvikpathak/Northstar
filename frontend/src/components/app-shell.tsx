@@ -134,6 +134,44 @@ function MockBanner() {
   );
 }
 
+const CRUMB_LABELS: Record<string, string> = {
+  dashboard: "Dashboard",
+  projects: "Projects",
+  faculty: "Faculty",
+  admin: "Admin",
+  runs: "Agent runs",
+  evals: "Evaluation",
+};
+
+/** Where you are, from the URL: "Projects / 12 / Plan". Numeric segments stay as ids; the page itself shows titles. */
+function Breadcrumb() {
+  const path = usePathname() ?? "";
+  const parts = path.split("/").filter(Boolean);
+  return (
+    <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground lg:flex">
+      {parts.map((seg, i) => {
+        const href = "/" + parts.slice(0, i + 1).join("/");
+        const label = CRUMB_LABELS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, " "));
+        const last = i === parts.length - 1;
+        return (
+          <React.Fragment key={href}>
+            {i > 0 && <span aria-hidden>/</span>}
+            {last ? (
+              <span aria-current="page" className="truncate font-medium text-foreground">
+                {label}
+              </span>
+            ) : (
+              <Link href={href} className="truncate transition-colors hover:text-foreground">
+                {label}
+              </Link>
+            )}
+          </React.Fragment>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
   return (
@@ -151,12 +189,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/85 px-3 backdrop-blur lg:hidden">
-          <Button variant="ghost" size="icon-sm" onClick={() => setOpen(true)} aria-label="Open navigation">
+        {/* Frosted sticky header: the page scrolls under it. Breadcrumb on desktop, menu and logo on mobile. */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-foreground/10 bg-background/70 px-3 backdrop-blur-md backdrop-saturate-150 lg:h-12 lg:px-6">
+          <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
             <Menu />
           </Button>
-          <Logo href="/dashboard" className="text-[15px]" />
-          <ThemeToggle />
+          <Logo href="/dashboard" className="text-[15px] lg:hidden" />
+          <Breadcrumb />
+          <span className="lg:hidden">
+            <ThemeToggle />
+          </span>
         </header>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent side="left" className="w-72 bg-sidebar sm:max-w-72">

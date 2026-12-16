@@ -248,3 +248,60 @@
   letter-spacing: -0.045em;
   line-height: 0.78;
 }
+
+/*
+ * App motion presets (CSS side of the motion system). One place to tune or switch off:
+ *   --motion: 1 = on, 0 = off (every duration below is multiplied by it; reduced motion forces 0).
+ * Easings are expo/quart out; nothing linear, no bounce.
+ */
+:root {
+  --motion: 1;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --dur-enter: calc(560ms * var(--motion));
+  --dur-pop: calc(240ms * var(--motion));
+  --stagger: calc(42ms * var(--motion));
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0;
+  }
+}
+
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Staggered entrance: set --i on each item (0, 1, 2, ...). Transform and opacity only, so no layout shift. */
+@utility motion-enter {
+  animation: enter-rise var(--dur-enter) var(--ease-out-expo) both;
+  animation-delay: calc(min(var(--i, 0), 12) * var(--stagger));
+}
+
+@keyframes shimmer-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@utility shimmer {
+  background-color: var(--muted);
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: shimmer-sweep calc(1400ms * var(--motion) + 1ms) var(--ease-out-quart) infinite;
+}
+
+/* Menus, selects, dialogs and toasts open with the same expo-out pop instead of the library default ease. */
+[data-state="open"].animate-in,
+[data-sonner-toast] {
+  animation-duration: var(--dur-pop);
+  animation-timing-function: var(--ease-out-expo);
+}
