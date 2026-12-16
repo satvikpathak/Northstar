@@ -99,7 +99,13 @@ def call_usage(requested_model: str, usage: Any) -> tuple[TokenUsage, float]:
             part = TokenUsage()
             part.add(entry)
             total.add(entry)
-            cost += _raw_cost(getattr(entry, "model", None) or requested_model, part)
+            model = getattr(entry, "model", None) or requested_model
+            if model not in PRICES and model not in FALLBACK_PRICES:
+                # Default routing may pick a model this table does not list yet. Never cost it at $0
+                # (that would hide spend from the daily budget): use the requested model's price.
+                log.warning("No price known for fallback model %r; costing it as %r", model, requested_model)
+                model = requested_model
+            cost += _raw_cost(model, part)
         return total, cost
     part = TokenUsage()
     part.add(usage)
