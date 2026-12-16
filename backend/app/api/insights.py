@@ -118,7 +118,8 @@ def faculty_similar_projects(
     except Exception as exc:  # noqa: BLE001
         session.rollback()
         raise _unavailable() from exc
-    background.add_task(refresh_project_vectors)
+    if result["pending"]:  # edits refresh their own project; only never-indexed projects need this
+        background.add_task(refresh_project_vectors)
     pairs = result["pairs"]
     owner_ids = {p[side]["owner_id"] for p in pairs for side in ("a", "b")}
     names = (
