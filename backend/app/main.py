@@ -17,6 +17,7 @@ from app.api.insights import router as ml_router
 from app.config import get_settings
 from app.db import engine, init_db
 from app.ml.schema import upgrade_ml_tables
+from app.ml.warmup import start_warmup
 from app.seeds.loader import seed_checklists, seed_demo
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 
@@ -41,6 +42,8 @@ async def lifespan(app: FastAPI):
         ensure_agent_configs(session)
     fake_llm.install_from_env(get_settings().is_production)  # LLM_FAKE=1: scripted model, test/demo only
     start_scheduler(settings)
+    if get_settings().ml_warmup:
+        start_warmup()  # the model loads in the background; requests fall back until it is ready
     yield
     shutdown_scheduler()
 

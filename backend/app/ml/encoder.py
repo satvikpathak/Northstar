@@ -101,6 +101,11 @@ class FastEmbedEncoder:
                     self.dim = int(self._model.embedding_size)
         return self._model
 
+    def warm(self) -> None:
+        """Load the model and tokenizer and run one tiny batch (start-up warm-up)."""
+        self.count_tokens("warm up")
+        self.encode(["warm up"])
+
     def count_tokens(self, text: str) -> int:
         """Exact token count with the model's own tokenizer (special tokens included, no truncation)."""
         if self._tokenizer is None:

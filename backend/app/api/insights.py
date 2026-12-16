@@ -22,6 +22,7 @@ from app.ml.refresh import refresh_project_ml
 from app.ml.service import project_text, score_breakdowns, scores_stale
 from app.ml.settings import get_ml_settings, ml_parameters
 from app.ml.similar import refresh_project_vectors, shared_terms, similar_pairs, similar_to
+from app.ml.warmup import model_status, wait_for_model
 from app.models import Project, Role, User
 
 router = APIRouter(prefix="/api", tags=["ml"])
@@ -31,6 +32,7 @@ EVALS_LATEST = Path(__file__).resolve().parent.parent / "ml" / "eval_results" / 
 STAFF = (Role.faculty, Role.admin)
 STAFF_LIST_LIMIT = 20  # similar projects listed by name for staff on one project page
 UNAVAILABLE = "The local embedding model is unavailable right now; try again later."
+LOADING = "The local embedding model is still loading after a restart; try again in a few seconds."
 
 
 def _unavailable() -> HTTPException:
@@ -49,6 +51,10 @@ def project_insights(
     endpoint cannot be used to probe other teams' ideas. Staff also see which projects and how similar.
     """
     settings = get_ml_settings()
+    if not wait_for_model(settings.model_wait_seconds):
+        if model_status() == "loading":
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, LOADING, headers={"Retry-After": "5"})
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, UNAVAILABLE)
     try:
         encoder = get_encoder()
         novelty = project_novelty(session, project, encoder)

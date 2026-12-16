@@ -292,8 +292,15 @@ async def rescore_off_loop(
 
     The caller must have committed what the rescoring should see.
     """
-    from app.ml.runner import in_session, run_ml  # local import: runner is only needed by async callers
+    import asyncio
 
+    from app.ml.runner import in_session, run_ml  # local import: runner is only needed by async callers
+    from app.ml.warmup import wait_for_model
+
+    if not await asyncio.to_thread(wait_for_model, get_ml_settings().model_wait_seconds):
+        # The model is still loading: skip. The new candidate has no score, so the next dataset list
+        # sees the scores as stale and a background refresh (which waits for the model) computes them.
+        return False
     return await run_ml(in_session, session.get_bind(), safe_rescore_by_id, project_id, inputs)
 
 

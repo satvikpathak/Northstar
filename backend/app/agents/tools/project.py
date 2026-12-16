@@ -218,13 +218,17 @@ async def get_checklist(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
         stage = submission.stage if submission else None
     applicable_ids = {i.get("id") for i in applicable_items(checklist, stage)}
     items = [{**item, "applicable": item.get("id") in applicable_ids} for item in checklist.items]
+    prior_note = None
     if ctx.extra.get("submission_id") and get_ml_settings().prior_in_checklist:
         from app.agents.tools.evidence import priors_for  # local import: evidence imports this module
+        from app.ml.warmup import model_status
 
         priors = await priors_for(ctx, checklist)
         for item in items:
             if item.get("id") in priors:
                 item["ml_prior"] = priors[item["id"]]
+        if not priors and model_status() != "ready":
+            prior_note = "No ml_prior this time: the embedding model is still loading (or failed to load)."
     output = {
         "id": checklist.id,
         "name": checklist.name,
@@ -232,4 +236,6 @@ async def get_checklist(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
         "submission_stage": stage or "any",
         "items": items,
     }
+    if prior_note:
+        output["ml_prior_note"] = prior_note
     return ToolOutput(output, f"{checklist.name}: {len(applicable_ids)}/{len(items)} items apply")
