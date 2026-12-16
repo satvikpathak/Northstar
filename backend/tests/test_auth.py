@@ -63,3 +63,16 @@ def test_me_requires_valid_token(client, faculty):
     res = client.get("/api/auth/me", headers=faculty.headers)
     assert res.status_code == 200
     assert res.json()["role"] == Role.faculty.value
+
+
+def test_password_over_bcrypt_limit_is_rejected(client):
+    assert _register(client, password="é" * 37).status_code == 422  # 74 bytes
+
+
+def test_demo_invite_code_is_refused_in_production(client, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    assert _register(client, role="faculty", invite_code="faculty-demo").status_code == 403
+    monkeypatch.setattr(get_settings(), "faculty_invite_code", "a-real-secret")
+    assert _register(client, role="faculty", invite_code="a-real-secret").status_code == 201

@@ -13,6 +13,7 @@ from app.models import Role, User
 from app.schemas import LoginIn, RegisterIn, TokenOut, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+DEMO_INVITE_CODE = "faculty-demo"
 
 
 @lru_cache
@@ -26,7 +27,11 @@ def register(body: RegisterIn, session: SessionDep) -> TokenOut:
     if body.role == Role.admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Admin accounts cannot be self-registered")
     if body.role == Role.faculty:
-        expected = get_settings().faculty_invite_code
+        settings = get_settings()
+        expected = settings.faculty_invite_code
+        if settings.environment == "production" and expected == DEMO_INVITE_CODE:
+            # The demo code is public (see .env.example): it must not open faculty access in production.
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Faculty registration is not configured")
         given = body.invite_code or ""
         if not expected or not hmac.compare_digest(given.encode(), expected.encode()):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "A valid faculty invite code is required")

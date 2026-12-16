@@ -91,6 +91,13 @@ class RegisterIn(BaseModel):
     def _email(cls, value: str) -> str:
         return normalize_email(value)
 
+    @field_validator("password")
+    @classmethod
+    def _bcrypt_limit(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:  # bcrypt only uses the first 72 bytes
+            raise ValueError("Password must be at most 72 bytes")
+        return value
+
     @field_validator("name")
     @classmethod
     def _strip_name(cls, value: str) -> str:
