@@ -38,6 +38,8 @@ export interface EngineOptions {
   onFrame?: (t: number) => void;
   /** Called when every particle has reached the logo (true) or left it (false). */
   onDocked?: (docked: boolean) => void;
+  /** Called once if the GPU context is lost (e.g. a phone reclaims it); the engine has stopped by then. */
+  onLost?: () => void;
 }
 
 export interface ParticleEngine {
@@ -93,6 +95,8 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   let flightT = 0; // seconds since the last dock/undock request
   let dockFade = 1; // grains opacity while parked on the logo
   let raf = 0;
+  /** One-shot redraw while sleeping (theme change). Separate from raf so wake() always starts the frame loop. */
+  let drawRaf = 0;
   let last = 0;
   let sleeping = false;
   let destroyed = false;
@@ -498,10 +502,10 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
 
   function requestDraw() {
     needsDraw = true;
-    if (sleeping && !raf && !destroyed) {
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        if (needsDraw) draw();
+    if (sleeping && !raf && !drawRaf && !destroyed) {
+      drawRaf = requestAnimationFrame(() => {
+        drawRaf = 0;
+        if (needsDraw && !raf) draw();
       });
     }
   }
@@ -557,7 +561,39 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   window.addEventListener("resize", onResize);
   document.addEventListener("visibilitychange", onVisibility);
 
-  build(true);
+  function onContextLost(e: Event) {
+    e.preventDefault();
+    teardown();
+    opts.onLost?.();
+  }
+  opts.canvas.addEventListener("webglcontextlost", onContextLost);
+
+  /** Stop everything and release the GPU context; safe to call twice. */
+  function teardown() {
+    if (destroyed) return;
+    destroyed = true;
+    if (raf) cancelAnimationFrame(raf);
+    if (drawRaf) cancelAnimationFrame(drawRaf);
+    window.clearInterval(shimmerTimer);
+    window.clearTimeout(resizeTimer);
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("pointerdown", onPointerMove);
+    document.documentElement.removeEventListener("pointerleave", onPointerLeave);
+    window.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointercancel", onPointerUp);
+    window.removeEventListener("blur", onPointerLeave);
+    window.removeEventListener("resize", onResize);
+    document.removeEventListener("visibilitychange", onVisibility);
+    opts.canvas.removeEventListener("webglcontextlost", onContextLost);
+    renderer.dispose();
+  }
+
+  try {
+    build(true);
+  } catch (err) {
+    teardown(); // nothing may leak when the page falls back to the static wordmark
+    throw err;
+  }
   wake();
 
   return {
@@ -580,19 +616,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       return introDone;
     },
     destroy() {
-      destroyed = true;
-      if (raf) cancelAnimationFrame(raf);
-      window.clearInterval(shimmerTimer);
-      window.clearTimeout(resizeTimer);
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerdown", onPointerMove);
-      document.documentElement.removeEventListener("pointerleave", onPointerLeave);
-      window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
-      window.removeEventListener("blur", onPointerLeave);
-      window.removeEventListener("resize", onResize);
-      document.removeEventListener("visibilitychange", onVisibility);
-      renderer.dispose();
+      teardown();
     },
   };
 

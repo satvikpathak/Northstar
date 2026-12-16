@@ -406,7 +406,7 @@ export default function AdminAgentsPage() {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[16rem_1fr]">
-      <div role="listbox" aria-label="Agents" className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin lg:sticky lg:top-4 lg:grid lg:overflow-visible lg:pb-0">
+      <div role="listbox" aria-label="Agents" className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin lg:sticky lg:top-20 lg:grid lg:overflow-visible lg:pb-0">
         {list.map((a) => {
           const active = a.key === current.key;
           return (
