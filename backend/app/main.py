@@ -51,7 +51,8 @@ async def lifespan(app: FastAPI):
     init_db()
     upgrade_agent_tables(engine)
     with Session(engine) as session:
-        fail_interrupted_runs(session)  # nothing survives a restart, so "running" rows are stale
+        # Runs older than the grace cannot still be streaming anywhere (see fail_interrupted_runs).
+        fail_interrupted_runs(session, grace_s=current.interrupted_run_grace_s)
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
         if get_settings().seed_demo:
             if get_settings().is_production:
