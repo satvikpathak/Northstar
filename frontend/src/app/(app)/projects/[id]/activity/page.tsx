@@ -95,7 +95,7 @@ export default function ActivityPage() {
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Agent runs</h2>
-            <p className="text-[13px] text-muted-foreground">Every run is traced step by step. Open one to see its timeline.</p>
+            <p className="text-[13px] text-muted-foreground">Every agent answer keeps its steps. Open one to see how it got there.</p>
           </div>
           <Select value={agent} onValueChange={setAgent}>
             <SelectTrigger className="w-full sm:w-48" aria-label="Filter by agent">

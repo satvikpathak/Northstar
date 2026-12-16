@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { TryDemo } from "@/components/landing/try-demo";
 import { useDemoStatus } from "@/lib/demo";
+import { usePublicAgents } from "@/lib/public";
 import { SiteNav } from "@/components/site-nav";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { ParticleEngine } from "@/features/particles/engine";
@@ -47,6 +48,7 @@ function reducedMotion(): boolean {
 export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
   const { status, user } = useAuth();
   const demo = useDemoStatus();
+  const agentCount = usePublicAgents().data?.count;
   const authed = status === "authenticated" && !!user;
 
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -340,12 +342,14 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
 
         <div className={`${styles.bottomRow} ${styles.ui}`} inert={navInert}>
           <div className={`${styles.bottomInner} ${styles.fadeOnDock}`}>
-            <p className={styles.meta}>5 agents · human approval · source on GitHub</p>
+            <p className={styles.meta}>
+              {agentCount ? `${agentCount} agents · ` : ""}human approval · source on GitHub
+            </p>
             <a href="#about" className={styles.scrollCue}>
               Scroll
               <span className={styles.scrollLine} aria-hidden />
             </a>
-            <p className={`${styles.meta} ${styles.metaRight}`}>Academic project · 2026</p>
+            <p className={`${styles.meta} ${styles.metaRight}`}>Academic project mentor</p>
           </div>
         </div>
       </div>

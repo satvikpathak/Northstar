@@ -16,6 +16,13 @@ export function useDemoStatus(): { on: boolean; known: boolean } {
   return { on: q.data?.demo === true, known: q.isSuccess || q.isError };
 }
 
+/** True when the API answers with the scripted test model instead of Claude (never in production). Shares the
+ *  health request above. */
+export function useSimulatedModel(): boolean {
+  const q = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 5 * 60_000, retry: false });
+  return q.data?.llm_fake === true;
+}
+
 /** Credentials of a seeded demo account. Used to sign in, never rendered. */
 export function demoCredentials(role: (typeof DEMO_ACCOUNTS)[number]["role"] = "student") {
   const account = DEMO_ACCOUNTS.find((a) => a.role === role) ?? DEMO_ACCOUNTS[0];
