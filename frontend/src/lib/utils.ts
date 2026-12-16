@@ -16,6 +16,15 @@ export function parseDate(value: string): Date {
   return new Date(value);
 }
 
+/**
+ * Parse a backend timestamp. SQLite-backed SQLModel returns naive datetimes (no offset) that are UTC;
+ * treat a missing offset as UTC instead of browser-local time.
+ */
+export function parseTimestamp(value: string): Date {
+  if (/T\d{2}:\d{2}/.test(value) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(value)) return new Date(`${value}Z`);
+  return new Date(value);
+}
+
 export function toISODate(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -54,7 +63,7 @@ export function formatShortDate(value: string | null | undefined): string {
 
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "-";
-  return new Date(value).toLocaleString(undefined, {
+  return parseTimestamp(value).toLocaleString(undefined, {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -64,7 +73,7 @@ export function formatDateTime(value: string | null | undefined): string {
 
 export function timeAgo(value: string | null | undefined): string {
   if (!value) return "-";
-  const diff = Date.now() - new Date(value).getTime();
+  const diff = Date.now() - parseTimestamp(value).getTime();
   const sec = Math.round(diff / 1000);
   if (sec < 45) return "just now";
   const min = Math.round(sec / 60);
@@ -109,7 +118,7 @@ export function formatDuration(ms: number | null | undefined): string {
 
 export function durationBetween(start: string | null | undefined, end: string | null | undefined): number | null {
   if (!start || !end) return null;
-  return new Date(end).getTime() - new Date(start).getTime();
+  return parseTimestamp(end).getTime() - parseTimestamp(start).getTime();
 }
 
 export function titleCase(value: string): string {

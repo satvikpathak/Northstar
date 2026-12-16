@@ -109,7 +109,8 @@ export function Gantt({
   }
 
   const todayX = today >= min && today <= max ? x(today) : null;
-  const deadlineX = deadline ? x(deadline) : null;
+  // Bars end at the end of their due day, so the deadline line marks the end of the deadline day too.
+  const deadlineX = deadline ? x(deadline) + pxPerDay : null;
 
   return (
     <div className={cn("relative overflow-hidden rounded-xl border bg-card", className)}>

@@ -147,11 +147,12 @@ function AgentEditor({ agent, tools, toolsError, isAdmin, draft, setDraft }: {
   const promptRef = React.useRef<HTMLTextAreaElement>(null);
 
   const save = useMutation({
-    mutationFn: () => api.admin.updateAgent(agent.key, changes),
-    onSuccess: (updated) => {
+    mutationFn: (snapshot: Draft) => api.admin.updateAgent(agent.key, changedFields(agent, snapshot)),
+    onSuccess: (updated, snapshot) => {
       qc.setQueryData<AgentConfig[]>(qk.agents, (prev) => prev?.map((a) => (a.key === updated.key ? updated : a)));
       qc.invalidateQueries({ queryKey: qk.agents });
-      setDraft(toDraft(updated));
+      // Keep edits made while the request was in flight.
+      setDraft((cur) => (cur === snapshot ? toDraft(updated) : cur));
       toast.success(`${m.name} saved`, { description: "The next run uses the new settings." });
     },
     onError: (e) => toast.error("Could not save", { description: e.message }),
@@ -174,7 +175,7 @@ function AgentEditor({ agent, tools, toolsError, isAdmin, draft, setDraft }: {
 
   const saveRef = React.useRef(() => {});
   saveRef.current = () => {
-    if (canSave) save.mutate();
+    if (canSave) save.mutate(draft);
   };
 
   React.useEffect(() => {
@@ -326,7 +327,7 @@ function AgentEditor({ agent, tools, toolsError, isAdmin, draft, setDraft }: {
           <Button variant="ghost" size="sm" disabled={!dirty || save.isPending} onClick={() => setDraft(toDraft(agent))}>
             <Undo2 /> Discard
           </Button>
-          <Button size="sm" disabled={!canSave} loading={save.isPending} onClick={() => save.mutate()}>
+          <Button size="sm" disabled={!canSave} loading={save.isPending} onClick={() => save.mutate(draft)}>
             {!save.isPending && <Save />} Save
             <Kbd className="ml-1 hidden border-primary-foreground/30 bg-primary-foreground/15 text-primary-foreground sm:inline-flex">⌘S</Kbd>
           </Button>
