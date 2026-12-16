@@ -25,7 +25,7 @@ function StatusToggle({ value, onChange, disabled, label }: { value: MilestoneSt
             disabled={disabled}
             onClick={() => !active && onChange(s.value)}
             className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+              "touch-target inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 max-sm:h-10 max-sm:min-w-11 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
               active && s.value === "done" && "bg-emerald-500 text-white shadow-sm hover:text-white",
               active && s.value === "in_progress" && "bg-primary text-primary-foreground shadow-sm hover:text-primary-foreground",
               active && s.value === "todo" && "bg-card text-foreground shadow-sm",

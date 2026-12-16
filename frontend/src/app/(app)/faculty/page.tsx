@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowUpDown, Search, Users } from "lucide-react";
 import { HealthChart } from "@/components/faculty/health-chart";
 import { HealthBadge } from "@/components/health";
+import { SimilarProjectsPanel } from "@/components/ml/similar-projects-panel";
 import { RoleGate } from "@/components/require-auth";
 import { scoreColor } from "@/components/score-ring";
 import { EmptyState, ErrorState, PageHeader } from "@/components/states";
@@ -142,6 +143,8 @@ function FacultyOverview() {
         </CardContent>
       </Card>
 
+      <SimilarProjectsPanel />
+
       <Card>
         <div className="flex flex-col gap-2 border-b p-4 md:flex-row md:items-center">
           <div className="relative flex-1">
@@ -184,7 +187,7 @@ function FacultyOverview() {
             <ul className="grid divide-y md:hidden">
               {filtered.map((r) => (
                 <li key={r.id}>
-                  <Link href={`/projects/${r.id}`} className="grid gap-2 p-4 outline-none hover:bg-muted/40 focus-visible:bg-muted/60">
+                  <Link prefetch={false} href={`/projects/${r.id}`} className="grid gap-2 p-4 outline-none hover:bg-muted/40 focus-visible:bg-muted/60">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-sm font-medium">{r.title}</p>
                       <Score value={r.last_review_score} />
@@ -216,7 +219,7 @@ function FacultyOverview() {
                   {filtered.map((r) => (
                     <TableRow key={r.id}>
                       <TableCell className="max-w-72">
-                        <Link href={`/projects/${r.id}`} className="line-clamp-2 font-medium underline-offset-4 outline-none hover:underline focus-visible:underline">
+                        <Link prefetch={false} href={`/projects/${r.id}`} className="line-clamp-2 font-medium underline-offset-4 outline-none hover:underline focus-visible:underline">
                           {r.title}
                         </Link>
                         <div className="text-xs text-muted-foreground">{r.course}</div>

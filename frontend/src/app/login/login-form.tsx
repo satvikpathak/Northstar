@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { homeFor, safeNext, useAuth } from "@/lib/auth";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, MOCK } from "@/lib/config";
+import { useDemoMode } from "@/lib/demo";
 
 const DEMO_ICONS = { student: UserRound, faculty: GraduationCap, admin: ShieldCheck } as const;
 
@@ -18,6 +19,7 @@ export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
+  const demo = useDemoMode();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -47,7 +49,7 @@ export function LoginForm() {
       footer={
         <>
           New here?{" "}
-          <Link href="/register" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link prefetch={false} href="/register" className="font-medium text-foreground underline-offset-4 hover:underline">
             Create an account
           </Link>
         </>
@@ -86,9 +88,10 @@ export function LoginForm() {
           Log in
         </Button>
       </form>
+      {demo && (
       <div className="mt-6 border-t pt-5">
         <p className="mb-2.5 text-xs font-medium text-muted-foreground">
-          Demo accounts <span className="font-normal">· password {DEMO_PASSWORD}</span>
+          Demo accounts
           {MOCK && <span className="ml-1 rounded bg-amber-500/15 px-1 text-amber-600 dark:text-amber-400">mock mode</span>}
         </p>
         <div className="grid grid-cols-3 gap-2">
@@ -112,6 +115,7 @@ export function LoginForm() {
           })}
         </div>
       </div>
+      )}
     </AuthShell>
   );
 }

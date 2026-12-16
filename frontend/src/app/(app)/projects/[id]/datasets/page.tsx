@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { useMlScores } from "@/lib/ml";
 import { qk, useProject } from "@/lib/queries";
 import type { DatasetCandidate, DatasetStatus, Paper } from "@/lib/types";
 
@@ -21,6 +22,7 @@ type Filter = "all" | DatasetStatus;
 
 export default function DatasetsPage() {
   const id = useProjectId();
+  const scores = useMlScores(id);
   const qc = useQueryClient();
   const runner = useRunAgent(id);
   const [filter, setFilter] = React.useState<Filter>("all");
@@ -96,7 +98,8 @@ export default function DatasetsPage() {
       <PredictedLabels model="task_types" text={projectText} />
 
       <section aria-labelledby="ds-heading">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {/* Fixed height: the filter tabs appear once data loads and must not push the list down. */}
+        <div className="mb-3 flex flex-col gap-3 sm:min-h-9 sm:flex-row sm:items-center sm:justify-between">
           <h3 id="ds-heading" className="text-[13px] font-semibold tracking-tight text-muted-foreground uppercase">
             Datasets
           </h3>
@@ -137,6 +140,7 @@ export default function DatasetsPage() {
           <div className="grid gap-4 md:grid-cols-2">
             {shown.map((ds) => (
               <DatasetCard
+                breakdown={scores.data?.datasets[String(ds.id)]}
                 key={ds.id}
                 ds={ds}
                 pending={(setStatus.isPending && setStatus.variables?.did === ds.id) || (removeDataset.isPending && removeDataset.variables === ds.id)}

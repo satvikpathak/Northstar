@@ -21,6 +21,9 @@ function watchForProblems(page: Page): string[] {
   page.on("requestfailed", (r) => {
     // Next.js cancels router prefetches when the page navigates; those are not app failures.
     if (r.url().includes("_rsc=")) return;
+    // A request the page cancels itself (a query whose component unmounted on navigation, e.g. the trained-model
+    // predictions on the Scope page) is not a failure; HTTP errors are still caught above.
+    if (r.failure()?.errorText === "net::ERR_ABORTED") return;
     problems.push(`failed: ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ""}`);
   });
   return problems;
@@ -49,6 +52,9 @@ test("student happy path with the fake model", async ({ page }, testInfo) => {
     await page.locator("#np-deadline").fill(iso(new Date(Date.now() + 100 * 86_400_000)));
     await page.getByRole("dialog").locator("button[type=submit]").click();
     await page.waitForURL(/\/projects\/\d+$/);
+    // Let the new project page finish its own API reads: the next step's page.goto would otherwise abort them
+    // (a document navigation cancels in-flight fetches), which the problem watcher reports as a failed request.
+    await page.waitForLoadState("networkidle");
   });
   const projectUrl = page.url();
 
