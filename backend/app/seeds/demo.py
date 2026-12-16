@@ -172,6 +172,15 @@ MILESTONES = [
     ),
 ]
 
+MILESTONE_NOTES = {
+    "M1": "Survey prior work on image-based plant disease detection and write the problem statement.",
+    "M2": "Download PlantVillage and PlantDoc, pick the 15 classes, de-duplicate and fix the splits.",
+    "M3": "Fine-tune MobileNetV3 on PlantVillage and report per-class F1 on the test split.",
+    "M4": "Measure the drop on PlantDoc field photos and try augmentation and field fine-tuning.",
+    "M5": "Build an offline Android app that runs the quantised model on a photo.",
+    "M6": "Write the final report, record the demo video and prepare the demo slides.",
+}
+
 DATASETS = [
     {
         "source": "web",
@@ -410,7 +419,7 @@ def seed_demo(session: Session, today: date | None = None) -> bool:
             project_id=pid,
             key=key,
             title=title,
-            description=f"{title}. Deliverables: {', '.join(deliverables)}.",
+            description=MILESTONE_NOTES[key],
             deliverables=deliverables,
             depends_on=deps,
             effort_hours=effort,
