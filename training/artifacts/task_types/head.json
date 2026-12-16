@@ -1,278 +1,279 @@
 {
-  "name": "task_types",
-  "embedding_model": "BAAI/bge-small-en-v1.5",
-  "embedding_dim": 384,
-  "hidden_sizes": [
-    2048
-  ],
-  "dropout": 0.5,
-  "threshold": 0.525,
-  "temperature": 1.6481569738972797,
-  "labels": [
-    {
-      "code": "any-to-any",
-      "name": "any to any",
-      "train_support": 117
-    },
-    {
-      "code": "audio-classification",
-      "name": "audio classification",
-      "train_support": 1916
-    },
-    {
-      "code": "audio-text-to-text",
-      "name": "audio text to text",
-      "train_support": 111
-    },
-    {
-      "code": "audio-to-audio",
-      "name": "audio to audio",
-      "train_support": 556
-    },
-    {
-      "code": "automatic-speech-recognition",
-      "name": "automatic speech recognition",
-      "train_support": 4376
-    },
-    {
-      "code": "depth-estimation",
-      "name": "depth estimation",
-      "train_support": 388
-    },
-    {
-      "code": "document-question-answering",
-      "name": "document question answering",
-      "train_support": 301
-    },
-    {
-      "code": "feature-extraction",
-      "name": "feature extraction",
-      "train_support": 3345
-    },
-    {
-      "code": "fill-mask",
-      "name": "fill mask",
-      "train_support": 985
-    },
-    {
-      "code": "graph-ml",
-      "name": "graph ml",
-      "train_support": 480
-    },
-    {
-      "code": "image-classification",
-      "name": "image classification",
-      "train_support": 4247
-    },
-    {
-      "code": "image-feature-extraction",
-      "name": "image feature extraction",
-      "train_support": 416
-    },
-    {
-      "code": "image-segmentation",
-      "name": "image segmentation",
-      "train_support": 2159
-    },
-    {
-      "code": "image-text-to-text",
-      "name": "image text to text",
-      "train_support": 1187
-    },
-    {
-      "code": "image-to-3d",
-      "name": "image to 3d",
-      "train_support": 450
-    },
-    {
-      "code": "image-to-image",
-      "name": "image to image",
-      "train_support": 1332
-    },
-    {
-      "code": "image-to-text",
-      "name": "image to text",
-      "train_support": 3517
-    },
-    {
-      "code": "image-to-video",
-      "name": "image to video",
-      "train_support": 339
-    },
-    {
-      "code": "keypoint-detection",
-      "name": "keypoint detection",
-      "train_support": 156
-    },
-    {
-      "code": "multiple-choice",
-      "name": "multiple choice",
-      "train_support": 1173
-    },
-    {
-      "code": "object-detection",
-      "name": "object detection",
-      "train_support": 3122
-    },
-    {
-      "code": "question-answering",
-      "name": "question answering",
-      "train_support": 14983
-    },
-    {
-      "code": "reinforcement-learning",
-      "name": "reinforcement learning",
-      "train_support": 1330
-    },
-    {
-      "code": "robotics",
-      "name": "robotics",
-      "train_support": 18955
-    },
-    {
-      "code": "sentence-similarity",
-      "name": "sentence similarity",
-      "train_support": 1121
-    },
-    {
-      "code": "summarization",
-      "name": "summarization",
-      "train_support": 2334
-    },
-    {
-      "code": "table-question-answering",
-      "name": "table question answering",
-      "train_support": 1120
-    },
-    {
-      "code": "tabular-classification",
-      "name": "tabular classification",
-      "train_support": 5652
-    },
-    {
-      "code": "tabular-regression",
-      "name": "tabular regression",
-      "train_support": 4211
-    },
-    {
-      "code": "text-classification",
-      "name": "text classification",
-      "train_support": 14202
-    },
-    {
-      "code": "text-generation",
-      "name": "text generation",
-      "train_support": 29533
-    },
-    {
-      "code": "text-ranking",
-      "name": "text ranking",
-      "train_support": 256
-    },
-    {
-      "code": "text-retrieval",
-      "name": "text retrieval",
-      "train_support": 4797
-    },
-    {
-      "code": "text-to-3d",
-      "name": "text to 3d",
-      "train_support": 186
-    },
-    {
-      "code": "text-to-audio",
-      "name": "text to audio",
-      "train_support": 337
-    },
-    {
-      "code": "text-to-image",
-      "name": "text to image",
-      "train_support": 2172
-    },
-    {
-      "code": "text-to-speech",
-      "name": "text to speech",
-      "train_support": 2409
-    },
-    {
-      "code": "text-to-video",
-      "name": "text to video",
-      "train_support": 698
-    },
-    {
-      "code": "time-series-forecasting",
-      "name": "time series forecasting",
-      "train_support": 2715
-    },
-    {
-      "code": "token-classification",
-      "name": "token classification",
-      "train_support": 2411
-    },
-    {
-      "code": "translation",
-      "name": "translation",
-      "train_support": 3913
-    },
-    {
-      "code": "unconditional-image-generation",
-      "name": "unconditional image generation",
-      "train_support": 111
-    },
-    {
-      "code": "video-classification",
-      "name": "video classification",
-      "train_support": 1511
-    },
-    {
-      "code": "video-text-to-text",
-      "name": "video text to text",
-      "train_support": 809
-    },
-    {
-      "code": "video-to-video",
-      "name": "video to video",
-      "train_support": 108
-    },
-    {
-      "code": "visual-document-retrieval",
-      "name": "visual document retrieval",
-      "train_support": 150
-    },
-    {
-      "code": "visual-question-answering",
-      "name": "visual question answering",
-      "train_support": 3394
-    },
-    {
-      "code": "voice-activity-detection",
-      "name": "voice activity detection",
-      "train_support": 103
-    },
-    {
-      "code": "zero-shot-classification",
-      "name": "zero shot classification",
-      "train_support": 751
-    },
-    {
-      "code": "zero-shot-image-classification",
-      "name": "zero shot image classification",
-      "train_support": 195
-    }
-  ],
-  "weights": {
-    "model.safetensors": {
-      "bytes": 3580592,
-      "sha256": "fe33dce3b3d4890b3f7133ed8cb3fc31bae379c8a28bc705adb2b1b2f8cedabf"
-    },
-    "model.pt": {
-      "bytes": 3582653,
-      "sha256": "4be257d00fac22d3fe13b2f09addacd52508f95d7e944d5fad95bbfb5193bdff"
-    },
-    "model.onnx": {
-      "bytes": 3582293,
-      "sha256": "83fc68837dc70066825579d68f24adc8b674213fae52bb403f1757a33f32d85d"
-    }
+ "name": "task_types",
+ "run_dir": "training/runs/task_types/20261216T135518Z",
+ "embedding_model": "BAAI/bge-small-en-v1.5",
+ "embedding_dim": 384,
+ "hidden_sizes": [
+  512,
+  256
+ ],
+ "dropout": 0.5,
+ "threshold": 0.4,
+ "temperature": 1.3487131368370497,
+ "labels": [
+  {
+   "code": "any-to-any",
+   "name": "any to any",
+   "train_support": 117
   },
-  "run_dir": "training/runs/task_types/20261216T123455Z"
+  {
+   "code": "audio-classification",
+   "name": "audio classification",
+   "train_support": 1916
+  },
+  {
+   "code": "audio-text-to-text",
+   "name": "audio text to text",
+   "train_support": 111
+  },
+  {
+   "code": "audio-to-audio",
+   "name": "audio to audio",
+   "train_support": 556
+  },
+  {
+   "code": "automatic-speech-recognition",
+   "name": "automatic speech recognition",
+   "train_support": 4376
+  },
+  {
+   "code": "depth-estimation",
+   "name": "depth estimation",
+   "train_support": 388
+  },
+  {
+   "code": "document-question-answering",
+   "name": "document question answering",
+   "train_support": 301
+  },
+  {
+   "code": "feature-extraction",
+   "name": "feature extraction",
+   "train_support": 3345
+  },
+  {
+   "code": "fill-mask",
+   "name": "fill mask",
+   "train_support": 985
+  },
+  {
+   "code": "graph-ml",
+   "name": "graph ml",
+   "train_support": 480
+  },
+  {
+   "code": "image-classification",
+   "name": "image classification",
+   "train_support": 4247
+  },
+  {
+   "code": "image-feature-extraction",
+   "name": "image feature extraction",
+   "train_support": 416
+  },
+  {
+   "code": "image-segmentation",
+   "name": "image segmentation",
+   "train_support": 2159
+  },
+  {
+   "code": "image-text-to-text",
+   "name": "image text to text",
+   "train_support": 1187
+  },
+  {
+   "code": "image-to-3d",
+   "name": "image to 3d",
+   "train_support": 450
+  },
+  {
+   "code": "image-to-image",
+   "name": "image to image",
+   "train_support": 1332
+  },
+  {
+   "code": "image-to-text",
+   "name": "image to text",
+   "train_support": 3517
+  },
+  {
+   "code": "image-to-video",
+   "name": "image to video",
+   "train_support": 339
+  },
+  {
+   "code": "keypoint-detection",
+   "name": "keypoint detection",
+   "train_support": 156
+  },
+  {
+   "code": "multiple-choice",
+   "name": "multiple choice",
+   "train_support": 1173
+  },
+  {
+   "code": "object-detection",
+   "name": "object detection",
+   "train_support": 3122
+  },
+  {
+   "code": "question-answering",
+   "name": "question answering",
+   "train_support": 14983
+  },
+  {
+   "code": "reinforcement-learning",
+   "name": "reinforcement learning",
+   "train_support": 1330
+  },
+  {
+   "code": "robotics",
+   "name": "robotics",
+   "train_support": 18955
+  },
+  {
+   "code": "sentence-similarity",
+   "name": "sentence similarity",
+   "train_support": 1121
+  },
+  {
+   "code": "summarization",
+   "name": "summarization",
+   "train_support": 2334
+  },
+  {
+   "code": "table-question-answering",
+   "name": "table question answering",
+   "train_support": 1120
+  },
+  {
+   "code": "tabular-classification",
+   "name": "tabular classification",
+   "train_support": 5652
+  },
+  {
+   "code": "tabular-regression",
+   "name": "tabular regression",
+   "train_support": 4211
+  },
+  {
+   "code": "text-classification",
+   "name": "text classification",
+   "train_support": 14202
+  },
+  {
+   "code": "text-generation",
+   "name": "text generation",
+   "train_support": 29533
+  },
+  {
+   "code": "text-ranking",
+   "name": "text ranking",
+   "train_support": 256
+  },
+  {
+   "code": "text-retrieval",
+   "name": "text retrieval",
+   "train_support": 4797
+  },
+  {
+   "code": "text-to-3d",
+   "name": "text to 3d",
+   "train_support": 186
+  },
+  {
+   "code": "text-to-audio",
+   "name": "text to audio",
+   "train_support": 337
+  },
+  {
+   "code": "text-to-image",
+   "name": "text to image",
+   "train_support": 2172
+  },
+  {
+   "code": "text-to-speech",
+   "name": "text to speech",
+   "train_support": 2409
+  },
+  {
+   "code": "text-to-video",
+   "name": "text to video",
+   "train_support": 698
+  },
+  {
+   "code": "time-series-forecasting",
+   "name": "time series forecasting",
+   "train_support": 2715
+  },
+  {
+   "code": "token-classification",
+   "name": "token classification",
+   "train_support": 2411
+  },
+  {
+   "code": "translation",
+   "name": "translation",
+   "train_support": 3913
+  },
+  {
+   "code": "unconditional-image-generation",
+   "name": "unconditional image generation",
+   "train_support": 111
+  },
+  {
+   "code": "video-classification",
+   "name": "video classification",
+   "train_support": 1511
+  },
+  {
+   "code": "video-text-to-text",
+   "name": "video text to text",
+   "train_support": 809
+  },
+  {
+   "code": "video-to-video",
+   "name": "video to video",
+   "train_support": 108
+  },
+  {
+   "code": "visual-document-retrieval",
+   "name": "visual document retrieval",
+   "train_support": 150
+  },
+  {
+   "code": "visual-question-answering",
+   "name": "visual question answering",
+   "train_support": 3394
+  },
+  {
+   "code": "voice-activity-detection",
+   "name": "voice activity detection",
+   "train_support": 103
+  },
+  {
+   "code": "zero-shot-classification",
+   "name": "zero shot classification",
+   "train_support": 751
+  },
+  {
+   "code": "zero-shot-image-classification",
+   "name": "zero shot image classification",
+   "train_support": 195
+  }
+ ],
+ "weights": {
+  "model.safetensors": {
+   "bytes": 1372136,
+   "sha256": "3e9bacf716dab6efb045a566ab80e9ae71037e7ac72298b902e73b6dca8f421a"
+  },
+  "model.pt": {
+   "bytes": 1374693,
+   "sha256": "67522010a5d4f944a74978e3efff9b4f78ea6dbd0c58ee010e817011c1fe1f00"
+  },
+  "model.onnx": {
+   "bytes": 1375153,
+   "sha256": "e3dce78b34f3dca8f8671783e726c193989beac59431bc4392ab60b28e198853"
+  }
+ }
 }

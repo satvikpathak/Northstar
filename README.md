@@ -20,25 +20,26 @@ CPU. Every number below comes from the committed run files.
 |---|---|---|
 | Predicts | arXiv categories of a project idea (146 labels, multi-label) | Hugging Face task categories a project needs (50 labels) |
 | Data | arXiv metadata snapshot, CC0 (3.22M papers downloaded) | Hugging Face Hub dataset listing (1.19M datasets crawled) |
-| Train / val / test | 1,104,964 / 61,385 / 61,438 papers | 108,188 / 15,229 / 16,140 dataset cards (split by author) |
-| Network | 384 → 1024 → 512 → 146, 997,010 parameters | 384 → 2048 → 50, 895,026 parameters |
-| Training | 28 epochs (best 24), 14.1 min on 32 CPU cores | 58 epochs (best 52), 8.6 min on 12 CPU cores |
-| Test micro-F1 / macro-F1 | **0.6371 / 0.6139** | **0.6608 / 0.5002** |
-| Test precision@1 | 0.7531 | 0.7297 |
-| Primary category in top-3 | 0.8802 | - |
-| Logistic regression, same embeddings (micro-F1) | 0.5849 | 0.5873 |
-| TF-IDF + linear, no neural network (micro-F1) | 0.6281 (full train), 0.6185 (300k subset) | 0.7063 |
+| Train / val / test | 1,104,964 / 61,385 / 61,438 papers | 108,188 / 13,133 / 13,889 dataset cards (split by author) |
+| Network | 384 → 1024 → 512 → 146, 997,010 parameters | 384 → 512 → 256 → 50, 342,834 parameters |
+| Training | 28 epochs (best 24), 14.1 min on 32 CPU cores | 40 epochs (best 34), 1.3 min on 16 CPU cores |
+| Test micro-F1 / macro-F1 | **0.6371 / 0.6139** | **0.6226 / 0.3770** |
+| Test precision@1 | 0.7531 | 0.6965 |
+| Primary category in top-3 (61,044 test papers whose primary is one of the 146 labels) | 0.8802 | - |
+| Logistic regression, same embeddings (micro-F1) | 0.5849 | 0.5667 |
+| TF-IDF + linear, no neural network (micro-F1) | 0.6281 (full train), 0.6185 (300k subset) | 0.6665 |
 
 Model A beats every baseline on micro-F1 (+0.0091 over the full-data TF-IDF model, paired-bootstrap 95% CI
-+0.0073 to +0.0118) and is level with that model on precision@1. On Model B the TF-IDF word model scores higher on
-micro-F1 and precision@1, while our network is better on macro-F1 (rare task types); see the model card.
++0.0073 to +0.0118, computed in notebook 04) and is level with that model on precision@1. On Model B the TF-IDF word
+model scores higher than our network on every test metric (micro-F1, macro-F1, precision@1, precision@3); our network
+beats the logistic regression on the same embeddings. See notebook 03 and the model card.
 
 - Notebooks (executed, with outputs): [01 data](notebooks/01_data_arxiv.ipynb),
   [02 training Model A](notebooks/02_train_research_area_classifier.ipynb),
   [03 Model B](notebooks/03_dataset_task_predictor.ipynb),
   [04 evaluation and error analysis](notebooks/04_evaluation_and_error_analysis.ipynb)
 - Model cards: [Model A](training/runs/research_area/20261216T130918Z/MODEL_CARD.md),
-  [Model B](training/runs/task_types/20261216T123455Z/MODEL_CARD.md)
+  [Model B](training/runs/task_types/20261216T135518Z/MODEL_CARD.md)
 - Data sources and licences: [training/DATA_SOURCES.md](training/DATA_SOURCES.md)
 - Weights (safetensors + ONNX, about 4 MB each): `training/artifacts/`
 - In the app: `POST /api/ml/research-area`, `POST /api/ml/task-types`, the `classify_project` agent tool (Scope

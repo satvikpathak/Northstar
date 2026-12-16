@@ -6,8 +6,9 @@ excerpt, with the "See the full description" suffix removed). Labels = declared 
 training support ("other" dropped).
 
 Leakage control: many authors upload near-identical templated cards (e.g. hundreds of LeRobot recordings),
-so the split is grouped by author namespace (no author appears in two splits) and near-duplicate card
-templates (digits stripped, first 400 chars) are capped per template. Authors are also capped so a single
+and different authors reuse the same card text. Near-duplicate card templates (digits stripped, first 400
+chars) are capped per template, the split is by author (no author in two splits), and any validation or test
+card whose template already occurs in an earlier split is dropped. Authors are also capped so a single
 uploader cannot dominate the training data.
 
 Example:
@@ -111,7 +112,7 @@ def main() -> None:
         for name, pretty, desc in zip(parts, df["pretty"], df["desc"], strict=True)
     ]
 
-    # Group split by author namespace.
+    # Split by author namespace: no author appears in two splits.
     authors = pd.Series(df["author"].unique())
     ah = authors.map(lambda a: stable_hash("author:" + a, args.seed) / 2**64)
     split_of = dict(
@@ -124,6 +125,15 @@ def main() -> None:
         )
     )
     df["split"] = df["author"].map(split_of)
+    # Different authors reuse the same card text (e.g. LeRobot's generated cards). A validation or test card
+    # whose template also occurs in an earlier split would be a near-copy of a seen example, so drop it.
+    seen = set(df.loc[df["split"] == "train", "template"])
+    leak_val = (df["split"] == "val") & df["template"].isin(seen)
+    seen |= set(df.loc[(df["split"] == "val") & ~leak_val, "template"])
+    leak_test = (df["split"] == "test") & df["template"].isin(seen)
+    stats["dropped_val_template_seen_in_train"] = int(leak_val.sum())
+    stats["dropped_test_template_seen_in_train_or_val"] = int(leak_test.sum())
+    df = df[~(leak_val | leak_test)].copy()
 
     train_counts = Counter(c for cats in df.loc[df["split"] == "train", "cats"] for c in cats)
     labels = sorted(c for c, n in train_counts.items() if n >= args.min_train_support and c != "other")
