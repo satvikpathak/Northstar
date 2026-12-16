@@ -156,11 +156,12 @@ async def schedule_milestones(ctx: ToolContext, args: dict[str, Any]) -> ToolOut
         raise ToolError(str(exc)) from exc
     data = result.to_dict()
     ctx.state["schedule"] = data
-    fit = (
-        "fits the deadline"
-        if result.fits_deadline
-        else f"overruns the deadline by {result.overrun_days} days"
-    )
+    if result.fits_deadline:
+        fit = "fits the deadline"
+    elif not result.finishes_before_deadline:
+        fit = f"overruns the deadline by {result.overrun_days} days"
+    else:
+        fit = f"needs {result.required_hours:.0f} h but the team has {result.capacity_hours:.0f} h"
     path = "-".join(result.critical_path)
     summary = f"{len(tasks)} tasks, finishes {data['project_finish']}, {fit}; critical path {path}"
     return ToolOutput(data, summary)
