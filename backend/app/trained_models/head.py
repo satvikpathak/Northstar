@@ -87,7 +87,8 @@ class TrainedHead:
         return 1.0 / (1.0 + np.exp(-np.clip(z, -40, 40)))
 
     def top_k(self, embedding: np.ndarray, k: int) -> list[dict]:
-        """The k most likely labels for one embedding, highest first."""
+        """The k most likely labels for one embedding, highest first. As in evaluation, the top label always
+        counts as predicted; the others only when their probability reaches the threshold."""
         probs = self.probabilities(embedding[None, :])[0]
         order = np.argsort(-probs)[:k]
         return [
@@ -95,7 +96,7 @@ class TrainedHead:
                 "code": self.labels[i]["code"],
                 "name": self.labels[i].get("name", self.labels[i]["code"]),
                 "probability": round(float(probs[i]), 4),
-                "above_threshold": bool(probs[i] >= self.threshold),
+                "above_threshold": bool(rank == 0 or probs[i] >= self.threshold),
             }
-            for i in order
+            for rank, i in enumerate(order)
         ]
