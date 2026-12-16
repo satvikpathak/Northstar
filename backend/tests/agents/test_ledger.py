@@ -119,17 +119,42 @@ async def test_a_completed_call_is_settled_to_its_real_cost(session, project):
     assert row.project_id == project.id and row.run_id is not None and row.model == "claude-opus-5-5"
 
 
-async def test_an_api_error_before_any_output_is_not_charged(session, project):
+def _api_error(kind):
     import anthropic
     import httpx
 
     req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
-    error = anthropic.InternalServerError("overloaded", response=httpx.Response(529, request=req), body=None)
-    runtime = AgentRuntime(client_factory=lambda: FakeAnthropic(error))
+    if kind == "connection":
+        return anthropic.APIConnectionError(request=req)
+    if kind == "timeout":
+        return anthropic.APITimeoutError(request=req)
+    status, cls = {
+        400: (400, anthropic.BadRequestError),
+        401: (401, anthropic.AuthenticationError),
+        429: (429, anthropic.RateLimitError),
+        529: (529, anthropic.InternalServerError),
+        500: (500, anthropic.InternalServerError),
+    }[kind]
+    return cls("error", response=httpx.Response(status, request=req), body=None)
+
+
+@pytest.mark.parametrize("kind", [400, 401, 429])
+async def test_a_definite_rejection_when_opening_is_not_charged(session, project, kind):
+    runtime = AgentRuntime(client_factory=lambda: FakeAnthropic(_api_error(kind)))
     events = [e async for e in runtime.run("mentor", project_id=project.id, task="hi")]
     assert events[-1]["data"]["status"] == "failed"
     (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
     assert row.status == "settled" and row.actual_usd == 0.0
+
+
+@pytest.mark.parametrize("kind", ["connection", "timeout", 500, 529])
+async def test_an_ambiguous_failure_when_opening_keeps_the_reservation(session, project, kind):
+    # A dropped connection, a timeout or a server error may come after the API processed the request.
+    runtime = AgentRuntime(client_factory=lambda: FakeAnthropic(_api_error(kind)))
+    events = [e async for e in runtime.run("mentor", project_id=project.id, task="hi")]
+    assert events[-1]["data"]["status"] == "failed"
+    (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert row.status == "settled" and row.actual_usd == row.reserved_usd > 0.3
 
 
 def test_the_ledger_keeps_no_content():

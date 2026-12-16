@@ -309,9 +309,9 @@ async def llm_message(
             async with llm.message_stream(client, request) as stream:
                 opened = True
                 message = await stream.get_final_message()
-        except llm.API_ERRORS:
-            if not opened:
-                charge = 0.0  # rejected before the stream opened: the API does not bill it
+        except llm.API_ERRORS as exc:
+            if not opened and llm.rejected_unprocessed(exc):
+                charge = 0.0  # refused outright (a 4xx) before the stream opened: nothing is billed
             raise
         usage, cost = call_usage(model, message.usage)
         charge = cost
