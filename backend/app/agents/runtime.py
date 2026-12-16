@@ -367,9 +367,9 @@ class AgentRuntime:
                     response = await stream.get_final_message()
                 latency = int((time.monotonic() - started) * 1000)
                 charge = state.add_usage(response.usage)
-            except llm.API_ERRORS:
-                if not accepted:
-                    charge = 0.0  # rejected when the stream was opened: the API does not bill it
+            except llm.API_ERRORS as exc:
+                if not accepted and llm.rejected_unprocessed(exc):
+                    charge = 0.0  # refused outright (a 4xx) when the stream was opened: nothing is billed
                 raise
             finally:
                 assert entry_id is not None
