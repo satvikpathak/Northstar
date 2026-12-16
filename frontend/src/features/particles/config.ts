@@ -31,6 +31,17 @@ export const PARTICLE_CONFIG = {
     alpha: [0.55, 1] as const,
   },
 
+  /** Grain on the letters at rest: a sparse speckle of lighter pixels that re-rolls a few times a second, so the
+   *  solid word keeps the reference's printed, slightly alive texture. Drawn by the GPU only, no simulation. */
+  shimmer: {
+    /** Share of letter pixels that are a speck at any moment. */
+    density: 0.03,
+    /** How much a speck lightens its pixel (0..1). */
+    strength: 0.5,
+    /** Re-rolls per second (the redraw rate while the engine otherwise sleeps). */
+    fps: 10,
+  },
+
   /** The intro streams (the "tendrils" that pour into the wordmark). */
   streams: {
     /** Travel speed of the first grains along a path, ref px per second (heads reach the letters at ~1.4 s). */
@@ -43,7 +54,7 @@ export const PARTICLE_CONFIG = {
     /** Tendril half-width at the screen edge and at the wordmark end, ref px. The core stays thin (~4 px) for most
      *  of the length and only opens up near the letters (width grows with progress^widthPower). */
     widthEdge: 3.2,
-    widthEnd: 34,
+    widthEnd: 14,
     widthPower: 2.5,
     /** Seconds over which each stream emits its particles. The tail leaves the edge when emission stops. */
     emitWindow: 2.15,
@@ -58,10 +69,11 @@ export const PARTICLE_CONFIG = {
     headFray: 0.2,
     headScatter: 0.04,
     headFade: 0.5,
-    /** Path progress from which a grain leaves the tendril for its own pixel (spreads arriving heads over the
-     *  whole letter block, no knot where the paths end), and how dim it is while it lands. */
-    spreadFrom: 0.72,
-    arriveDim: 0.45,
+    /** Where a grain leaves its tendril for its own pixel: at the point the path first reaches the letter block
+     *  (grown by leaveMargin ref px), plus up to leaveDepth of the rest of the path. The tendrils stay thin and
+     *  bright up to the letters and the letters fill as sparse dots (reference 1.5-2.5 s), instead of a haze. */
+    leaveMargin: 10,
+    leaveDepth: 0.55,
     /** Late radial spikes around the letters: share of grains, start time and window (s), number of spike
      *  directions, and spike length range (ref px). The reference shows them at ~2.8-3.4 s. */
     spikeShare: 0.06,
@@ -75,11 +87,11 @@ export const PARTICLE_CONFIG = {
   physics: {
     /** While the intro pours in: stiff and a little under-damped, so arrivals fan out briefly, then land. */
     intro: { stiffness: 140, damping: 19 },
-    /** After the intro: just under critical damping. A fast stroke heals in 1.27 s (unit test); the reference
+    /** After the intro: just under critical damping. A fast stroke (grains thrown ~140 px) heals in 1.22 s (unit test); the reference
      *  takes ~1.0-1.1 s (cursor leaves the letters at 6.33 s, whole again by ~7.4 s, frames 190-224). */
-    rest: { stiffness: 45, damping: 13 },
+    rest: { stiffness: 52, damping: 14 },
     /** Fraction of the stream speed a particle keeps when it leaves its path and starts springing home. */
-    handoff: 0.4,
+    handoff: 0.15,
     /** Velocity clamp, CSS px per second. */
     maxSpeed: 3200,
     /** Curl-noise wander added to displaced particles (px/s^2 at full displacement). */
@@ -105,17 +117,17 @@ export const PARTICLE_CONFIG = {
   /** The cursor brush. */
   cursor: {
     /** Brush radius as a fraction of viewport width (reference hole: ~35 px of 1242), clamped in CSS px. */
-    radius: 0.028,
-    minRadius: 26,
-    maxRadius: 72,
+    radius: 0.055,
+    minRadius: 40,
+    maxRadius: 120,
     /** Outward push at the brush centre, px/s^2. Strong enough to clear a hole and pile grains on the rim. */
-    push: 5000,
+    push: 9000,
     /** Tangential swirl at the brush centre, px/s^2. */
-    swirl: 900,
+    swirl: 1400,
     /** How strongly grains under the brush pick up the cursor's own velocity (per second). */
-    drag: 0.8,
+    drag: 1.1,
     /** Rim roughness: the hole's radius varies by +- this fraction with position, so it is never a circle. */
-    edgeNoise: 0.3,
+    edgeNoise: 0.45,
     /** The brush follows the cursor's recent path, not one point. */
     trail: {
       /** Seconds a pointer sample keeps pushing. */

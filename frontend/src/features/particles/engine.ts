@@ -130,7 +130,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     drawPoints = new Float32Array(n * 3);
     mask = new Uint8Array(targets.gridW * targets.gridH);
     renderer.setCount(n);
-    streams = buildStreams(viewW, viewH, C.ref.width, C.ref.height, word);
+    streams = buildStreams(viewW, viewH, C.ref.width, C.ref.height, word, 1.5, C.streams.leaveMargin);
 
     const rand = mulberry32(1234);
     const [gaMin, gaMax] = C.grain.alpha;
@@ -309,22 +309,21 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         const lat = (s.lat[i] + wob) * wdt;
         const cx = st.pts[k * 2] + (st.pts[k * 2 + 2] - st.pts[k * 2]) * f;
         const cy = st.pts[k * 2 + 1] + (st.pts[k * 2 + 3] - st.pts[k * 2 + 1]) * f;
-        // Over the last stretch the grain leaves the shared tendril for its own pixel, so arriving heads spread as a
-        // soft speckle over the whole letter block instead of knotting where the paths end.
-        const g = smoothstep(C.streams.spreadFrom, 1, u);
-        const x = cx + st.nrm[k * 2] * lat + (s.tx[i] - st.endX) * g;
-        const y = cy + st.nrm[k * 2 + 1] * lat + (s.ty[i] - st.endY) * g;
+        const x = cx + st.nrm[k * 2] * lat;
+        const y = cy + st.nrm[k * 2 + 1] * lat;
         s.px[i] = x;
         s.py[i] = y;
-        if (u >= 1) {
+        // Each grain leaves the tendril once it reaches the letter block (some a little deeper) and springs to its own
+        // pixel from there, so the tendrils stay thin up to the letters and the letters fill as dots, not a haze.
+        const leave = st.enter + (st.length - st.enter) * C.streams.leaveDepth * ((s.seed[i] * 7.31) % 1);
+        if (u >= 1 || arc >= leave) {
           s.mode[i] = MODE.FREE;
           s.vx[i] = st.tan[k * 2] * s.speed[i] * C.physics.handoff;
           s.vy[i] = st.tan[k * 2 + 1] * s.speed[i] * C.physics.handoff;
         }
         points[o] = x;
         points[o + 1] = y;
-        // Heads arrive dim; the glyph fill builds up as the bodies arrive.
-        points[o + 2] = s.galpha[i] * (1 - C.streams.arriveDim * g);
+        points[o + 2] = s.galpha[i];
         continue;
       }
 
@@ -426,6 +425,12 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       drawPoints[o + 2] = points[o + 2];
     }
     renderer.upload(drawPoints, mask);
+    render();
+  }
+
+  /** Draw what is uploaded. While the engine sleeps, a slow timer calls this alone to re-roll the rest grain. */
+  function render() {
+    const rest = introDone && !docked;
     renderer.draw({
       viewW,
       viewH,
@@ -434,9 +439,15 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       color,
       quadOpacity: docked && dockedReached ? 0 : 1,
       pointOpacity: docked && dockedReached ? dockFade : 1,
+      grainTick: Math.floor((performance.now() / 1000) * C.shimmer.fps) % 997,
+      grainDensity: rest ? C.shimmer.density : 0,
+      grainStrength: C.shimmer.strength,
     });
     needsDraw = false;
   }
+  const shimmerTimer = window.setInterval(() => {
+    if (sleeping && !raf && !destroyed && !docked && introDone && !document.hidden) render();
+  }, 1000 / C.shimmer.fps);
 
   function frame(now: number) {
     raf = 0;
@@ -566,6 +577,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     destroy() {
       destroyed = true;
       if (raf) cancelAnimationFrame(raf);
+      window.clearInterval(shimmerTimer);
       window.clearTimeout(resizeTimer);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerMove);

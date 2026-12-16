@@ -49,16 +49,23 @@ void main() {
 }`;
 
 const QUAD_FS = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 v_uv;
 uniform sampler2D u_text;
 uniform sampler2D u_mask;
 uniform vec2 u_maskScale;
 uniform vec3 u_color;
 uniform float u_opacity;
+uniform float u_tick;
+uniform float u_grain;
+uniform float u_grainStrength;
 out vec4 o;
 void main() {
   float a = texture(u_text, v_uv).a * texture(u_mask, v_uv * u_maskScale).r * u_opacity;
+  // Rest grain: a sparse speckle of lighter device pixels, re-rolled every tick.
+  vec2 p = floor(gl_FragCoord.xy) + vec2(u_tick * 13.0, u_tick * 7.0);
+  float h = fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+  a *= 1.0 - u_grainStrength * step(1.0 - u_grain, h);
   o = vec4(u_color * a, a);
 }`;
 
@@ -91,6 +98,10 @@ export interface FrameParams {
   quadOpacity: number;
   /** Opacity of all grains. */
   pointOpacity: number;
+  /** Rest grain on the letters: tick (changes re-roll the speckle), share of speck pixels (0 = off), strength. */
+  grainTick: number;
+  grainDensity: number;
+  grainStrength: number;
 }
 
 export class Renderer {
@@ -116,7 +127,7 @@ export class Renderer {
     this.pointProg = link(gl, POINT_VS, POINT_FS);
     this.quadProg = link(gl, QUAD_VS, QUAD_FS);
     for (const n of ["u_view", "u_dpr", "u_size", "u_color", "u_opacity"]) this.uni["p" + n] = gl.getUniformLocation(this.pointProg, n);
-    for (const n of ["u_rect", "u_view", "u_text", "u_mask", "u_maskScale", "u_color", "u_opacity"]) this.uni["q" + n] = gl.getUniformLocation(this.quadProg, n);
+    for (const n of ["u_rect", "u_view", "u_text", "u_mask", "u_maskScale", "u_color", "u_opacity", "u_tick", "u_grain", "u_grainStrength"]) this.uni["q" + n] = gl.getUniformLocation(this.quadProg, n);
 
     this.pointBuf = gl.createBuffer()!;
     this.pointVao = gl.createVertexArray()!;
@@ -209,6 +220,9 @@ export class Renderer {
       gl.uniform2f(u.qu_maskScale, ...this.maskScale);
       gl.uniform3f(u.qu_color, ...f.color);
       gl.uniform1f(u.qu_opacity, f.quadOpacity);
+      gl.uniform1f(u.qu_tick, f.grainTick);
+      gl.uniform1f(u.qu_grain, f.grainDensity);
+      gl.uniform1f(u.qu_grainStrength, f.grainStrength);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.textTex);
       gl.uniform1i(u.qu_text, 0);
