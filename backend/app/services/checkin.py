@@ -38,6 +38,7 @@ from app.agents.tools.github import commits_since
 from app.agents.tools.project import today as project_today
 from app.agents.tools.registry import ToolError
 from app.models import AgentConfig, AgentRun, Health, Milestone, Nudge, Project, ProjectStatus, Review, utcnow
+from app.services import spend_ledger
 from app.services.usage_limits import budget_exceeded
 
 log = logging.getLogger(__name__)
@@ -275,6 +276,8 @@ async def llm_message(
     )
     session.add(run)
     session.commit()
+    spend_ledger.record_run_start(session, user_id=user_id, project_id=project.id, run_id=run.id)
+    session.commit()
     usage = TokenUsage()
     cost = 0.0
     request = {
@@ -287,10 +290,31 @@ async def llm_message(
         "thinking": {"type": "adaptive", "display": "summarized"},
         "output_config": {"effort": "low"},
     }
+    bind = session.get_bind()
+    entry_id: int | None = None
+    charge: float | None = None
     try:
-        async with llm.message_stream(client, request) as stream:
-            message = await stream.get_final_message()
+        entry_id, problem = spend_ledger.reserve(
+            bind,
+            model=model,
+            amount=spend_ledger.worst_case_cost(model, request),
+            project_id=project.id,
+            user_id=user_id,
+            run_id=run.id,
+        )
+        if problem is not None:
+            raise ValueError(problem.message)  # the caller falls back to the template text
+        opened = False
+        try:
+            async with llm.message_stream(client, request) as stream:
+                opened = True
+                message = await stream.get_final_message()
+        except llm.API_ERRORS:
+            if not opened:
+                charge = 0.0  # rejected before the stream opened: the API does not bill it
+            raise
         usage, cost = call_usage(model, message.usage)
+        charge = cost
         text = " ".join(b.text for b in message.content if b.type == "text").strip()
         if message.stop_reason not in ("end_turn", "stop_sequence") or not text:
             raise ValueError(f"unusable nudge (stop_reason={message.stop_reason})")
@@ -300,6 +324,8 @@ async def llm_message(
         run.status, run.error = "failed", str(exc)[:500]
         raise
     finally:
+        if entry_id is not None:
+            spend_ledger.settle(bind, entry_id, charge)
         run.input_tokens, run.output_tokens = usage.input_tokens, usage.output_tokens
         run.cache_read_tokens, run.cache_write_tokens = (
             usage.cache_read_input_tokens,

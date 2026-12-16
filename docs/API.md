@@ -16,7 +16,7 @@ A user sees a project if they own it, are a member, or are faculty/admin; otherw
 | POST | /projects | `{title, idea, course?, domain?, team_size?, weekly_hours?, start_date, deadline, github_url?, checklist_id?}` (checklist defaults to the default checklist) | 201 project |
 | GET | /projects/{id} | - | full project + `progress_pct`, `next_milestone`, `owner`, `members`, `checklist{id,slug,name}`, `scope` (latest accepted or latest), `milestones`, `datasets`, `papers`, `latest_review` (newest finished review, else the newest of any status), `nudges` (latest 20), `pending_proposals` |
 | PATCH | /projects/{id} | any editable field | project |
-| DELETE | /projects/{id} | - (owner or admin) | 204, erases everything under the project in one transaction: agent runs (with every delegated child run, at any depth) and their steps, chat messages, nudges, proposals, reviews, submissions and their uploaded files, milestones, datasets, papers, scope versions and members. Rows of other projects that pointed at a deleted run keep their content and lose the link (`run_id` null) |
+| DELETE | /projects/{id} | - (owner or admin) | 204, erases everything under the project in one transaction: agent runs (with every delegated child run, at any depth) and their steps, chat messages, nudges, proposals, reviews, submissions and their uploaded files, milestones, datasets, papers, scope versions and members. Rows of other projects that pointed at a deleted run keep their content and lose the link (`run_id` null). The content-free spend ledger is kept, so deleting a project does not reset the daily caps |
 | POST | /projects/{id}/members | `{email}` (owner or staff; user must exist) | 201 user |
 | DELETE | /projects/{id}/members/{user_id} | - (owner/staff, or yourself to leave) | 204 |
 
@@ -78,16 +78,33 @@ opening the stream:
 
 - the model spend today across every project and user (the daily budget of the one API key), against
   `MAX_DAILY_COST_USD_GLOBAL` (default 3.0);
-- the project's model spend today: the sum of `agent_run.cost_usd` since 00:00 UTC, against
-  `MAX_DAILY_COST_USD_PER_PROJECT` (default 5.0);
+- the project's model spend today, against `MAX_DAILY_COST_USD_PER_PROJECT` (default 5.0);
 - the user's agent runs started in the last hour (top-level runs; delegated child runs do not count), against
   `MAX_RUNS_PER_HOUR_PER_USER` (default 30).
 
-A value of 0 or less turns a cap off. The two spend caps are checked again before every model call inside a
-run (delegated runs included): once one is used up, the run stops with status `failed` and that message, so a
-run can end above a cap by at most the cost of one model call. The scheduled weekly check-in uses the template
-text instead of the model when the global or the project's daily budget is used up. With the defaults the
-global cap (3.0) is below the project cap (5.0), so the global cap is the one a single busy project meets first.
+A value of 0 or less turns a cap off. All three read the spend ledger (`model_call_ledger`), not `agent_run`:
+
+- Every model call (agent turns and the check-in nudge) first reserves its worst-case cost: the request size
+  estimated at 3 characters per token at the cache-write price, plus `max_tokens` output (64,000 for the
+  agents, so at least $1.28 per Opus 5.5 call). The check and the reservation run in one short transaction
+  under a lock (a process lock, plus `pg_advisory_xact_lock` on Postgres or `BEGIN IMMEDIATE` on a SQLite
+  file), so concurrent runs are admitted one call at a time and never pass a cap together. A call that would
+  pass a cap is not sent: the run stops with status `failed` and the cap's message (the check-in falls back
+  to its template text).
+- After the call the row is settled to the real cost. A call cut off before it reports usage (client
+  disconnect, cancel, an error after output began) keeps its reservation as its charge. A call the API
+  rejected before any output (HTTP error or network failure when opening the stream) is charged $0. A call a
+  refusal fallback re-ran can settle above its reservation, the one way a cap can be passed (by that call).
+- Spend is dated when each call is sent, so a run that crosses 00:00 UTC pays into the new day.
+- Ledger rows hold no content (time, kind, model, amounts, and plain user, project and run ids without
+  foreign keys), so deleting a project or run never resets the caps. Account deletion must null their
+  `user_id` (`services/spend_ledger.py: forget_user`); the rest is non-personal accounting of the API key.
+
+Because a reservation is the worst case, a cap admits a new call only while spend + that call's worst case
+fits: with the defaults, new agent calls stop once roughly $1.40 to $1.70 of the $3.00 global budget is spent
+(the reservation grows with the conversation). With the
+defaults the global cap is below the project cap, so the global cap is the one a single busy project meets
+first.
 
 ## Admin  (lane B)
 | GET | /admin/agents | (faculty/admin) | agent configs |

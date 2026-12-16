@@ -86,7 +86,8 @@ specialist's events can be told apart from the mentor's in the same stream.
 
 `user` · `project` (+ `project_member`) · `scope_version` · `dataset_candidate` · `paper` · `milestone` ·
 `checklist` (items as JSON) · `submission` · `review` (per-item results as JSON) · `proposal` ·
-`agent_config` · `agent_run` · `agent_step` · `chat_message` · `nudge`.
+`agent_config` · `agent_run` · `agent_step` · `chat_message` · `nudge` · `model_call_ledger` (content-free spend
+accounting that the cost caps read; kept when a project is deleted, see API.md).
 
 ## Autonomy
 

@@ -27,7 +27,7 @@ from app.agents.tools.project import project_state, resolve_checklist
 from app.agents.tools.registry import ToolContext, ToolError, get_tool, tool_definitions, validate_input
 from app.db import engine
 from app.models import AgentConfig, AgentRun, AgentStep, Project, Review, Submission, utcnow
-from app.services.usage_limits import budget_exceeded, global_budget_exceeded
+from app.services import spend_ledger
 
 log = logging.getLogger(__name__)
 
@@ -233,6 +233,9 @@ class AgentRuntime:
         db.commit()
         db.refresh(run)
         assert run.id is not None
+        if parent_run_id is None:  # the hourly run limit counts top-level runs, from the ledger
+            spend_ledger.record_run_start(db, user_id=user_id, project_id=project_id, run_id=run.id)
+            db.commit()
         state = _RunState(db=db, run=run, agent=agent_key)
 
         loop = None
@@ -314,15 +317,6 @@ class AgentRuntime:
         all_text: list[str] = []
 
         for turn in range(cfg.max_steps):
-            # The daily spend caps are checked before every model call, not only when a run starts, so a long
-            # run (or a delegated specialist) stops once the budget is used up instead of running past it.
-            problem = (
-                budget_exceeded(ctx.session, ctx.project.id)
-                if ctx.project is not None and ctx.project.id is not None
-                else global_budget_exceeded(ctx.session)
-            )
-            if problem is not None:
-                raise _RunFailed(problem.message)
             request: dict[str, Any] = {
                 "model": cfg.model,
                 "max_tokens": MAX_TOKENS,
@@ -340,22 +334,46 @@ class AgentRuntime:
                 request["tools"] = tools
             thinking_parts: list[str] = []
             text_parts: list[str] = []
-            started = time.monotonic()
-            async with llm.message_stream(client, request) as stream:
-                async for event in stream:
-                    if event.type == "text":
-                        text_parts.append(event.text)
-                        yield state.event("text", {"delta": event.text})
-                    elif (
-                        event.type == "content_block_delta"
-                        and getattr(event.delta, "type", "") == "thinking_delta"
-                    ):
-                        thinking_parts.append(event.delta.thinking)
-                        yield state.event("thinking", {"text": event.delta.thinking})
-                response = await stream.get_final_message()
-            latency = int((time.monotonic() - started) * 1000)
-
-            state.add_usage(response.usage)
+            # Every model call reserves its worst-case cost first (daily caps, checked under a lock so
+            # concurrent runs cannot overshoot together) and settles to its real cost afterwards. A call that
+            # never reports usage (client disconnect, cancel, failure mid-stream) keeps the reservation.
+            bind = ctx.session.get_bind()
+            entry_id, problem = spend_ledger.reserve(
+                bind,
+                model=cfg.model,
+                amount=spend_ledger.worst_case_cost(cfg.model, request),
+                project_id=ctx.project.id if ctx.project is not None else None,
+                user_id=state.run.user_id,
+                run_id=state.run.id,
+            )
+            if problem is not None:
+                raise _RunFailed(problem.message)
+            charge: float | None = None
+            output_began = False
+            try:
+                started = time.monotonic()
+                async with llm.message_stream(client, request) as stream:
+                    async for event in stream:
+                        output_began = True
+                        if event.type == "text":
+                            text_parts.append(event.text)
+                            yield state.event("text", {"delta": event.text})
+                        elif (
+                            event.type == "content_block_delta"
+                            and getattr(event.delta, "type", "") == "thinking_delta"
+                        ):
+                            thinking_parts.append(event.delta.thinking)
+                            yield state.event("thinking", {"text": event.delta.thinking})
+                    response = await stream.get_final_message()
+                latency = int((time.monotonic() - started) * 1000)
+                charge = state.add_usage(response.usage)
+            except llm.API_ERRORS:
+                if not output_began:
+                    charge = 0.0  # rejected before any output: the API does not bill it
+                raise
+            finally:
+                assert entry_id is not None
+                spend_ledger.settle(bind, entry_id, charge)
             if thinking_parts:
                 state.step("thinking", {"text": "".join(thinking_parts)}, latency_ms=latency)
             turn_text = "".join(text_parts) or "".join(b.text for b in response.content if b.type == "text")
@@ -699,7 +717,8 @@ class _RunState:
         self.db.refresh(row)
         return row
 
-    def add_usage(self, usage: Any) -> None:
+    def add_usage(self, usage: Any) -> float:
+        """Add one model call's usage to the run; returns that call's cost in USD (unrounded)."""
         tokens, cost = call_usage(self.run.model, usage)
         self.usage.add(tokens)
         self.cost += cost
@@ -710,6 +729,7 @@ class _RunState:
         self.run.cost_usd = round(self.cost, 6)
         self.db.add(self.run)
         self.db.commit()
+        return cost
 
     def finish(self, status: str, final_text: str = "", error: str | None = None) -> None:
         if self.run.status != "running":
