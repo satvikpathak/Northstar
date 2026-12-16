@@ -1,0 +1,27 @@
+{
+ "name": "task_types_tfidf",
+ "data": "/data/processed/hf_tasks",
+ "runs": "training/runs",
+ "train_subset": 0,
+ "max_features": 200000,
+ "alpha": 2e-06,
+ "jobs": 4,
+ "seed": 13,
+ "primary_column": "",
+ "model": "TfidfVectorizer(1-2 grams, sublinear_tf) + OneVsRest SGDClassifier(log_loss)",
+ "train_rows_used": 108188,
+ "val_rows": 15229,
+ "test_rows": 16140,
+ "n_labels": 50,
+ "started_utc": "2026-12-16T11:52:04.838071+00:00",
+ "hardware": {
+  "machine": "x86_64",
+  "cpus_visible": 96,
+  "python": "3.12.16",
+  "cpu_model": "AMD EPYC 9655 96-Core Processor",
+  "host_mem_total": "396007648 kB",
+  "torch": "2.15.0+cpu",
+  "torch_threads": 96,
+  "cuda": false
+ }
+}
