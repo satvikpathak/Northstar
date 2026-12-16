@@ -68,6 +68,7 @@ const KNOWN = new Set([
   "usage",
   "run_finished",
   "error",
+  "fallback",
 ]);
 
 /** Convert a raw SSE event into a typed AgentEvent; unknown types are dropped. */
