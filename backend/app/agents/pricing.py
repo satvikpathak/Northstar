@@ -35,6 +35,14 @@ PRICES: dict[str, Price] = {
 
 ALLOWED_MODELS: tuple[str, ...] = tuple(PRICES)
 
+# Models that server-side refusal fallback can route to. They cannot be picked on the Admin page; they are
+# priced so that a turn a fallback model served is still costed. Cache reads at the standard 0.1x of input.
+FALLBACK_PRICES: dict[str, Price] = {
+    "claude-opus-5": Price(input=5.00, output=25.00, cache_read=0.50),
+    "claude-opus-4-8": Price(input=5.00, output=25.00, cache_read=0.50),
+    "claude-sonnet-5": Price(input=2.00, output=10.00, cache_read=0.20),
+}
+
 
 @dataclass
 class TokenUsage:
@@ -55,16 +63,50 @@ class TokenUsage:
         self.cache_creation_input_tokens += int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
 
 
-def cost_usd(model: str, usage: TokenUsage) -> float:
-    """Cost of ``usage`` on ``model`` in USD. Unknown models cost 0 and log a warning."""
-    price = PRICES.get(model)
+def _raw_cost(model: str, usage: TokenUsage) -> float:
+    price = PRICES.get(model) or FALLBACK_PRICES.get(model)
     if price is None:
         log.warning("No price known for model %r; recording cost 0", model)
         return 0.0
-    total = (
+    return (
         usage.input_tokens * price.input
         + usage.output_tokens * price.output
         + usage.cache_read_input_tokens * price.cache_read
         + usage.cache_creation_input_tokens * price.cache_write
     ) / 1_000_000
-    return round(total, 6)
+
+
+def cost_usd(model: str, usage: TokenUsage) -> float:
+    """Cost of ``usage`` on ``model`` in USD. Unknown models cost 0 and log a warning."""
+    return round(_raw_cost(model, usage), 6)
+
+
+def call_usage(requested_model: str, usage: Any) -> tuple[TokenUsage, float]:
+    """Tokens and unrounded USD cost of one model call.
+
+    When a fallback model served the call, ``usage.iterations`` has one entry per attempt (the declined
+    ones as ``message``, the serving one as ``fallback_message``) and the top-level fields cover only the
+    serving attempt, so each attempt is counted at its own model's price. This counts a declined attempt
+    even in refusal categories that are not billed before output, so it can overstate, never understate.
+    """
+    iterations = list(getattr(usage, "iterations", None) or [])
+    if any(getattr(entry, "type", None) == "fallback_message" for entry in iterations):
+        total = TokenUsage()
+        cost = 0.0
+        for entry in iterations:
+            if getattr(entry, "type", None) not in ("message", "fallback_message"):
+                continue
+            part = TokenUsage()
+            part.add(entry)
+            total.add(entry)
+            model = getattr(entry, "model", None) or requested_model
+            if model not in PRICES and model not in FALLBACK_PRICES:
+                # Default routing may pick a model this table does not list yet. Never cost it at $0
+                # (that would hide spend from the daily budget): use the requested model's price.
+                log.warning("No price known for fallback model %r; costing it as %r", model, requested_model)
+                model = requested_model
+            cost += _raw_cost(model, part)
+        return total, cost
+    part = TokenUsage()
+    part.add(usage)
+    return part, _raw_cost(requested_model, part)

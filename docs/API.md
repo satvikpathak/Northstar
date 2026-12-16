@@ -1,7 +1,7 @@
 # ProjectPilot - REST API contract
 
 Base path `/api`. JSON everywhere. Auth: `Authorization: Bearer <jwt>` (from `/api/auth/login` or `/register`).
-Errors: `{"detail": "..."}` with 400/401/403/404/409/413/415/422 (422 from body validation carries FastAPI's list of errors). Dates are ISO `YYYY-MM-DD`, timestamps ISO 8601 UTC.
+Errors: `{"detail": "..."}` with 400/401/403/404/409/413/415/422/429 (422 from body validation carries FastAPI's list of errors; 429 is the agent cost and abuse guard below). Dates are ISO `YYYY-MM-DD`, timestamps ISO 8601 UTC.
 A user sees a project if they own it, are a member, or are faculty/admin; otherwise 404.
 
 ## Auth  (lane A)
@@ -16,7 +16,7 @@ A user sees a project if they own it, are a member, or are faculty/admin; otherw
 | POST | /projects | `{title, idea, course?, domain?, team_size?, weekly_hours?, start_date, deadline, github_url?, checklist_id?}` (checklist defaults to the default checklist) | 201 project |
 | GET | /projects/{id} | - | full project + `progress_pct`, `next_milestone`, `owner`, `members`, `checklist{id,slug,name}`, `scope` (latest accepted or latest), `milestones`, `datasets`, `papers`, `latest_review` (newest finished review, else the newest of any status), `nudges` (latest 20), `pending_proposals` |
 | PATCH | /projects/{id} | any editable field | project |
-| DELETE | /projects/{id} | - (owner or admin) | 204, deletes everything under the project |
+| DELETE | /projects/{id} | - (owner or admin) | 204, erases everything under the project in one transaction: agent runs (with every delegated child run, at any depth) and their steps, chat messages, nudges, proposals, reviews, submissions and their uploaded files, milestones, datasets, papers, scope versions and members. Rows of other projects that pointed at a deleted run keep their content and lose the link (`run_id` null) |
 | POST | /projects/{id}/members | `{email}` (owner or staff; user must exist) | 201 user |
 | DELETE | /projects/{id}/members/{user_id} | - (owner/staff, or yourself to leave) | 204 |
 
@@ -66,18 +66,33 @@ Item: `{id, title, description, stage: proposal|midterm|final|any, weight: numbe
 | GET | /projects/{id}/chat | - | chat history |
 | POST | /projects/{id}/agents/{agent}/run | `{task}` (scope/datasets/planner) | `text/event-stream` |
 | POST | /projects/{id}/submissions/{sid}/review | `{checklist_id?}` | `text/event-stream` (reviewer) |
-| POST | /projects/{id}/checkin | - | nudge (runs the autonomous check-in now) |
+| POST | /projects/{id}/checkin | - | nudge (runs the autonomous check-in now; the cost guard applies only when a model key is configured) |
 | GET | /projects/{id}/runs | - | runs with totals |
 | GET | /runs/{run_id} | - | run + steps (trace) |
 
-## Admin  (lane A)
-| GET | /admin/agents | - | agent configs |
+### Cost and abuse guard (429)
+
+Before any agent run starts (chat, `/agents/{agent}/run`, a review, and a check-in that uses the model), the
+server checks two caps and answers `429 {"detail": "..."}` with a `Retry-After` header (seconds) instead of
+opening the stream:
+
+- the project's model spend today: the sum of `agent_run.cost_usd` since 00:00 UTC, against
+  `MAX_DAILY_COST_USD_PER_PROJECT` (default 5.0);
+- the user's agent runs started in the last hour (top-level runs; delegated child runs do not count), against
+  `MAX_RUNS_PER_HOUR_PER_USER` (default 30).
+
+A value of 0 or less turns a cap off. The check runs before a run starts, so a run already going can end
+above the cap. The scheduled weekly check-in uses the template text instead of the model when the project's
+daily budget is used up.
+
+## Admin  (lane B)
+| GET | /admin/agents | (faculty/admin) | agent configs |
 | PUT | /admin/agents/{key} | `{system_prompt?, model?, effort?, tools?, max_steps?, enabled?}` (faculty/admin) | config |
 | POST | /admin/agents/{key}/reset | (admin) | config restored from seeds/agents.yaml |
-| GET | /admin/tools | - | `[{name, description, requires_approval}]` (lane B exposes `app/agents/tools/registry.py: list_tools()`) |
+| GET | /admin/tools | (faculty/admin) | `[{name, description, requires_approval, input_schema}]` sorted by name (`app/agents/tools/registry.py: list_tools()`) |
 | GET | /faculty/overview | (faculty/admin) | all projects with health, progress, last review score, runs cost |
 | GET | /projects/{id}/nudges | `?unread=true` | list (newest first); PATCH /projects/{id}/nudges/{nid} `{read}` |
-| GET | /stats/usage | (admin) | tokens and cost by agent and day |
+| GET | /stats/usage | `?days=30` (1-366) (faculty/admin) | tokens and cost by agent and day |
 
 ## Lane A notes (behaviour the UI can rely on)
 
