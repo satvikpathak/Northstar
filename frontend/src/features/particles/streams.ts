@@ -35,6 +35,8 @@ export interface Stream {
   /** End point, CSS px. */
   endX: number;
   endY: number;
+  /** Arc length at which the path first enters the letter block (grown by the margin), CSS px. */
+  enter: number;
 }
 
 function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
@@ -43,9 +45,10 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
   return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 }
 
-export function buildStreams(vw: number, vh: number, refW: number, refH: number, word: Box, step = 1.5): Stream[] {
+export function buildStreams(vw: number, vh: number, refW: number, refH: number, word: Box, step = 1.5, enterMargin = 10): Stream[] {
   const sx = vw / refW;
   const sy = vh / refH;
+  const margin = enterMargin * Math.min(sx, sy);
   const cx = (word.left + word.right) / 2;
   const cy = (word.top + word.bottom) / 2;
   const insetX = (word.right - word.left) * 0.18;
@@ -107,6 +110,15 @@ export function buildStreams(vw: number, vh: number, refW: number, refH: number,
       nrm[i * 2] = -ty;
       nrm[i * 2 + 1] = tx;
     }
-    return { pts: ptsArr, nrm, tan, length: (n - 1) * step, step, endX: ex, endY: ey };
+    let enter = (n - 1) * step;
+    for (let i = 0; i < n; i++) {
+      const px = ptsArr[i * 2];
+      const py = ptsArr[i * 2 + 1];
+      if (px > word.left - margin && px < word.right + margin && py > word.top - margin && py < word.bottom + margin) {
+        enter = i * step;
+        break;
+      }
+    }
+    return { pts: ptsArr, nrm, tan, length: (n - 1) * step, step, endX: ex, endY: ey, enter };
   });
 }
