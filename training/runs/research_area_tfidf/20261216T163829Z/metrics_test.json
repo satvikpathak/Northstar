@@ -1043,7 +1043,7 @@
   }
  ],
  "split": "test",
- "feature_seconds": 164.8,
- "fit_seconds": 94.9,
+ "feature_seconds": 163.6,
+ "fit_seconds": 49.2,
  "vocabulary_size": 200000
 }

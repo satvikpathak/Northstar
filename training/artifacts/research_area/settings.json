@@ -1,0 +1,17 @@
+{
+ "lowercase": true,
+ "strip_accents": "unicode",
+ "token_pattern": "(?u)\\b\\w\\w+\\b",
+ "ngram_range": [
+  1,
+  2
+ ],
+ "min_df": 3,
+ "sublinear_tf": true,
+ "norm": "l2",
+ "smooth_idf": true,
+ "max_features": 200000,
+ "vocabulary_size": 200000,
+ "fitted_on": "/data/processed/arxiv/train.parquet",
+ "seconds": 408.1
+}
