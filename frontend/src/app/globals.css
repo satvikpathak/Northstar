@@ -62,9 +62,9 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-funnel), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
-  --font-display: var(--font-figtree), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-figtree), var(--font-funnel), ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -243,7 +243,7 @@
   @apply text-[11px] font-medium tracking-[0.02em] text-muted-foreground;
 }
 @utility font-display-tight {
-  font-family: var(--font-figtree), var(--font-geist-sans), ui-sans-serif, sans-serif;
+  font-family: var(--font-figtree), var(--font-funnel), ui-sans-serif, sans-serif;
   font-weight: 900;
   letter-spacing: -0.045em;
   line-height: 0.78;
