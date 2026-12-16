@@ -14,7 +14,7 @@ A user sees a project if they own it, are a member, or are faculty/admin; otherw
 ## Projects  (lane A)
 | GET | /projects | - | list of project summaries `{id,owner_id,title,course,status,health,start_date,deadline,progress_pct,next_milestone{id,key,title,due_date,status},open_nudges}`, ordered by deadline |
 | POST | /projects | `{title, idea, course?, domain?, team_size?, weekly_hours?, start_date, deadline, github_url?, checklist_id?}` (checklist defaults to the default checklist) | 201 project |
-| GET | /projects/{id} | - | full project + `progress_pct`, `next_milestone`, `owner`, `members`, `checklist{id,slug,name}`, `scope` (latest accepted or latest), `milestones`, `datasets`, `papers`, `latest_review` (newest finished), `nudges` (latest 20), `pending_proposals` |
+| GET | /projects/{id} | - | full project + `progress_pct`, `next_milestone`, `owner`, `members`, `checklist{id,slug,name}`, `scope` (latest accepted or latest), `milestones`, `datasets`, `papers`, `latest_review` (newest finished review, else the newest of any status), `nudges` (latest 20), `pending_proposals` |
 | PATCH | /projects/{id} | any editable field | project |
 | DELETE | /projects/{id} | - (owner or admin) | 204, deletes everything under the project |
 | POST | /projects/{id}/members | `{email}` (owner or staff; user must exist) | 201 user |
@@ -55,7 +55,7 @@ Payloads (written by lane B tools, applied by lane A `app/services/proposals.py:
 Item: `{id, title, description, stage: proposal|midterm|final|any, weight: number, evidence: string}`.
 
 ## Submissions and reviews  (lane A stores; lane B runs the reviewer)
-| POST | /projects/{id}/submissions | multipart: `kind` (pdf/github/text/url), `title?`, `stage?`, `milestone_id?`, `file?`, `url?`, `text?` | 201 submission with `text` (PDF text extracted with pypdf); 413 too large, 415 not a PDF |
+| POST | /projects/{id}/submissions | multipart: `kind` (pdf/github/text/url), `title?`, `stage?`, `milestone_id?`, `file?`, `url?`, `text?` | 201 submission with `text` (PDF text extracted with pypdf); 413 too large, 415 not a PDF; a form field over 1 MB is rejected with 400 by the multipart parser |
 | GET | /projects/{id}/submissions | - | list (newest first, `text_preview` instead of `text`) |
 | GET | /projects/{id}/submissions/{sid} | - | submission with full `text` |
 | GET | /projects/{id}/reviews | `?submission_id=` | list (newest first) |

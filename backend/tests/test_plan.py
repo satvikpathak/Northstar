@@ -60,6 +60,7 @@ def test_patch_milestone_validation_and_access(
     assert client.patch(url, json={"status": "finished"}, headers=student.headers).status_code == 422
     assert client.patch(url, json={"due_date": "2026-01-01"}, headers=student.headers).status_code == 422
     assert client.patch(url, json={"title": None}, headers=student.headers).status_code == 422
+    assert client.patch(url, json={"title": "   "}, headers=student.headers).status_code == 422
     assert client.patch(url, json={"status": "done"}, headers=other_student.headers).status_code == 404
 
     other = make_project(other_student, "Other")
