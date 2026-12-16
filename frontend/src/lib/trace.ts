@@ -6,6 +6,7 @@
  * `delegate` opens a child (keyed by child_run_id), the child's `run_finished` closes it.
  */
 import type { AgentEvent, AgentRun, AgentStep, RunStatus } from "./types";
+import { parseTimestamp } from "./utils";
 
 export type TraceItem =
   | { kind: "thinking"; id: string; text: string }
@@ -200,11 +201,13 @@ export class TraceBuilder {
 }
 
 function findTool(node: RunNode, stepId: string, tool: string) {
-  for (let i = node.items.length - 1; i >= 0; i--) {
-    const it = node.items[i];
-    if (it.kind === "tool" && !it.result && (it.stepId === stepId || it.tool === tool)) return it;
+  const open = node.items.filter((i): i is Extract<TraceItem, { kind: "tool" }> => i.kind === "tool" && !i.result);
+  if (stepId) {
+    const exact = open.find((i) => i.stepId === stepId);
+    if (exact) return exact;
   }
-  return undefined;
+  // No usable id: pair with the oldest unanswered call to the same tool.
+  return open.find((i) => i.tool === tool);
 }
 
 /** Build a RunNode from a persisted run + its steps (GET /runs/{id}). */
@@ -217,8 +220,8 @@ export function runFromSteps(run: AgentRun, steps: AgentStep[]): RunNode {
     items: [],
     usage: { input_tokens: run.input_tokens, output_tokens: run.output_tokens, cost_usd: run.cost_usd },
     finalText: run.final_text,
-    startedAt: new Date(run.started_at).getTime(),
-    finishedAt: run.finished_at ? new Date(run.finished_at).getTime() : null,
+    startedAt: parseTimestamp(run.started_at).getTime(),
+    finishedAt: run.finished_at ? parseTimestamp(run.finished_at).getTime() : null,
   };
   const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : JSON.stringify(v));
   for (const s of [...steps].sort((a, b) => a.idx - b.idx)) {
@@ -238,7 +241,7 @@ export function runFromSteps(run: AgentRun, steps: AgentStep[]): RunNode {
           stepId: str(p.step_id ?? s.id),
           tool: s.tool ?? str(p.tool),
           input: (p.input as Record<string, unknown>) ?? {},
-          startedAt: new Date(s.created_at).getTime(),
+          startedAt: parseTimestamp(s.created_at).getTime(),
         });
         break;
       case "tool_result": {

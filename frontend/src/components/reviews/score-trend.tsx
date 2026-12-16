@@ -2,13 +2,13 @@
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Review } from "@/lib/types";
-import { formatShortDate } from "@/lib/utils";
+import { formatShortDate, parseTimestamp, toISODate } from "@/lib/utils";
 
 export function ScoreTrend({ reviews }: { reviews: Review[] }) {
   const data = [...reviews]
     .filter((r) => r.status === "done")
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .map((r) => ({ date: formatShortDate(r.created_at.slice(0, 10)), score: Math.round(r.overall_score), verdict: r.verdict }));
+    .map((r) => ({ date: formatShortDate(toISODate(parseTimestamp(r.created_at))), score: Math.round(r.overall_score), verdict: r.verdict }));
   return (
     <div className="h-48 w-full" role="img" aria-label={`Review score trend: ${data.map((d) => `${d.date} ${d.score}`).join(", ")}`}>
       <ResponsiveContainer width="100%" height="100%">

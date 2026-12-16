@@ -11,9 +11,14 @@ export interface RawSSEEvent {
  */
 export class SSEParser {
   private buffer = "";
+  private pendingCR = false;
 
   push(chunk: string): RawSSEEvent[] {
-    this.buffer += chunk.replace(/\r\n?/g, "\n");
+    let text = (this.pendingCR ? "\r" : "") + chunk;
+    // A CRLF may be split across chunks: hold a trailing CR until the next chunk arrives.
+    this.pendingCR = text.endsWith("\r");
+    if (this.pendingCR) text = text.slice(0, -1);
+    this.buffer += text.replace(/\r\n?/g, "\n");
     const out: RawSSEEvent[] = [];
     let idx: number;
     while ((idx = this.buffer.indexOf("\n\n")) !== -1) {
@@ -26,6 +31,8 @@ export class SSEParser {
   }
 
   flush(): RawSSEEvent[] {
+    if (this.pendingCR) this.buffer += "\n";
+    this.pendingCR = false;
     const rest = this.buffer.trim();
     this.buffer = "";
     if (!rest) return [];
@@ -46,7 +53,7 @@ function parseBlock(block: string): RawSSEEvent | null {
     if (field === "event") event = value;
     else if (field === "data") data.push(value);
   }
-  if (!data.length && event === "message") return null;
+  if (!data.length) return null;
   return { event, data: data.join("\n") };
 }
 

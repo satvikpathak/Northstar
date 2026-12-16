@@ -66,6 +66,7 @@ export default function ReviewsPage() {
   const reviews = useQuery({ queryKey: qk.reviews(id), queryFn: () => api.reviews.list(id) });
   const submissions = useQuery({ queryKey: qk.submissions(id), queryFn: () => api.submissions.list(id) });
   const [uploading, setUploading] = React.useState(false);
+  const submittedRef = React.useRef<number | null>(null);
 
   const runner = useRunAgent(id, {
     onDone: async (s) => {
@@ -74,8 +75,12 @@ export default function ReviewsPage() {
       try {
         const list = await qc.fetchQuery({ queryKey: qk.reviews(id), queryFn: () => api.reviews.list(id), staleTime: 0 });
         const runId = s.root?.runId;
-        const match = list.find((r) => runId != null && r.run_id === runId) ?? [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+        const sid = submittedRef.current;
+        const match =
+          list.find((r) => runId != null && r.run_id === runId) ??
+          [...list].filter((r) => sid != null && r.submission_id === sid).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
         if (match) router.push(`/projects/${id}/reviews/${match.id}`);
+        else toast.warning("The reviewer finished without saving a report", { description: "Open the trace to see what happened." });
       } catch {
         /* the history list below still refreshes */
       }
@@ -86,6 +91,7 @@ export default function ReviewsPage() {
     setUploading(true);
     try {
       const sub = await api.submissions.create(id, input);
+      submittedRef.current = sub.id;
       qc.invalidateQueries({ queryKey: qk.submissions(id) });
       runner.start("reviewer", `Review "${sub.title || `submission #${sub.id}`}"`, (signal) => api.agents.review(id, sub.id, checklistId, signal));
     } catch (err) {

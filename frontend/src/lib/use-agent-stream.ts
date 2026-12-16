@@ -37,6 +37,8 @@ export function useAgentStream(opts: { onEvent?: (ev: AgentEvent) => void; onDon
     let error: string | null = null;
     let frame = 0;
     const publish = (status: StreamStatus) => {
+      // A run replaced by a newer start() must not overwrite the newer run's state.
+      if (abortRef.current !== controller) return null;
       const next: AgentStreamState = { status, root: snapshot(builder.root), usage: builder.totalUsage(), error, proposals: [...proposals] };
       setState(next);
       return next;
@@ -60,7 +62,18 @@ export function useAgentStream(opts: { onEvent?: (ev: AgentEvent) => void; onDon
           });
         }
       }
-      if (builder.root.status === "running" || builder.root.status === "pending") builder.close(final === "error" ? "failed" : "done");
+      if (controller.signal.aborted) {
+        final = "aborted";
+        builder.close("failed");
+      } else if (builder.root.status === "running" || builder.root.status === "pending") {
+        // The stream ended without the root's run_finished: treat as a failure, not success.
+        builder.close("failed");
+        final = "error";
+        error = error ?? "The connection closed before the run finished.";
+      } else if (builder.root.status !== "done" && final !== "error") {
+        final = "error";
+        error = error ?? `The run ended with status "${builder.root.status}".`;
+      }
     } catch (err) {
       if (controller.signal.aborted) {
         final = "aborted";
@@ -74,7 +87,8 @@ export function useAgentStream(opts: { onEvent?: (ev: AgentEvent) => void; onDon
       if (frame) cancelAnimationFrame(frame);
     }
     const done = publish(final);
-    if (abortRef.current === controller) abortRef.current = null;
+    if (!done) return null;
+    abortRef.current = null;
     optsRef.current.onDone?.(done);
     return done;
   }, []);
@@ -82,6 +96,7 @@ export function useAgentStream(opts: { onEvent?: (ev: AgentEvent) => void; onDon
   const abort = React.useCallback(() => abortRef.current?.abort(), []);
   const reset = React.useCallback(() => {
     abortRef.current?.abort();
+    abortRef.current = null;
     setState({ status: "idle", root: null, usage: ZERO, error: null, proposals: [] });
   }, []);
 

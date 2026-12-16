@@ -228,7 +228,7 @@ export default function AdminChecklistsPage() {
 
   const save = useMutation({
     mutationFn: (d: Draft) => (d.id === null ? api.checklists.create(toInput(d)) : api.checklists.update(d.id, toInput(d))),
-    onSuccess: (saved) => {
+    onSuccess: (saved, submitted) => {
       qc.invalidateQueries({ queryKey: qk.checklists });
       qc.setQueryData<Checklist[]>(qk.checklists, (prev) => {
         if (!prev) return [saved];
@@ -236,7 +236,8 @@ export default function AdminChecklistsPage() {
       });
       const d = fromChecklist(saved);
       setSelected(saved.id);
-      setDraft(d);
+      // Keep edits made while the request was in flight (but adopt the new id so the next save updates).
+      setDraft((cur) => (cur === submitted || !cur ? d : { ...cur, id: saved.id }));
       setBase(d);
       setShowErrors(false);
       toast.success("Checklist saved", { description: "New reviews use the updated items and weights." });
