@@ -143,8 +143,8 @@ export const PARTICLE_CONFIG = {
   dock: {
     /** The dock is scrubbed by the scroll position: progress 0 = the big word, 1 = the small logo (the page decides
      *  how many px of scroll that is). Grains move as one word (scale + translate of their homes, no shear). */
-    /** Per-grain lead by horizontal position, fraction of the progress. 0: one uniform scale + translate (any lead
-     *  shears the word). */
+    /** Per-grain lead by horizontal position, fraction of the progress. Must stay 0: the solid word quad moves with
+     *  the shared progress, so any lead would pull the grains off the word (and shear it). */
     stagger: 0,
     /** Small per-grain jitter mid-way, px at the reference width (zero at both ends), so it reads as dust. */
     jitter: 3,

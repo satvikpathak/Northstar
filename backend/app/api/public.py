@@ -5,8 +5,9 @@ file generated at build time (the test count), so nothing on the landing page is
 cached for a minute in-process: the landing page is public, so these must stay cheap.
 
 Privacy: the agents' "recent example" lines come only from projects owned by the demo accounts, never from
-another user's project. Scripted runs are never shown: none while the server runs the scripted test model, and
-never the demo conversations seeded with it (app/seeds/demo_runs.py).
+another user's project, and only on a demo stack (demo seeding on, never in production). None while the server
+runs the scripted test model. Examples must come from real runs of the demo (showcase) project: scripted demo
+outputs are being removed from the seed on main, so this module does not filter them itself.
 """
 
 from __future__ import annotations
