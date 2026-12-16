@@ -20,11 +20,11 @@ function nextMilestone(m: NextMilestone): { title: string; due?: string } | null
   return { title: m.key ? `${m.key} · ${m.title}` : m.title, due: m.due_date };
 }
 
-function ProjectRow({ p }: { p: ProjectSummary }) {
+function ProjectRow({ p, i }: { p: ProjectSummary; i: number }) {
   const next = nextMilestone(p.next_milestone);
   const days = daysUntil(p.deadline);
   return (
-    <li className="border-t border-foreground/15">
+    <li className="motion-enter border-t border-foreground/15" style={{ "--i": i } as React.CSSProperties}>
       <Link
         href={`/projects/${p.id}`}
         className="group grid gap-x-6 gap-y-3 py-5 outline-none focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] md:items-baseline"
@@ -135,8 +135,8 @@ export default function DashboardPage() {
           />
         ) : (
           <ul className="border-b border-foreground/15" aria-label="Your projects">
-            {list.map((p) => (
-              <ProjectRow key={p.id} p={p} />
+            {list.map((p, i) => (
+              <ProjectRow key={p.id} p={p} i={i} />
             ))}
           </ul>
         )}
