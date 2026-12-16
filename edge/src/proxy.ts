@@ -1,14 +1,16 @@
 /**
- * ProjectPilot edge proxy (Cloudflare Worker).
+ * Northstar edge proxy (Cloudflare Worker "northstar-edge").
  *
- * Every request for the public site passes through here before it reaches Google Cloud Run:
- *   /api and /api/*  -> API_ORIGIN (the FastAPI service)
- *   everything else  -> WEB_ORIGIN (the Next.js service)
+ * Every request for the public site passes through here:
+ *   /api and /api/*  -> API_ORIGIN (the FastAPI service on Render, https://northstar-api.onrender.com)
+ *   everything else  -> the WEB service binding (the Next.js Worker "northstar-web", which has no public URL);
+ *                       WEB_ORIGIN (a URL) instead, for local testing only
  * Build assets (/_next/static/*, public files) never get here: Workers Static Assets serves them first (wrangler.toml).
+ * Cron Triggers (handleScheduled) keep the free Render service awake and can run the weekly check-in.
  *
  * Why a Worker and not a plain DNS record:
- * - Both Cloud Run URLs are public. The Worker adds a secret header (x-pp-edge-secret) that both apps require, so a
- *   request that skips Cloudflare is refused at the origin (no CDN bypass).
+ * - The onrender.com URL is public. The Worker adds a secret header (x-pp-edge-secret) that the API (and the web
+ *   Worker) require, so a request that skips Cloudflare is refused (no CDN bypass).
  * - One public origin for the browser: the web pages call /api on the same host, so production needs no CORS.
  * - Security headers, scanner blocking and the cache policy live in one small, tested file.
  */
@@ -19,8 +21,15 @@ export interface RateLimiter {
 
 export interface Env {
   API_ORIGIN?: string;
+  /** Service binding to the northstar-web Worker (wrangler.toml [[services]]). */
+  WEB?: Fetcher;
+  /** Only when there is no WEB binding: a URL of the web app (wrangler dev against a local Next server). */
   WEB_ORIGIN?: string;
   EDGE_SECRET?: string;
+  /** Bearer for POST /api/cron/checkin (the same value as the API's CRON_SECRET). */
+  CRON_SECRET?: string;
+  /** "on" to run the weekly agent check-in from the cron trigger; anything else leaves it off (it spends credit). */
+  WEEKLY_CHECKIN?: string;
   /** Optional Workers rate-limit binding (wrangler.toml); only login/register POSTs consult it. */
   RATE_LIMITER?: RateLimiter;
 }
@@ -117,6 +126,74 @@ function secure(res: Response, path: string, requestId: string): Response {
   return out;
 }
 
+/**
+ * The free Render service sleeps after 15 idle minutes and needs about a minute to start. While it starts, the
+ * connection fails or Render answers with its own (non-JSON) 502/503/504 page. The browser gets one JSON answer it
+ * understands instead: the web app shows "waking up" and retries reads after Retry-After. The API's own errors are
+ * JSON (e.g. /api/ready's 503) and pass through unchanged.
+ */
+function isWakeUpAnswer(res: Response): boolean {
+  const type = res.headers.get("content-type") ?? "";
+  return (res.status === 502 || res.status === 503 || res.status === 504) && !type.includes("application/json");
+}
+
+const WAKE_RETRY_AFTER_S = 5;
+
+function wakingUp(requestId: string): Response {
+  return json(
+    503,
+    {
+      detail: "The server is waking up (free hosting sleeps when idle). Try again in a moment.",
+      code: "waking_up",
+      request_id: requestId,
+    },
+    { "retry-after": String(WAKE_RETRY_AFTER_S) },
+  );
+}
+
+/** Cron schedules, the same strings as wrangler.toml [triggers] crons (Cloudflare passes the matching one). */
+export const KEEP_WARM_CRON = "*/14 * * * *"; // inside Render's 15-minute idle window
+export const WEEKLY_CHECKIN_CRON = "0 9 * * MON";
+
+/**
+ * Cron Triggers. Keep-warm: GET /api/health (no database, exempt from the edge secret) so the Render service never
+ * reaches its 15-minute idle sleep; 744 hours a month fits the 750 free instance hours. Weekly check-in: POST
+ * /api/cron/checkin with the cron bearer, only when WEEKLY_CHECKIN is "on" because each check-in calls Claude.
+ */
+export async function handleScheduled(cron: string, env: Env, upstream: typeof fetch = fetch): Promise<void> {
+  const api = parseOrigin(env.API_ORIGIN);
+  const secret = env.EDGE_SECRET ?? "";
+  if (!api || secret.length < MIN_SECRET_LENGTH) {
+    console.error(JSON.stringify({ msg: "cron skipped: edge is not configured", cron }));
+    return;
+  }
+  const headers = new Headers({ "x-pp-edge-secret": secret, "user-agent": "northstar-edge-cron" });
+  let target: URL;
+  let method = "GET";
+  if (cron === KEEP_WARM_CRON) {
+    target = new URL("/api/health", api);
+  } else if (cron === WEEKLY_CHECKIN_CRON) {
+    if (env.WEEKLY_CHECKIN !== "on") return;
+    const bearer = env.CRON_SECRET ?? "";
+    if (bearer.length < MIN_SECRET_LENGTH) {
+      console.error(JSON.stringify({ msg: "weekly check-in skipped: CRON_SECRET is not set" }));
+      return;
+    }
+    headers.set("authorization", `Bearer ${bearer}`);
+    target = new URL("/api/cron/checkin", api);
+    method = "POST";
+  } else {
+    return;
+  }
+  const started = Date.now();
+  try {
+    const res = await upstream(target.toString(), { method, headers, redirect: "manual", cache: "no-store" });
+    console.log(JSON.stringify({ msg: "cron", cron, path: target.pathname, status: res.status, ms: Date.now() - started }));
+  } catch (err) {
+    console.error(JSON.stringify({ msg: "cron failed", cron, path: target.pathname, error: scrub(err) }));
+  }
+}
+
 /** Strips URLs from an error message so a log line never names an origin. */
 function scrub(err: unknown): string {
   return String(err).slice(0, 200).replace(/https?:\/\/\S+/g, "<origin>");
@@ -140,7 +217,9 @@ export async function handle(request: Request, env: Env, upstream: typeof fetch 
 
   // Fail closed: a missing or placeholder setting must never send traffic somewhere unexpected or unprotected.
   const api = parseOrigin(env.API_ORIGIN);
-  const web = parseOrigin(env.WEB_ORIGIN);
+  // With the binding the URL's host is never resolved (the request goes straight to northstar-web); it only gives
+  // fetch() an absolute URL and lets the Location rewrite below recognise the web app's own redirects.
+  const web = env.WEB ? new URL("https://northstar-web.internal") : parseOrigin(env.WEB_ORIGIN);
   const secret = env.EDGE_SECRET ?? "";
   if (!api || !web || secret.length < MIN_SECRET_LENGTH) {
     return done(json(503, { detail: "Edge is not configured", request_id: requestId }));
@@ -152,7 +231,8 @@ export async function handle(request: Request, env: Env, upstream: typeof fetch 
     if (!success) return done(json(429, { detail: "Too many attempts, try again shortly" }, { "retry-after": "10" }));
   }
 
-  const origin = isApiPath(path) ? api : web;
+  const toApi = isApiPath(path);
+  const origin = toApi ? api : web;
   const target = new URL(path + url.search, origin);
   const headers = new Headers(request.headers);
   headers.delete("host");
@@ -179,10 +259,15 @@ export async function handle(request: Request, env: Env, upstream: typeof fetch 
   const started = Date.now();
   let res: Response;
   try {
-    res = await upstream(target.toString(), init);
+    res = await (!toApi && env.WEB ? env.WEB.fetch(target.toString(), init) : upstream(target.toString(), init));
   } catch (err) {
     console.error(JSON.stringify({ msg: "origin fetch failed", request_id: requestId, path, error: scrub(err) }));
+    if (toApi) return done(wakingUp(requestId));
     return done(json(502, { detail: "Upstream unavailable", request_id: requestId }));
+  }
+  if (toApi && isWakeUpAnswer(res)) {
+    console.log(JSON.stringify({ msg: "api waking up", request_id: requestId, status: res.status }));
+    return done(wakingUp(requestId));
   }
   // No IP, user or query string in the log line: the request id is enough to find the origin's own log.
   console.log(JSON.stringify({ request_id: requestId, method: request.method, path, status: res.status, ms: Date.now() - started }));

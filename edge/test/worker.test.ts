@@ -170,11 +170,11 @@ describe("blocked before the origin", () => {
     expect(o.calls).toHaveLength(0);
   });
 
-  it("answers 502 without the origin URL when the origin fetch throws", async () => {
+  it("answers 502 without the origin URL when the web origin fetch throws (the API answers waking_up instead)", async () => {
     const upstream = (async () => {
-      throw new Error("connect failed to https://projectpilot-api-abc-as.a.run.app");
+      throw new Error("connect failed to https://projectpilot-web-abc-as.a.run.app");
     }) as unknown as typeof fetch;
-    const res = await handle(req("/api/projects"), ENV, upstream);
+    const res = await handle(req("/projects"), ENV, upstream);
     expect(res.status).toBe(502);
     const body = await res.text();
     expect(body).not.toContain("run.app");
