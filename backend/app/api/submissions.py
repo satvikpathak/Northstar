@@ -12,7 +12,7 @@ from sqlmodel import col, select
 from app.api.deps import CurrentUser, ProjectDep, SessionDep, get_child_or_404
 from app.auth import get_project_for_user
 from app.config import get_settings
-from app.ml.refresh import index_statuses, index_submission_ml
+from app.ml.refresh import index_statuses, index_submission_ml, schedule_index
 from app.models import Milestone, Review, Submission
 from app.schemas import ReviewOut, SubmissionDetail, SubmissionOut, normalize_github_repo_url
 from app.services.pdf import PdfExtractionError, extract_pdf_text
@@ -173,6 +173,7 @@ def create_submission(
     if (sub.text or "").strip():
         # Embed the chunks after the response: the upload returns at once and the submission shows
         # "indexing" until done; a review that starts first indexes it itself (find_evidence).
+        schedule_index(sub.id)
         background.add_task(index_submission_ml, sub.id)
     return submission_out(sub, full=True, index_status=index_statuses(session, [sub])[sub.id])
 

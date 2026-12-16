@@ -321,7 +321,7 @@ class SubmissionOut(BaseModel):
     text_preview: str
     created_by: int | None
     created_at: UTCDateTime
-    # Embedding index of the text for the reviewer's evidence search: none, indexing, indexed or failed
+    # Embedding index for the reviewer's evidence search: none, indexing, indexed, failed or not_indexed
     index_status: str = "none"
 
 

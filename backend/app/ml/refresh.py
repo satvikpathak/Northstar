@@ -51,8 +51,17 @@ def refresh_project_ml(project_id: int) -> None:
         log.exception("Refreshing the ML state of project %s failed", project_id)
 
 
-# Submissions whose background indexing failed in this process (shown as "failed"; cleared on success).
+# Process-local task state (the API runs one worker process): submissions with an indexing task scheduled
+# or running, and those whose task failed. Anything else without stored chunks is "not_indexed" (for example
+# after a restart); the review's find_evidence indexes those when it runs.
+_index_pending: set[int] = set()
 _index_failures: set[int] = set()
+
+
+def schedule_index(submission_id: int) -> None:
+    """Mark a submission as being indexed (call when adding the background task)."""
+    _index_failures.discard(submission_id)
+    _index_pending.add(submission_id)
 
 
 def index_submission_ml(submission_id: int) -> None:
@@ -63,11 +72,11 @@ def index_submission_ml(submission_id: int) -> None:
     """
     from app.db import engine  # local import: keeps the module importable without a database
 
-    if not wait_for_model(get_ml_settings().background_wait_seconds):
-        _index_failures.add(submission_id)
-        log.warning("Submission %s not indexed: the embedding model is not available", submission_id)
-        return
     try:
+        if not wait_for_model(get_ml_settings().background_wait_seconds):
+            _index_failures.add(submission_id)
+            log.warning("Submission %s not indexed: the embedding model is not available", submission_id)
+            return
         with Session(engine, expire_on_commit=False) as session:
             submission = session.get(Submission, submission_id)
             if submission is not None and (submission.text or "").strip():
@@ -76,10 +85,13 @@ def index_submission_ml(submission_id: int) -> None:
     except Exception:  # noqa: BLE001
         _index_failures.add(submission_id)
         log.exception("Indexing submission %s failed", submission_id)
+    finally:
+        _index_pending.discard(submission_id)
 
 
 def index_statuses(session: Session, submissions: list[Submission]) -> dict[int, str]:
-    """none (no text to index), indexed, failed or indexing, for each submission (one query)."""
+    """For each submission (one query): none (no text), indexed, indexing (a task is scheduled or running in
+    this process), failed (its task failed) or not_indexed (no task: the review will index it)."""
     from sqlmodel import col
 
     from app.ml.encoder import get_encoder
@@ -100,6 +112,8 @@ def index_statuses(session: Session, submissions: list[Submission]) -> dict[int,
             out[s.id] = "none"
         elif s.id in indexed:
             out[s.id] = "indexed"
+        elif s.id in _index_pending:
+            out[s.id] = "indexing"
         else:
-            out[s.id] = "failed" if s.id in _index_failures else "indexing"
+            out[s.id] = "failed" if s.id in _index_failures else "not_indexed"
     return out

@@ -129,10 +129,12 @@ request:
   most `ML_MODEL_WAIT_SECONDS` (2 s) and then falls back: `find_evidence` ranks passages by BM25 only and
   says so (`"retrieval": "bm25_only"` with a note), `get_checklist` leaves out the prior with an
   `ml_prior_note`, the insights endpoint answers 503 with `Retry-After: 5`, and an agent's dataset or paper
-  save skips the rescore (the scores show as stale and a background refresh computes them later).
+  save hands its rescore (with the save's inputs, such as Hub downloads) to a thread that waits for the model.
 - An uploaded PDF or text submission is chunked and embedded by a background task after the upload
-  response; the submission's `index_status` is `indexing` until then (`indexed`, or `failed` if the model is
-  unavailable, in which case the review's `find_evidence` indexes it when it runs).
+  response; the submission's `index_status` is `indexing` while that task is scheduled or running, then
+  `indexed`, or `failed` if the model was unavailable. A text submission with no chunks and no task (for
+  example uploaded before a restart) is `not_indexed`. In both of those cases the review's `find_evidence`
+  indexes it when it runs. The task state is kept in the API process (the image runs one worker).
 - ONNX Runtime uses 1 thread and batches of 4 (`ML_EMBED_THREADS`, `ML_EMBED_BATCH_SIZE`): peak memory of a
   load plus 32 passages fell from 295 to 264 MiB (*measured*, model alone). The whole app process, started
   under a 0.1 CPU / 512 MB Docker limit with the model loaded and 28 chunks encoded, peaked at 393 MiB
