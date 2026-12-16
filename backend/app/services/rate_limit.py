@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import random
 import time
 
@@ -87,8 +88,23 @@ def enforce(session: Session, checks: list[tuple[str, str, int, int]]) -> None:
             raise too_many(retry)
 
 
+def ip_bucket(ip: str) -> str:
+    """The unit a per-IP limit counts: an IPv4 address, or an IPv6 /64 (one home or server gets a whole /64,
+    so per-address counting would hand it 2^64 budgets). IPv4-mapped IPv6 counts as the IPv4 address."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped is not None:
+            return str(address.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(address)
+
+
 def client_ip(request: Request) -> str:
-    return client_ip_from_scope(request.scope)
+    """The client as the per-IP limits count it (see ip_bucket)."""
+    return ip_bucket(client_ip_from_scope(request.scope))
 
 
 # Agent-run endpoints (they spend the Claude API key). Counted per IP across all accounts, so throwaway
