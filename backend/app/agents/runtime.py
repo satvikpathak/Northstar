@@ -330,6 +330,11 @@ class AgentRuntime:
                 "messages": messages,
                 "thinking": {"type": "adaptive", "display": "summarized"},
                 "output_config": {"effort": cfg.effort},
+                # Automatic caching: a second breakpoint that follows the end of the conversation, so each
+                # turn of the tool loop reads the previous turns (tool results included) from the cache.
+                # Measured on the first real run: without it only the system prompt was cached and the
+                # scope agent's third turn paid full price for ~24k input tokens of its own history.
+                "cache_control": {"type": "ephemeral"},
             }
             if tools:
                 request["tools"] = tools
