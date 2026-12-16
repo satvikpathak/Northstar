@@ -3,6 +3,14 @@
 Search is exact cosine top-k in numpy over the project's vectors. At this app's scale (tens of items per
 project, a few hundred chunks per submission) that is sub-millisecond; see docs/DEPENDENCIES.md for the
 limit and the pgvector path.
+
+Writes are safe against two races:
+- erasure: encoding takes time, and the project or the owner row may be deleted meanwhile. Before writing,
+  the store locks the project row (``FOR KEY SHARE`` on Postgres, so a concurrent project delete waits for
+  this transaction and its ON DELETE CASCADE then removes what was written) and re-checks in the same
+  transaction that the project and the owner still exist; if not, nothing is written.
+- concurrent indexing of the same owner: rows are upserted on the unique key
+  (owner_type, owner_id, chunk_idx, model), so two writers never leave duplicate rows.
 """
 
 from __future__ import annotations
@@ -12,12 +20,23 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
-from sqlalchemy import delete
+from sqlalchemy import delete, or_
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlmodel import Session, col, select
 
 from app.ml import hooks  # noqa: F401  (deletes embeddings with their owner rows)
 from app.ml.encoder import Encoder, get_encoder
 from app.ml.models import Embedding
+from app.models import DatasetCandidate, Paper, Project, ScopeVersion, Submission, utcnow
+
+OWNER_MODELS: dict[str, type] = {
+    "dataset": DatasetCandidate,
+    "paper": Paper,
+    "submission": Submission,
+    "scope": ScopeVersion,
+    "project": Project,
+}
 
 
 @dataclass
@@ -38,17 +57,106 @@ def from_bytes(data: bytes) -> np.ndarray:
     return np.frombuffer(data, dtype=np.float32)
 
 
-def rows_for(session: Session, owner_type: str, owner_ids: list[int]) -> list[Embedding]:
-    """Stored embedding rows of these owners, in owner then chunk order."""
+def rows_for(
+    session: Session, owner_type: str, owner_ids: list[int], model: str | None = None
+) -> list[Embedding]:
+    """Stored embedding rows of these owners (of one model if given), in owner then chunk order."""
     if not owner_ids:
         return []
+    query = select(Embedding).where(
+        Embedding.owner_type == owner_type, col(Embedding.owner_id).in_(owner_ids)
+    )
+    if model is not None:
+        query = query.where(Embedding.model == model)
     return list(
         session.exec(
-            select(Embedding)
-            .where(Embedding.owner_type == owner_type, col(Embedding.owner_id).in_(owner_ids))
-            .order_by(col(Embedding.owner_id), col(Embedding.chunk_idx))
+            query.order_by(col(Embedding.owner_id), col(Embedding.chunk_idx)).execution_options(
+                populate_existing=True
+            )
         )
     )
+
+
+def lock_project(session: Session, project_id: int | None) -> bool:
+    """Lock the project row against deletion until this transaction ends; False if it no longer exists.
+
+    ``FOR KEY SHARE`` on Postgres (other readers and updates go on; only a DELETE waits). SQLite ignores the
+    lock; there the caller's existence check plus SQLite's single writer give the same guarantee.
+    """
+    if project_id is None:
+        return True
+    query = select(Project.id).where(Project.id == project_id).with_for_update(read=True, key_share=True)
+    return session.exec(query).first() is not None
+
+
+def owner_alive(session: Session, owner_type: str, owner_id: int, project_id: int | None) -> bool:
+    """Lock the project, then check (in the same transaction) that the owner row still exists."""
+    if not lock_project(session, project_id):
+        return False
+    model = OWNER_MODELS.get(owner_type)
+    if model is None:
+        return True
+    query = select(model.id).where(model.id == owner_id)
+    if project_id is not None and model is not Project:
+        query = query.where(model.project_id == project_id)
+    return session.exec(query).first() is not None
+
+
+def _upsert(session: Session, values: list[dict[str, Any]]) -> None:
+    """Insert rows, or overwrite the row with the same (owner_type, owner_id, chunk_idx, model)."""
+    if not values:
+        return
+    dialect = session.get_bind().dialect.name
+    insert = pg_insert if dialect == "postgresql" else sqlite_insert
+    stmt = insert(Embedding).values(values)
+    updated = ("project_id", "text_hash", "dim", "vector", "text", "meta", "created_at")
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["owner_type", "owner_id", "chunk_idx", "model"],
+        set_={name: stmt.excluded[name] for name in updated},
+    )
+    session.exec(stmt)
+
+
+def _write_owner(
+    session: Session,
+    owner_type: str,
+    owner_id: int,
+    project_id: int | None,
+    model: str,
+    values: list[dict[str, Any]],
+    replace_all: bool,
+) -> bool:
+    """Write one owner's rows if the owner is still alive. ``replace_all`` drops chunks beyond the new ones
+    (a shorter text) and rows of other models. Returns False when nothing was written."""
+    if not owner_alive(session, owner_type, owner_id, project_id):
+        return False
+    owner = (col(Embedding.owner_type) == owner_type, col(Embedding.owner_id) == owner_id)
+    if replace_all:
+        session.exec(
+            delete(Embedding).where(
+                *owner, or_(col(Embedding.model) != model, col(Embedding.chunk_idx) >= len(values))
+            )
+        )
+    _upsert(session, values)
+    return True
+
+
+def _row_values(
+    owner_type: str, owner_id: int, project_id: int | None, idx: int, model: str, vector: np.ndarray, **extra
+) -> dict[str, Any]:
+    return {
+        "owner_type": owner_type,
+        "owner_id": owner_id,
+        "project_id": project_id,
+        "chunk_idx": idx,
+        "model": model,
+        "dim": int(vector.shape[0]),
+        "vector": to_bytes(vector),
+        "text": extra.get("text", ""),
+        "meta": extra.get("meta", {}),
+        "text_hash": extra["text_hash"],
+        "created_at": utcnow(),
+    }
 
 
 def ensure_chunks(
@@ -61,42 +169,33 @@ def ensure_chunks(
 ) -> list[Embedding]:
     """Return the owner's embedding rows, (re)computing them if any chunk text or the model changed.
 
-    Adds to the session and flushes; the caller commits.
+    Writes in the session (the caller commits). If the owner or its project was deleted while encoding,
+    nothing is written and unsaved rows are returned so the caller can still finish its read-only work.
     """
     encoder = encoder or get_encoder()
-    existing = rows_for(session, owner_type, [owner_id])
+    existing = rows_for(session, owner_type, [owner_id], encoder.name)
     wanted = [text_hash(c.text) for c in chunks]
-    if (
-        len(existing) == len(chunks)
-        and all(r.model == encoder.name for r in existing)
-        and [r.text_hash for r in existing] == wanted
-    ):
+    if len(existing) == len(chunks) and [r.text_hash for r in existing] == wanted:
         return existing
-    if existing:
-        session.exec(
-            delete(Embedding).where(
-                col(Embedding.owner_type) == owner_type, col(Embedding.owner_id) == owner_id
-            )
-        )
-    vectors = encoder.encode([c.text for c in chunks])
-    rows = [
-        Embedding(
-            owner_type=owner_type,
-            owner_id=owner_id,
-            project_id=project_id,
-            chunk_idx=i,
+    vectors = encoder.encode([c.text for c in chunks])  # slow part: no write lock is held while it runs
+    values = [
+        _row_values(
+            owner_type,
+            owner_id,
+            project_id,
+            i,
+            encoder.name,
+            vectors[i],
             text_hash=wanted[i],
-            model=encoder.name,
-            dim=int(vectors.shape[1]),
-            vector=to_bytes(vectors[i]),
             text=chunk.text if owner_type == "submission" else "",
             meta=chunk.meta,
         )
         for i, chunk in enumerate(chunks)
     ]
-    session.add_all(rows)
-    session.flush()
-    return rows
+    if _write_owner(session, owner_type, owner_id, project_id, encoder.name, values, replace_all=True):
+        session.flush()
+        return rows_for(session, owner_type, [owner_id], encoder.name)
+    return [Embedding(**v) for v in values]
 
 
 def ensure_items(
@@ -107,39 +206,39 @@ def ensure_items(
     encoder: Encoder | None = None,
 ) -> dict[int, np.ndarray]:
     """Single-vector items (datasets, papers, projects): returns {owner_id: vector}, encoding only the
-    stale or missing ones in one batch."""
+    stale or missing ones in one batch. Writes in the session (the caller commits)."""
     encoder = encoder or get_encoder()
-    ids = [owner_id for owner_id, _ in items]
-    current = {r.owner_id: r for r in rows_for(session, owner_type, ids) if r.chunk_idx == 0}
-    stale = [
-        (owner_id, text)
-        for owner_id, text in items
-        if owner_id not in current
-        or current[owner_id].text_hash != text_hash(text)
-        or current[owner_id].model != encoder.name
-    ]
+    vectors, stale = stored_vectors(session, owner_type, items, encoder.name)
     if stale:
-        stale_ids = [owner_id for owner_id, _ in stale]
-        session.exec(
-            delete(Embedding).where(
-                col(Embedding.owner_type) == owner_type, col(Embedding.owner_id).in_(stale_ids)
-            )
-        )
-        vectors = encoder.encode([text for _, text in stale])
-        for (owner_id, text), vector in zip(stale, vectors, strict=True):
-            row = Embedding(
-                owner_type=owner_type,
-                owner_id=owner_id,
-                project_id=project_id,
-                text_hash=text_hash(text),
-                model=encoder.name,
-                dim=int(vector.shape[0]),
-                vector=to_bytes(vector),
-            )
-            session.add(row)
-            current[owner_id] = row
+        fresh = encoder.encode([text for _, text in stale])
+        for (owner_id, text), vector in zip(stale, fresh, strict=True):
+            vectors[owner_id] = vector
+            values = [
+                _row_values(
+                    owner_type, owner_id, project_id, 0, encoder.name, vector, text_hash=text_hash(text)
+                )
+            ]
+            _write_owner(session, owner_type, owner_id, project_id, encoder.name, values, replace_all=True)
         session.flush()
-    return {owner_id: from_bytes(current[owner_id].vector) for owner_id in ids}
+    return {owner_id: vectors[owner_id] for owner_id, _ in items}
+
+
+def stored_vectors(
+    session: Session, owner_type: str, items: list[tuple[int, str]], model: str
+) -> tuple[dict[int, np.ndarray], list[tuple[int, str]]]:
+    """Read-only: stored up-to-date vectors of these items, and the (id, text) of missing or stale ones."""
+    current = {
+        r.owner_id: r for r in rows_for(session, owner_type, [i for i, _ in items], model) if r.chunk_idx == 0
+    }
+    vectors: dict[int, np.ndarray] = {}
+    stale: list[tuple[int, str]] = []
+    for owner_id, text in items:
+        row = current.get(owner_id)
+        if row is not None and row.text_hash == text_hash(text):
+            vectors[owner_id] = from_bytes(row.vector)
+        else:
+            stale.append((owner_id, text))
+    return vectors, stale
 
 
 def cosine_top_k(query: np.ndarray, matrix: np.ndarray, k: int) -> list[tuple[int, float]]:

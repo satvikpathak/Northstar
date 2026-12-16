@@ -1,11 +1,16 @@
-"""Tables owned by the ML layer. Both carry project_id so project erasure removes them."""
+"""Tables owned by the ML layer.
+
+Both carry ``project_id`` as a foreign key to ``project`` with ON DELETE CASCADE, so erasing a project
+removes its ML rows even if an indexing job commits after the explicit delete (Postgres enforces it; SQLite
+does not enforce foreign keys, so the store also re-checks the owner before it writes).
+"""
 
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Column, Index, LargeBinary, Text
+from sqlalchemy import JSON, Column, ForeignKey, Index, Integer, LargeBinary, Text
 from sqlmodel import Field, SQLModel
 
 from app.models import utcnow
@@ -18,12 +23,19 @@ class Embedding(SQLModel, table=True):
     vector is stale and must be recomputed. ``vector`` holds float32 bytes (dim * 4 bytes).
     """
 
-    __table_args__ = (Index("ix_embedding_owner", "owner_type", "owner_id"),)
+    __table_args__ = (
+        Index("ix_embedding_owner", "owner_type", "owner_id"),
+        # One row per chunk of an owner per model: concurrent indexers upsert instead of duplicating.
+        Index("uq_embedding_owner_chunk", "owner_type", "owner_id", "chunk_idx", "model", unique=True),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     owner_type: str
     owner_id: int
-    project_id: int | None = Field(default=None, index=True)
+    project_id: int | None = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("project.id", ondelete="CASCADE"), index=True, nullable=True),
+    )
     chunk_idx: int = 0
     text_hash: str
     model: str
@@ -42,7 +54,9 @@ class MLScore(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     owner_type: str  # dataset | paper
     owner_id: int
-    project_id: int = Field(index=True)
+    project_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("project.id", ondelete="CASCADE"), index=True, nullable=False)
+    )
     score: float = 0.0  # 0-1 hybrid score
     components: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     inputs: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))  # e.g. downloads, llm fit
