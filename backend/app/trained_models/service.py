@@ -2,7 +2,7 @@
 
 Where the weights come from (first match wins):
   1. TRAINED_MODELS_DIR, if set;
-  2. /opt/trained (the Docker image, filled at build time from TRAINED_MODELS_URL, or a compose volume);
+  2. /opt/trained (the Docker image copies training/artifacts there at build time; compose mounts it);
   3. training/artifacts in a repository checkout (local development).
 Each model has its own sub-folder with head.json + model.safetensors (+ summary.json for the Evaluation page).
 
