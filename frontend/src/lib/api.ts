@@ -278,7 +278,7 @@ export const api = {
   runs: {
     /** Top-level runs and their delegated children (the Activity page nests them by parent_run_id). */
     list: async (id: number | string) =>
-      normaliseRuns(await request<AgentRun[] | RunsResponse>("GET", `${p(id)}/runs`, { query: { include_children: true } })),
+      normaliseRuns(await request<AgentRun[] | RunsResponse>("GET", `${p(id)}/runs`, { query: { include_children: true, limit: 500 } })),
     get: (runId: number | string) => request<RunDetail>("GET", `/runs/${runId}`),
   },
   nudges: {
