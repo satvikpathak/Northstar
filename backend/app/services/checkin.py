@@ -280,6 +280,8 @@ async def llm_message(
     request = {
         "model": model,
         "max_tokens": 4000,
+        # ~100 tokens (characters / 4): below the 512-token minimum cacheable prefix, so this marker is a
+        # no-op today. Kept so the prompt caches if it grows; not padded to reach the minimum.
         "system": [{"type": "text", "text": NUDGE_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
         "messages": [{"role": "user", "content": prompt}],
         "thinking": {"type": "adaptive", "display": "summarized"},

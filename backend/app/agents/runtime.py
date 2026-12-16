@@ -301,6 +301,13 @@ class AgentRuntime:
         if ctx.depth >= MAX_DELEGATION_DEPTH and "delegate" in allowed:
             allowed.remove("delegate")
         tools = tool_definitions(allowed)
+        # One cache breakpoint on the system prompt caches the tools + system prefix (tools render first).
+        # Measured 2026-12-16 on the seeded agents, estimated as characters / 4 (not a tokenizer count):
+        # mentor ~860, scope ~1,320, planner ~1,380, reviewer ~1,480, datasets ~1,930 tokens. The minimum
+        # cacheable prefix is 512 tokens on Opus 5.5, Sonnet 5.5 and Haiku 5.5, so every seeded prefix
+        # caches; the 4,096 minimum applies only to Opus 4.6/4.5 and Haiku 4.5. A turn served by the Opus
+        # 4.8 fallback (minimum 1,024) does not cache the mentor's prefix. Prompts are not padded to reach
+        # a minimum; check usage.cache_read_input_tokens if a prompt is shortened on the Admin page.
         system = [{"type": "text", "text": cfg.system_prompt, "cache_control": {"type": "ephemeral"}}]
         messages = self._initial_messages(ctx, task, history)
         all_text: list[str] = []
