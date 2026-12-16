@@ -281,6 +281,27 @@ class PaperOut(ORMModel):
     created_at: UTCDateTime
 
 
+class SubmissionOut(BaseModel):
+    """A submission without its full text (lists stay small); `text_preview` is the first 500 characters."""
+
+    id: int
+    project_id: int
+    milestone_id: int | None
+    stage: str
+    kind: str
+    title: str
+    url: str | None
+    has_file: bool
+    text_chars: int
+    text_preview: str
+    created_by: int | None
+    created_at: UTCDateTime
+
+
+class SubmissionDetail(SubmissionOut):
+    text: str
+
+
 class ReviewOut(ORMModel):
     id: int
     project_id: int

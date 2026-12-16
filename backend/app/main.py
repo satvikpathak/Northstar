@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
-from app.api import auth, checklists, datasets, plan, projects, proposals, scope
+from app.api import auth, checklists, datasets, plan, projects, proposals, scope, submissions
 from app.config import get_settings
 from app.db import engine, init_db
 from app.seeds.loader import seed_checklists
@@ -40,6 +40,7 @@ for _router in (
     datasets.router,
     plan.router,
     proposals.router,
+    submissions.router,
 ):
     app.include_router(_router)
 
