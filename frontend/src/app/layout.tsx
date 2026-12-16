@@ -21,12 +21,14 @@ const funnel = localFont({
   preload: true,
 });
 
-const figtree = localFont({
-  src: "../fonts/figtree-900-latin.woff2",
-  weight: "900",
+// The Northstar wordmark face: Unbounded ExtraBold (OFL), a static 800 instance subset to Latin. Preloaded so the
+// particle sampler (which waits for it) never samples a fallback face.
+const unbounded = localFont({
+  src: "../fonts/unbounded-800-latin.woff2",
+  weight: "800",
   style: "normal",
   display: "swap",
-  variable: "--font-figtree",
+  variable: "--font-unbounded",
   preload: true,
 });
 
@@ -45,7 +47,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${funnel.variable} ${GeistMono.variable} ${figtree.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${funnel.variable} ${GeistMono.variable} ${unbounded.variable}`}>
       <body className="min-h-dvh font-sans">
         <Providers>{children}</Providers>
       </body>
