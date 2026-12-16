@@ -365,7 +365,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         if (mode === MODE.DOCKED) {
           points[o] = s.lx[i];
           points[o + 1] = s.ly[i];
-          points[o + 2] = keep ? C.dock.dust : 0;
+          points[o + 2] = keep ? s.galpha[i] * C.dock.dust : 0;
           parked++;
           continue;
         }
