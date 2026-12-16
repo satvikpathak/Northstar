@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.agents import fake_llm, llm
 from app.agents.runtime import fail_interrupted_runs
@@ -15,6 +15,8 @@ from app.api import auth, checklists, datasets, faculty, plan, projects, proposa
 from app.api.agents_routes import router as agents_router
 from app.config import get_settings
 from app.db import engine, init_db
+from app.models import User
+from app.seeds.demo import DEMO_STUDENT_EMAIL
 from app.seeds.demo_runs import seed_demo_runs
 from app.seeds.loader import seed_checklists, seed_demo
 from app.services.scheduler import shutdown_scheduler, start_scheduler
@@ -27,7 +29,6 @@ log = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     init_db()
     upgrade_agent_tables(engine)
-    seeded = False
     with Session(engine) as session:
         fail_interrupted_runs(session)  # nothing survives a restart, so "running" rows are stale
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
@@ -36,10 +37,10 @@ async def lifespan(app: FastAPI):
                 # The demo accounts have a public password; never create them on a production database.
                 log.warning("SEED_DEMO is ignored when ENVIRONMENT=production")
             else:
-                seeded = seed_demo(session)  # only when the database has no users yet
+                seed_demo(session)  # only when the database has no users yet
         ensure_agent_configs(session)
     fake_llm.install_from_env(get_settings().is_production)  # LLM_FAKE=1: scripted model, test/demo only
-    if seeded:
+    if get_settings().seed_demo and not get_settings().is_production:
         try:
             runs = await seed_demo_runs()  # scripted model only; a no-op with a real model
             if runs:
@@ -77,6 +78,16 @@ for _router in (
     app.include_router(_router)
 
 
+def _demo_available() -> bool:
+    """One-click demo sign-in is offered only outside production, with SEED_DEMO on, and while the seeded demo
+    student account really exists (a database that already had users is never seeded)."""
+    s = get_settings()
+    if not s.seed_demo or s.is_production:
+        return False
+    with Session(engine) as session:
+        return session.exec(select(User.id).where(User.email == DEMO_STUDENT_EMAIL)).first() is not None
+
+
 @app.get("/api/health")
 def health() -> dict:
     return {
@@ -85,5 +96,5 @@ def health() -> dict:
         "llm_configured": llm.llm_configured(),
         "llm_fake": fake_llm.fake_enabled() and not get_settings().is_production,
         # The landing and login pages offer one-click demo sign-in only while the seeded demo accounts exist.
-        "demo": get_settings().seed_demo and not get_settings().is_production,
+        "demo": _demo_available(),
     }

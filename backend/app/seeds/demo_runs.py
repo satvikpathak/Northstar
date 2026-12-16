@@ -14,7 +14,8 @@ from sqlmodel import Session, select
 from app.agents import fake_llm
 from app.agents.runtime import AgentRuntime
 from app.db import engine
-from app.models import AgentRun, ChatMessage, Project, Role, User
+from app.models import AgentRun, ChatMessage, Project, User
+from app.seeds.demo import DEMO_STUDENT_EMAIL
 
 log = logging.getLogger(__name__)
 
@@ -31,11 +32,16 @@ async def seed_demo_runs() -> int:
     with Session(engine) as db:
         if db.exec(select(AgentRun.id).limit(1)).first() is not None:
             return 0
-        student = db.exec(select(User).where(User.role == Role.student)).first()
+        # Only the seeded demo student: never touch a real account on a database where LLM_FAKE is on.
+        student = db.exec(select(User).where(User.email == DEMO_STUDENT_EMAIL)).first()
         project = db.exec(select(Project).where(Project.owner_id == student.id)).first() if student else None
         if student is None or project is None:
             return 0
         user_id, project_id = student.id, project.id
+        # A start that crashed mid-chat left messages without replies: replay the chat from a clean slate.
+        for message in db.exec(select(ChatMessage).where(ChatMessage.project_id == project_id)).all():
+            db.delete(message)
+        db.commit()
 
     runtime = AgentRuntime()
     history: list[dict[str, str]] = []
