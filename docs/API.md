@@ -85,8 +85,9 @@ opening the stream:
 
 A value of 0 or less turns a cap off. The two spend caps are checked again before every model call inside a
 run (delegated runs included): once one is used up, the run stops with status `failed` and that message, so a
-run can end above a cap by at most the cost of one model call. The scheduled weekly check-in uses the template text instead of the model when the project's
-daily budget is used up.
+run can end above a cap by at most the cost of one model call. The scheduled weekly check-in uses the template
+text instead of the model when the global or the project's daily budget is used up. With the defaults the
+global cap (3.0) is below the project cap (5.0), so the global cap is the one a single busy project meets first.
 
 ## Admin  (lane B)
 | GET | /admin/agents | (faculty/admin) | agent configs |
