@@ -1,0 +1,138 @@
+# Production deploy of the two Cloudflare Workers: tests -> northstar-web (OpenNext) -> northstar-edge -> smoke test.
+# The API is not deployed from here: Render builds backend/ itself from main once the GitHub checks pass
+# (render.yaml: autoDeployTrigger checksPass). This workflow never waits for Render, because Render waits for this
+# workflow's checks; run the "Smoke" workflow after Render's deploy finishes to check the new API commit.
+# docs/DEPLOYMENT.md explains every step and lists the owner's one-time setup.
+#
+# OFF until the owner turns it on: the jobs run only when the repository variable DEPLOY_ENABLED is "true".
+# Then it runs on every push to main, or by hand (Actions -> Deploy -> Run workflow).
+#
+# Repository variables (Settings -> Secrets and variables -> Actions -> Variables; none is secret):
+#   DEPLOY_ENABLED   "true" to deploy
+#   PUBLIC_URL       https://northstar-edge.<account>.workers.dev (no trailing slash)
+#   API_ORIGIN_URL   https://northstar-api.onrender.com
+# Repository secrets (Settings -> Secrets and variables -> Actions -> Secrets):
+#   CLOUDFLARE_API_TOKEN   template "Edit Cloudflare Workers", scoped to this account only (docs/DEPLOYMENT.md)
+#   CLOUDFLARE_ACCOUNT_ID
+#   EDGE_SECRET            the same value as on Render and in both Workers; only the smoke test uses it
+# App secrets (database URL, JWT, Claude key) never pass through GitHub: they live in Render and in the Workers.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time, in order; a newer push waits instead of cancelling a deploy halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (backend, frontend, edge)
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres: # the startup-race and NUL tests need a real Postgres
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: ci, POSTGRES_DB: ci }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements-dev.txt }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: "frontend/package-lock.json" }
+      - name: Backend
+        working-directory: backend
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:ci@127.0.0.1:5432/ci
+        run: |
+          pip install -r requirements-dev.txt
+          ruff check . && ruff format --check . && pytest -q
+      - name: Frontend
+        working-directory: frontend
+        run: npm ci && npm run lint && npx tsc --noEmit && npm test && npm run build
+      - name: Edge Worker
+        working-directory: edge
+        run: npm ci && npm run typecheck && npm test
+
+  deploy:
+    name: Deploy Workers
+    needs: test
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: "frontend/package-lock.json" }
+
+      - name: Build the web Worker (OpenNext)
+        working-directory: frontend
+        run: npm ci && npm run cf:build
+
+      # Web first: the edge's WEB service binding needs northstar-web to exist.
+      - name: Deploy northstar-web
+        id: web
+        working-directory: frontend
+        run: npx wrangler deploy
+
+      - name: Deploy northstar-edge (with the web build's static files)
+        id: edge
+        working-directory: edge
+        run: |
+          npm ci
+          bash scripts/collect-assets.sh ../frontend
+          npx wrangler deploy
+
+      # Only the Workers' own checks gate this workflow. Render deploys the API after this check passes
+      # (autoDeployTrigger: checksPass), so a failing check of the API it still serves (the OLD commit) would block
+      # the very commit that fixes it. The API checks run next as a warning only; smoke.yml checks the new API.
+      - name: Smoke test (Workers)
+        id: smoke
+        env:
+          EDGE_SECRET: ${{ secrets.EDGE_SECRET }}
+          SMOKE_SCOPE: web
+        run: deploy/smoke.sh "${{ vars.PUBLIC_URL }}" "${{ vars.API_ORIGIN_URL }}"
+
+      - name: Smoke test (API, warning only)
+        id: smoke_api
+        continue-on-error: true
+        env:
+          EDGE_SECRET: ${{ secrets.EDGE_SECRET }}
+        run: deploy/smoke.sh "${{ vars.PUBLIC_URL }}" "${{ vars.API_ORIGIN_URL }}" || { echo "::warning::API smoke checks failed (see the log); the API on Render may still be the previous commit"; exit 1; }
+
+      # On a failure, put back only the Workers this run actually deployed (rolling back one it never touched
+      # would move a healthy Worker to an older version). The API is Render's: docs/DEPLOYMENT.md, "Rollback".
+      - name: Roll back the edge Worker
+        if: failure() && steps.edge.outcome == 'success'
+        working-directory: edge
+        run: npx wrangler rollback --name northstar-edge -m "deploy failed for ${GITHUB_SHA}" -y
+
+      - name: Roll back the web Worker
+        if: failure() && steps.web.outcome == 'success'
+        working-directory: frontend
+        run: npx wrangler rollback --name northstar-web -m "deploy failed for ${GITHUB_SHA}" -y
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Deploy ${GITHUB_SHA::12}"
+            echo "- web Worker: ${{ steps.web.outcome }}, edge Worker: ${{ steps.edge.outcome }}, smoke: ${{ steps.smoke.outcome }}, API smoke (warning only): ${{ steps.smoke_api.outcome }}"
+            echo "- public URL: ${{ vars.PUBLIC_URL }}"
+            echo "- the API deploys on Render after the checks; run the Smoke workflow with this commit when it is live"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -9,13 +9,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlmodel import Session, col, select
 from sse_starlette.sse import EventSourceResponse
 
 from app.agents import llm
 from app.agents.pricing import ALLOWED_MODELS
-from app.agents.runtime import AgentRuntime
+from app.agents.runtime import LIVE_REVIEWS, AgentRuntime
 from app.agents.seed import EFFORTS, load_seed_agents, reset_agent
 from app.agents.tools.project import resolve_checklist
 from app.agents.tools.registry import all_tools, list_tools
@@ -23,6 +23,7 @@ from app.auth import can_access_project, get_current_user, get_project_for_user,
 from app.config import get_settings
 from app.db import engine, get_session
 from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
+from app.schemas import StrictModel
 from app.services import spend_ledger
 from app.services.checkin import NUDGE_MAX_TOKENS, run_checkin
 from app.services.usage_limits import budget_exceeded
@@ -43,20 +44,20 @@ def get_runtime() -> AgentRuntime:
 # ---------------------------------------------------------------- request bodies
 
 
-class ChatIn(BaseModel):
+class ChatIn(StrictModel):
     message: str = Field(min_length=1, max_length=8000)
     agent: str = "mentor"
 
 
-class RunIn(BaseModel):
+class RunIn(StrictModel):
     task: str = Field(min_length=1, max_length=8000)
 
 
-class ReviewIn(BaseModel):
+class ReviewIn(StrictModel):
     checklist_id: int | None = None
 
 
-class AgentConfigUpdate(BaseModel):
+class AgentConfigUpdate(StrictModel):
     system_prompt: str | None = Field(default=None, min_length=1, max_length=30000)
     model: str | None = None
     effort: str | None = None
@@ -384,6 +385,7 @@ async def review_submission(
 
     async def events() -> AsyncIterator[dict[str, Any]]:
         top_run: int | None = None
+        LIVE_REVIEWS.add(review_id)
         try:
             async for event in runtime.run(
                 "reviewer", project_id=project_id, task=task, trigger="review", extra=extra, user_id=user.id
@@ -399,6 +401,7 @@ async def review_submission(
                             db.commit()
                 yield event
         finally:
+            LIVE_REVIEWS.discard(review_id)
             with Session(engine) as db:
                 row = db.get(Review, review_id)
                 if row is not None and row.status == "running":

@@ -143,7 +143,10 @@ def create_submission(
         except Exception:
             path.unlink(missing_ok=True)
             raise
-        sub.file_path = str(path)
+        if get_settings().keep_upload_files:
+            sub.file_path = str(path)
+        else:  # the host's disk is lost on restart: keep only the extracted text (in the database)
+            path.unlink(missing_ok=True)
         sub.title = sub.title or _title_from_filename(file.filename)
     elif kind == "github":
         try:
