@@ -25,11 +25,12 @@ The reservation is meant to be an upper bound on the call's cost:
 - a model with server-side refusal fallbacks also reserves a second attempt (input and output) at the
   dearest fallback price, since a declined attempt and its fallback are both billed.
 
-Remaining limits, stated plainly: ``count_tokens`` is the API's own estimate, so the margin is a guard and
-not a proof; the per-request overhead the API adds (tool-use system prompt, thinking setup) is only covered
-by that margin or by the byte bound's slack. If a call still settles above its reservation, settle logs it,
-the true cost is recorded, and every later call that day is refused once the spend has reached a cap, so a
-cap can be passed by at most that one call's overrun.
+Remaining limits, stated plainly: ``count_tokens`` is the API's own estimate for the primary model, so the
+margin is a guard and not a proof (a refusal fallback model may tokenize the same input into more tokens).
+The per-request overhead the API adds (tool-use system prompt, thinking setup) is only covered by that
+margin or by the byte bound's slack. If a call still settles above its reservation, settle logs it, the
+true cost is recorded, and every later call that day is refused once the spend has reached a cap, so a cap
+can be passed by at most that one call's overrun.
 """
 
 from __future__ import annotations
@@ -145,7 +146,8 @@ async def reservation(client: Any, model: str, request: dict[str, Any]) -> float
             result = await asyncio.wait_for(client.messages.count_tokens(**fields), COUNT_TIMEOUT_S)
             counted = int(result.input_tokens)
         except Exception as exc:  # noqa: BLE001 - any failure means "no count"; the byte bound is safe
-            log.info("count_tokens unavailable (%s); reserving by the byte bound", type(exc).__name__)
+            # A warning: the byte bound is several times the count and can keep long conversations out.
+            log.warning("count_tokens unavailable (%s); reserving by the byte bound", type(exc).__name__)
             return worst_case_cost(model, request)
         _COUNT_CACHE[key] = counted
         while len(_COUNT_CACHE) > _COUNT_CACHE_SIZE:

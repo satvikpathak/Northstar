@@ -119,11 +119,14 @@ async def test_a_completed_call_is_settled_to_its_real_cost(session, project):
     assert row.project_id == project.id and row.run_id is not None and row.model == "claude-opus-5-5"
 
 
-def _api_error(kind):
+def _api_error(kind, retries=0):
     import anthropic
     import httpx
 
-    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    # The SDK numbers each attempt in this header; a retried request may follow attempts the API processed.
+    req = httpx.Request(
+        "POST", "https://api.anthropic.com/v1/messages", headers={"x-stainless-retry-count": str(retries)}
+    )
     if kind == "connection":
         return anthropic.APIConnectionError(request=req)
     if kind == "timeout":
@@ -145,6 +148,16 @@ async def test_a_definite_rejection_when_opening_is_not_charged(session, project
     assert events[-1]["data"]["status"] == "failed"
     (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
     assert row.status == "settled" and row.actual_usd == 0.0
+
+
+async def test_a_refusal_after_an_sdk_retry_keeps_the_reservation(session, project):
+    # The SDK retries a 529 or a timeout by itself; a 429 on the retry hides an earlier attempt that may
+    # have been processed, so the call is not treated as free.
+    runtime = AgentRuntime(client_factory=lambda: FakeAnthropic(_api_error(429, retries=1)))
+    events = [e async for e in runtime.run("mentor", project_id=project.id, task="hi")]
+    assert events[-1]["data"]["status"] == "failed"
+    (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert row.actual_usd == row.reserved_usd > 0.3
 
 
 @pytest.mark.parametrize("kind", ["connection", "timeout", 500, 529])

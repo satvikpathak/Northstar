@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Connection, Engine, inspect, text
 from sqlalchemy.exc import DBAPIError
 
 log = logging.getLogger(__name__)
@@ -40,7 +40,15 @@ def upgrade_agent_tables(engine: Engine) -> list[str]:
                 continue
             try:
                 with engine.begin() as conn:
+                    if conn.dialect.name == "sqlite":
+                        # The sqlite3 driver opens no transaction before DDL; open one so the column and the
+                        # notice marking below commit together (Postgres DDL is transactional already).
+                        conn.exec_driver_sql("BEGIN")
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+                    if (table, name) == ("chatmessage", "synthetic"):
+                        # Same transaction as the column: a crash in between leaves neither, so the next
+                        # start adds the column and marks the old notices then.
+                        _mark_old_notices(conn, tables, "run_id" in present)
             except DBAPIError:
                 # another replica starting at the same moment may have added it first
                 refreshed = {c["name"] for c in inspect(engine).get_columns(table)}
@@ -49,8 +57,6 @@ def upgrade_agent_tables(engine: Engine) -> list[str]:
                 continue
             added.append(f"{table}.{name}")
             log.info("Added column %s.%s", table, name)
-    if "chatmessage.synthetic" in added:
-        _mark_old_notices(engine, tables)
     for index, table, column in ADDED_INDEXES:
         if table in tables:
             # IF NOT EXISTS works on SQLite and Postgres and makes a restart idempotent (one API process).
@@ -59,24 +65,22 @@ def upgrade_agent_tables(engine: Engine) -> list[str]:
     return added
 
 
-def _mark_old_notices(engine: Engine, tables: set[str]) -> None:
+def _mark_old_notices(conn: Connection, tables: set[str], has_run_id: bool) -> None:
     """Once, when the marker column is added: flag the notices the server wrote before it existed, so they
     stay out of the model's history like new ones. A notice is an assistant row with the old notice text, or
     one attached to a run that failed, was refused or ended without an answer."""
     conditions = ["content LIKE :prefix"]
-    columns = {c["name"] for c in inspect(engine).get_columns("chatmessage")}
-    if "agentrun" in tables and "run_id" in columns:
+    if "agentrun" in tables and has_run_id:
         conditions.append(
             "run_id IN (SELECT id FROM agentrun WHERE status IN ('failed', 'refused') "
             "OR final_text IS NULL OR final_text = '')"
         )
-    with engine.begin() as conn:
-        marked = conn.execute(
-            text(
-                "UPDATE chatmessage SET synthetic = TRUE "
-                f"WHERE role = 'assistant' AND ({' OR '.join(conditions)})"
-            ),
-            {"prefix": OLD_NOTICE_PREFIX + "%"},
-        ).rowcount
+    marked = conn.execute(
+        text(
+            "UPDATE chatmessage SET synthetic = TRUE "
+            f"WHERE role = 'assistant' AND ({' OR '.join(conditions)})"
+        ),
+        {"prefix": OLD_NOTICE_PREFIX + "%"},
+    ).rowcount
     if marked:
         log.info("Marked %s earlier server notice(s) in chatmessage as synthetic", marked)
