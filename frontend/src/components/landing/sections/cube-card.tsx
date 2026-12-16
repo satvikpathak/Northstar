@@ -6,7 +6,7 @@ import styles from "./sections.module.css";
 /*
  * Direction-aware 3D cube card: on hover the card rolls over the edge the pointer came in from and shows its back
  * face; it rolls back out the edge the pointer leaves by. Tap toggles on touch screens; keyboard focus shows the
- * back from below. Technique after Noel Delgado's "Direction Aware 3D Cube Animation" (see README credits),
+ * back from below, and Enter or Space flips it. Technique after Noel Delgado's "Direction Aware 3D Cube Animation" (see README credits),
  * written here from scratch for React.
  */
 const DIRS = ["top", "right", "bottom", "left"] as const;
@@ -25,6 +25,8 @@ export function CubeCard({ label, front, back, ink = false }: { label: string; f
   const ref = React.useRef<HTMLDivElement>(null);
   const [state, setState] = React.useState<{ s: "in" | "out"; d: Dir } | null>(null);
 
+  const pointer = React.useRef("mouse");
+  const toggle = () => roll(state?.s === "in" ? "out" : "in", "bottom");
   const roll = (s: "in" | "out", d: Dir) => {
     const el = ref.current;
     if (!el) return;
@@ -42,11 +44,22 @@ export function CubeCard({ label, front, back, ink = false }: { label: string; f
       data-state={state?.s}
       data-dir={state?.d}
       tabIndex={0}
+      // A group, not a button: a button's content is presentational, and both faces must stay readable.
       role="group"
       aria-label={label}
+      aria-roledescription="flip card"
       onPointerEnter={(e) => e.pointerType === "mouse" && roll("in", edgeOf(e.currentTarget, e.clientX, e.clientY))}
       onPointerLeave={(e) => e.pointerType === "mouse" && roll("out", edgeOf(e.currentTarget, e.clientX, e.clientY))}
-      onPointerUp={(e) => e.pointerType !== "mouse" && roll(state?.s === "in" ? "out" : "in", "bottom")}
+      onPointerDown={(e) => {
+        pointer.current = e.pointerType;
+      }}
+      // A click only follows a completed tap (never a scroll that ends over the card), so touch toggles here.
+      onClick={() => pointer.current !== "mouse" && toggle()}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        toggle();
+      }}
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && roll("in", "bottom")}
       onBlur={() => state?.s === "in" && roll("out", "bottom")}
     >
