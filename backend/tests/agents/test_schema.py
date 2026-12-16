@@ -57,7 +57,8 @@ def test_notices_attached_to_runs_without_an_answer_are_marked_synthetic():
         conn.execute(
             text(
                 "INSERT INTO agentrun (id, status, final_text) VALUES "
-                "(1, 'failed', NULL), (2, 'done', 'An answer.'), (3, 'done', ''), (4, 'refused', NULL)"
+                "(1, 'failed', NULL), (2, 'done', 'An answer.'), (3, 'done', ''), (4, 'refused', NULL), "
+                "(5, 'failed', 'A partial answer.')"
             )
         )
         conn.execute(
@@ -70,7 +71,8 @@ def test_notices_attached_to_runs_without_an_answer_are_marked_synthetic():
             text(
                 "INSERT INTO chatmessage (role, content, run_id) VALUES "
                 "('assistant', 'x', 1), ('assistant', 'An answer.', 2), ('assistant', 'y', 3), "
-                "('assistant', 'z', 4), ('user', 'question', 1), ('assistant', 'no run', NULL)"
+                "('assistant', 'z', 4), ('user', 'question', 1), ('assistant', 'no run', NULL), "
+                "('assistant', 'A partial answer.', 5)"
             )
         )
     upgrade_agent_tables(engine)
@@ -78,7 +80,8 @@ def test_notices_attached_to_runs_without_an_answer_are_marked_synthetic():
         flags = [
             bool(v) for v in conn.execute(text("SELECT synthetic FROM chatmessage ORDER BY id")).scalars()
         ]
-    assert flags == [True, False, True, True, False, False]
+    # A failed run that kept a partial answer stored the model's own text: not a server notice.
+    assert flags == [True, False, True, True, False, False, False]
 
 
 def test_old_notices_are_marked_on_a_database_that_already_has_the_column():
