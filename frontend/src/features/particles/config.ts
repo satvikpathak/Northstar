@@ -38,7 +38,7 @@ export const PARTICLE_CONFIG = {
     /** +- fraction of random speed variation per particle. */
     speedJitter: 0.12,
     /** Ribbon half-width at the screen edge and at the wordmark end, ref px. Narrow + dense at the edge, wide + sparse inside. */
-    widthEdge: 3,
+    widthEdge: 1.8,
     widthEnd: 40,
     /** Seconds over which each stream emits its particles. The tail leaves the edge when emission stops. */
     emitWindow: 1.5,
@@ -77,8 +77,9 @@ export const PARTICLE_CONFIG = {
   sim: {
     /** Seconds per physics step (120 Hz). Frames are drawn blended between the last two steps. */
     step: 1 / 120,
-    /** At most this many steps per frame; a longer stall is dropped rather than fast-forwarded. */
-    maxSteps: 8,
+    /** At most this many steps per frame (= maxElapsed), so even slow frames keep the intro on real time; only a
+     *  stall longer than maxElapsed is dropped. */
+    maxSteps: 30,
     /** Elapsed time per frame is capped here (hidden tab, debugger). */
     maxElapsed: 0.25,
     /** Warm-up: the intro starts after two consecutive frames shorter than this (s). */
