@@ -34,11 +34,15 @@ run's `data_manifest.json`.
 | BAAI/bge-small-en-v1.5 (https://huggingface.co/BAAI/bge-small-en-v1.5) | frozen sentence encoder, 384-d | MIT |
 | Qdrant/bge-small-en-v1.5-onnx-Q (https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q) | the ONNX export fastembed downloads for that model | MIT |
 | fastembed 0.10.0, onnxruntime 1.32.0 | CPU embedding | Apache-2.0, MIT |
-| PyTorch 2.15.0 (CPU wheel) | training the MLP heads | BSD-3-Clause (package metadata also lists bundled Apache-2.0, MIT and other permissive licences) |
-| scikit-learn 1.10.0 | TF-IDF baseline | BSD-3-Clause |
+| PyTorch 2.15.0 (CPU wheel) | training the wide & deep networks | BSD-3-Clause (package metadata also lists bundled Apache-2.0, MIT and other permissive licences) |
+| scikit-learn 1.10.0 | TF-IDF baseline and the TF-IDF word features of the wide part (served by our own numpy code) | BSD-3-Clause |
+| anthropic 2.22.0 (Python SDK) | only the one-off head-to-head against Claude (`training/head_to_head.py`, notebook 05); the trained models do not use it | Apache-2.0 |
 
 ## Hosting and compute
 
 Training ran in `training/Dockerfile` (CPU only) on a 96-core AMD EPYC 9655 server with no GPU, capped at 32
-cores. Inference in the API is a numpy forward pass of the committed heads (a few MB) plus the bge-small
-encoder; no GPU and no extra API keys are needed.
+cores. Inference in the API is a numpy forward pass of the committed weights (MLP parts 1.4 MB and 4.0 MB; int8
+word weights 10 MB and 29 MB, memory-mapped) plus the bge-small encoder; no GPU and no extra API keys are needed.
+Measured API process memory with both models loaded: about 420 MiB after 100 predictions, 438 MiB in the worst
+case where every word-weight page has been read (`training/measure_memory.py`; 391 MiB with the earlier MLP-only
+models).
