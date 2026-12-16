@@ -69,3 +69,34 @@ async def test_inspect_github_repo_errors(session, project):
         await call(
             "inspect_github_repo", {"repo_url": "https://github.com/ana/limited"}, ctx_for(session, project)
         )
+
+
+@respx.mock
+async def test_private_repositories_are_refused(session, project):
+    from app.agents.tools.github import commits_since
+
+    respx.get("https://api.github.com/repos/acme/secret").respond(
+        200, json={**GITHUB_REPO, "full_name": "acme/secret", "private": True, "visibility": "private"}
+    )
+    contents = respx.get("https://api.github.com/repos/acme/secret/contents/").respond(200, json=[])
+    with pytest.raises(ToolError, match="not a public repository"):
+        await call(
+            "inspect_github_repo", {"repo_url": "https://github.com/acme/secret"}, ctx_for(session, project)
+        )
+    with pytest.raises(ToolError, match="not a public repository"):
+        await commits_since("https://github.com/acme/secret", project.start_date)
+    assert contents.call_count == 0
+
+
+@respx.mock
+async def test_commits_since_counts_one_page():
+    from datetime import date
+
+    from app.agents.tools.github import commits_since
+
+    respx.get("https://api.github.com/repos/ana/sentiment").respond(
+        200, json={**GITHUB_REPO, "visibility": "public"}
+    )
+    route = respx.get("https://api.github.com/repos/ana/sentiment/commits").respond(200, json=GITHUB_COMMITS)
+    assert await commits_since("https://github.com/ana/sentiment", date(2026, 12, 1)) == 2
+    assert route.calls.last.request.url.params["since"] == "2026-12-01T00:00:00Z"
