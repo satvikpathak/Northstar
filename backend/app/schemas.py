@@ -233,6 +233,18 @@ class MilestoneOut(ORMModel):
     completed_at: UTCDateTime | None
 
 
+class MilestoneUpdate(BaseModel):
+    """Only the fields sent are changed. Setting status to done records completed_at."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=10_000)
+    deliverables: list[str] | None = Field(default=None, max_length=50)
+    effort_hours: int | None = Field(default=None, ge=0, le=5000)
+    start_date: date | None = None
+    due_date: date | None = None
+    status: Literal["todo", "in_progress", "done"] | None = None
+
+
 class DatasetOut(ORMModel):
     id: int
     project_id: int
