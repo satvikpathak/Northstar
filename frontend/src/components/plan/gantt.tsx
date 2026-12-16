@@ -108,7 +108,7 @@ export function Gantt({
     if (d.getDate() === 1 || i === 0) monthStarts.push(d);
   }
   // A label needs ~60 px ("Oct 2026"). Drop any month start that sits closer than that to the label before it, and
-  // the first-visible-day label when the next month monthStarts within that distance; the first label shown carries the year.
+  // the first-visible-day label when the next month starts within that distance; the first label shown carries the year.
   const LABEL_GAP = 60;
   const months: { d: Date; label: string }[] = [];
   monthStarts.forEach((d, i) => {
@@ -232,7 +232,7 @@ export function Gantt({
                     className={cn(BAR_CLASS[status] ?? BAR_CLASS.todo, r.on_critical_path ? "stroke-red-500" : "stroke-transparent")}
                     strokeWidth={2}
                   />
-                  {status === "in_progress" && <rect x={bx} y={by + BAR - 3} width={bw * 0.4} height={3} rx={1.5} className="fill-white/60" />}
+                  {status === "in_progress" && <rect x={bx} y={by + BAR - 3} width={bw * 0.4} height={3} rx={1.5} className="fill-primary-foreground/60" />}
                   {!!r.slack_days && r.slack_days > 0 && (
                     <line
                       x1={bx + bw + 2}
@@ -245,7 +245,16 @@ export function Gantt({
                     />
                   )}
                   {bw > 54 && (
-                    <text x={bx + 7} y={by + BAR / 2 + 3.5} className="pointer-events-none fill-white text-[10px] font-semibold">
+                    <text
+                      x={bx + 7}
+                      y={by + BAR / 2 + 3.5}
+                      className={cn(
+                        "pointer-events-none text-[10px] font-semibold",
+                        // Label colour per bar so it keeps contrast in both themes (the in-progress bar is the
+                        // foreground colour, light in dark mode).
+                        status === "in_progress" ? "fill-primary-foreground" : status === "todo" ? "fill-foreground" : "fill-white",
+                      )}
+                    >
                       {r.key}
                     </text>
                   )}
