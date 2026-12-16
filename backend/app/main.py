@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
 from app.agents import fake_llm, llm
 from app.agents.runtime import fail_interrupted_runs, sweep_interrupted
@@ -27,6 +27,7 @@ from app.api import (
     plan,
     projects,
     proposals,
+    public,
     scope,
     submissions,
     trained_models,
@@ -39,6 +40,8 @@ from app.edge import EdgeMiddleware
 from app.logging_setup import configure_logging
 from app.ml.schema import upgrade_ml_tables
 from app.ml.warmup import start_warmup
+from app.models import User
+from app.seeds.demo import DEMO_USERS
 from app.seeds.loader import seed_checklists, seed_demo
 from app.services import spend_ledger
 from app.services.rate_limit import limit_agent_runs_by_ip
@@ -111,6 +114,23 @@ def ping_database() -> None:
         session.exec(text("SELECT 1"))
 
 
+def demo_available() -> bool:
+    """One-click demo sign-in is offered only outside production, with SEED_DEMO on, while every seeded demo
+    account exists (a database that already had users is never seeded). Passwords are not checked here: bcrypt
+    on a public, unauthenticated endpoint would be a cheap way to load the server."""
+    s = get_settings()
+    if not s.seed_demo or s.is_production:
+        return False
+    emails = [email for email, _, _ in DEMO_USERS]
+    try:
+        with Session(engine) as session:
+            found = session.exec(select(User.id).where(col(User.email).in_(emails))).all()
+    except Exception:  # liveness must not fail on a database hiccup; the flag only hides the demo button
+        log.warning("Could not check the demo accounts", exc_info=True)
+        return False
+    return len(found) == len(emails)
+
+
 def create_app() -> FastAPI:
     current = get_settings()
     docs = (
@@ -154,6 +174,7 @@ def create_app() -> FastAPI:
         submissions.router,
         faculty.router,
         ops.router,
+        public.router,
         trained_models.router,
         ml_router,
     ):
@@ -161,7 +182,8 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     def health(request: Request) -> dict:
-        """Liveness: no database, no model, so keep-warm pings never wake Neon. Exempt from the edge gate."""
+        """Liveness: no model, and no database in production (the demo flag is off there before any
+        query), so keep-warm pings never wake Neon. Exempt from the edge gate."""
         return {
             "status": "ok",
             "app": settings.app_name,
@@ -170,6 +192,8 @@ def create_app() -> FastAPI:
             "edge": bool(getattr(request.state, "via_edge", False)),
             "llm_configured": llm.llm_configured(),
             "llm_fake": fake_llm.fake_enabled() and not get_settings().is_production,
+            # The landing and login pages offer one-click demo sign-in only while the demo accounts exist.
+            "demo": demo_available(),
         }
 
     @app.get("/api/ready")

@@ -21,8 +21,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
       <RoleGate roles={["faculty", "admin"]}>
         <div className="mb-6">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Admin</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Change how the agents behave and how projects are reviewed. Changes apply to the next run.</p>
+          <h1 className="font-display-tight text-[clamp(2.1rem,4.4vw,3.4rem)] [line-height:0.9]">Admin</h1>
+          <p className="mt-3 text-sm text-muted-foreground">Change how the agents behave and how projects are reviewed. Changes apply to the next run.</p>
         </div>
         <nav aria-label="Admin sections" className="mb-6 flex gap-1 overflow-x-auto border-b scrollbar-thin">
           {tabs.map((t) => {

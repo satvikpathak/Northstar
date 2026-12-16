@@ -83,7 +83,7 @@ function HistoryRunTrace({ runId, projectId }: { runId: number; projectId: strin
         <RunStatusBadge status={run.data.status} />
         <span className="font-mono text-muted-foreground">{run.data.model}</span>
         <Link prefetch={false} href={`/runs/${runId}`} className="ml-auto text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-          Open run #{runId}
+          See every step
         </Link>
       </div>
       <Trace node={node} projectId={projectId} thinkingOpen hideText />
@@ -108,7 +108,7 @@ function TracePanel({ selected, turns, projectId, live }: { selected: Selected; 
         {root.model && <span className="font-mono text-muted-foreground">{root.model}</span>}
         {root.runId && (
           <Link prefetch={false} href={`/runs/${root.runId}`} className="ml-auto text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-            Open run #{root.runId}
+            See every step
           </Link>
         )}
       </div>
@@ -188,7 +188,7 @@ export default function MentorPage() {
   const panel = <TracePanel selected={selected} turns={turns} projectId={id} live={{ root: stream.root, streaming: stream.isStreaming, turnId: liveTurnId }} />;
 
   return (
-    <div className="-my-6 flex h-[calc(100dvh-12.5rem)] min-h-[520px] gap-4 py-4 lg:h-[calc(100dvh-11rem)]">
+    <div className="-my-6 flex h-[calc(100dvh-12.5rem)] min-h-[520px] gap-4 py-4 lg:h-[calc(100dvh-15rem)]">
       <section className="flex min-w-0 flex-1 flex-col" aria-label="Mentor chat">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">

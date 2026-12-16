@@ -20,7 +20,7 @@ export function SheetContent({
       <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
       <SheetPrimitive.Content
         className={cn(
-          "fixed inset-y-0 z-50 flex w-full flex-col border-l bg-popover text-popover-foreground shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:duration-200 sm:max-w-lg",
+          "fixed inset-y-0 z-50 flex w-full flex-col border-l bg-popover text-popover-foreground outline-none data-[state=open]:animate-in data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:duration-200 sm:max-w-lg",
           side === "right"
             ? "right-0 data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right"
             : "left-0 border-r border-l-0 data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left",

@@ -543,7 +543,7 @@ export const checklists: Checklist[] = [
   {
     id: 1,
     slug: "nndl-final-year",
-    name: "NNDL final-year project",
+    name: "NNDL academic project",
     description: "Department rubric for Neural Networks & Deep Learning projects.",
     is_default: true,
     updated_at: ts(-20),
@@ -562,7 +562,7 @@ export const checklists: Checklist[] = [
   {
     id: 2,
     slug: "agentic-ai-capstone",
-    name: "Agentic AI capstone",
+    name: "Agentic AI student project",
     description: "Checklist for agent-based application projects.",
     is_default: false,
     updated_at: ts(-30),
@@ -758,7 +758,7 @@ export const runs: AgentRun[] = [
 export const steps: AgentStep[] = [
   step(7, 0, "thinking", { text: "I need the checklist first, then I will inspect the repository and match each checklist item to evidence." }),
   step(7, 1, "tool_call", { input: { checklist_id: 1 } }, "get_checklist"),
-  step(7, 2, "tool_result", { ok: true, summary: "NNDL final-year project: 9 items, total weight 100", output: { items: 9 } }, "get_checklist", 42),
+  step(7, 2, "tool_result", { ok: true, summary: "NNDL academic project: 9 items, total weight 100", output: { items: 9 } }, "get_checklist", 42),
   step(7, 3, "tool_call", { input: { url: "https://github.com/demo-team/signbridge" } }, "inspect_github_repo"),
   step(7, 4, "tool_result", { ok: true, summary: "38 files, 47 commits, last push 1 day ago; README, docs/, data/splits.json, models/gru.py", output: { files: 38, commits: 47 } }, "inspect_github_repo", 1830),
   step(7, 5, "thinking", { text: "The split manifest is signer-independent, which satisfies the data item. The method item is only partially met: code exists but no written justification." }),
@@ -829,7 +829,7 @@ export const tools: ToolInfo[] = [
 ];
 
 const prompt = (who: string, job: string) =>
-  `You are ${who}, part of ProjectPilot, an academic project mentor for final-year university students.\n\n## Your job\n${job}\n\n## Rules\n- Be concrete and specific to this project. Never invent datasets, papers or links; use your tools.\n- Prefer small, achievable scopes that fit the team's weekly hours and deadline.\n- Anything that changes the project (scope, plan) must go through a proposal for the student to approve.\n- Write in plain, encouraging English. Use short paragraphs and bullet points.`;
+  `You are ${who}, part of ProjectPilot, an autonomous academic project mentor for university students.\n\n## Your job\n${job}\n\n## Rules\n- Be concrete and specific to this project. Never invent datasets, papers or links; use your tools.\n- Prefer small, achievable scopes that fit the team's weekly hours and deadline.\n- Anything that changes the project (scope, plan) must go through a proposal for the student to approve.\n- Write in plain, encouraging English. Use short paragraphs and bullet points.`;
 
 export const agentConfigs: AgentConfig[] = [
   { key: "mentor", name: "Mentor", description: "Chat entry point. Answers directly or delegates to a specialist.", system_prompt: prompt("the Mentor (orchestrator)", "Answer the team's questions about their project. When a request needs specialist work (scope, datasets, planning, review), delegate it with the `delegate` tool and summarise the result."), model: "claude-sonnet-5-5", effort: "medium", tools: ["get_project_state", "delegate"], max_steps: 8, enabled: true, updated_at: ts(-3) },

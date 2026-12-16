@@ -81,8 +81,8 @@ export function PageHeader({
   return (
     <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        <h1 className="font-display-tight text-[clamp(2.1rem,4.4vw,3.4rem)] [line-height:0.9]">{title}</h1>
+        {description && <p className="mt-3 max-w-2xl text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -92,7 +92,7 @@ export function PageHeader({
 export function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
-      <h2 className="text-[13px] font-semibold tracking-tight text-muted-foreground uppercase">{children}</h2>
+      <h2 className="text-[11px] font-medium tracking-[0.02em] text-muted-foreground">{children}</h2>
       {action}
     </div>
   );

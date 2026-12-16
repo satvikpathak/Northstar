@@ -194,6 +194,8 @@ const route = (method: string, pattern: string, handler: Handler) =>
   routes.push([method, new RegExp(`^${pattern.replace(/:\w+/g, "([^/]+)")}$`), handler]);
 
 /* ---------- auth ---------- */
+route("GET", "/health", () => ({ status: "ok", demo: true }));
+
 route("POST", "/auth/login", (_m, { body }) => {
   const { email, password } = body as { email: string; password: string };
   const user = db.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());

@@ -89,3 +89,17 @@ def test_every_seeded_tool_is_registered():
     names = set(all_tools())
     for key, seed in load_seed_agents().items():
         assert set(seed["tools"]) <= names, key
+
+
+def test_main_b8dfa6b_mentor_gets_the_new_wording(session):
+    """A database seeded with main b8dfa6b (before the Northstar UI) gets the mentor default it now ships."""
+    old = yaml.safe_load(
+        (Path(__file__).parent / "seed_fixtures" / "agents_main_b8dfa6b.yaml").read_text(encoding="utf-8")
+    )
+    for key, seed in old.items():
+        session.add(_apply(AgentConfig(key=key, name=seed["name"], system_prompt=""), seed))
+    session.commit()
+    ensure_agent_configs(session)
+    mentor = session.get(AgentConfig, "mentor")
+    session.refresh(mentor)
+    assert mentor.system_prompt == load_seed_agents()["mentor"]["system_prompt"].strip()

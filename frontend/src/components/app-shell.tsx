@@ -3,10 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FlaskConical, GraduationCap, LayoutGrid, LogOut, Menu, Settings2 } from "lucide-react";
-import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { FlaskConical, GraduationCap, LayoutGrid, LogOut, Settings2 } from "lucide-react";
+import { SiteNav, type SiteNavLink } from "@/components/site-nav";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HEALTH_COLORS } from "@/components/health";
 import { useAuth } from "@/lib/auth";
@@ -68,7 +65,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </div>
       <div>
-        <p className="mb-1.5 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground/80 uppercase">
+        <p className="mb-1.5 px-2.5 text-[11px] font-medium tracking-[0.02em] text-muted-foreground">
           {user?.role === "student" ? "My projects" : "Projects"}
         </p>
         <div className="grid gap-0.5">
@@ -91,7 +88,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 <span className="size-2 shrink-0 rounded-full" style={{ background: HEALTH_COLORS[p.health as Health] ?? HEALTH_COLORS.unknown }} aria-hidden />
                 <span className="truncate">{p.title.split(":")[0]}</span>
                 {p.open_nudges > 0 && (
-                  <span className="ml-auto rounded-full bg-primary/12 px-1.5 text-[10px] font-semibold text-primary tabular-nums">{p.open_nudges}</span>
+                  <span className="ml-auto rounded-full bg-foreground px-1.5 text-[10px] font-semibold text-background tabular-nums">{p.open_nudges}</span>
                 )}
               </Link>
             );
@@ -110,7 +107,7 @@ function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button className="flex w-full items-center gap-2.5 rounded-md p-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" aria-label="Account menu">
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary/80 to-violet-500 text-[11px] font-semibold text-white">{initials(user.name)}</span>
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-foreground text-[11px] font-semibold text-background">{initials(user.name)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium">{user.name}</span>
             <span className="block truncate text-[11px] text-muted-foreground capitalize">{user.role}</span>
@@ -137,43 +134,66 @@ function MockBanner() {
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = React.useState(false);
+/** Compact account button for the top bar: avatar, then name, email and log out. */
+function AccountButton() {
+  const { user, logout } = useAuth();
+  if (!user) return null;
   return (
-    <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar lg:flex">
-        <div className="flex h-14 items-center justify-between px-4">
-          <Logo href="/dashboard" className="text-[15px]" />
-          <ThemeToggle />
-        </div>
-        <SidebarNav />
-        <MockBanner />
-        <div className="border-t p-2">
-          <UserMenu />
-        </div>
-      </aside>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="grid size-9 place-items-center rounded-full bg-foreground text-[11px] font-semibold text-background outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background max-md:size-11" aria-label={`Account: ${user.name}`}>
+          {initials(user.name)}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="grid">
+          <span className="truncate">{user.name}</span>
+          <span className="truncate text-xs font-normal text-muted-foreground">{user.email}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={logout}>
+          <LogOut /> Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/85 px-3 backdrop-blur lg:hidden">
-          <Button variant="ghost" size="icon-sm" onClick={() => setOpen(true)} aria-label="Open navigation">
-            <Menu />
-          </Button>
-          <Logo href="/dashboard" className="text-[15px]" />
-          <ThemeToggle />
-        </header>
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent side="left" className="w-72 bg-sidebar sm:max-w-72">
-            <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <div className="flex h-14 items-center px-4">
-              <Logo href="/dashboard" className="text-[15px]" />
-            </div>
-            <SidebarNav onNavigate={() => setOpen(false)} />
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? "";
+  const { isStaff } = useAuth();
+  // The same top bar as the landing page, logged-in variant.
+  const links: SiteNavLink[] = [
+    { href: "/dashboard", label: "Projects", match: "/dashboard" },
+    ...(isStaff
+      ? [
+          { href: "/faculty", label: "Faculty", match: "/faculty" },
+          { href: "/admin/agents", label: "Admin", match: "/admin" },
+        ]
+      : []),
+  ];
+  const active = links.find((l) => l.match && pathname.startsWith(l.match))?.match;
+  return (
+    <div className="min-h-dvh">
+      <SiteNav
+        links={links}
+        active={active}
+        right={<AccountButton />}
+        menuExtra={
+          <div className="lg:hidden">
+            <SidebarNav />
             <MockBanner />
-            <div className="border-t p-2">
-              <UserMenu />
-            </div>
-          </SheetContent>
-        </Sheet>
+          </div>
+        }
+      />
+      <div className="flex pt-14 md:pt-16">
+        <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-60 shrink-0 flex-col border-r bg-sidebar lg:flex">
+          <SidebarNav />
+          <MockBanner />
+          <div className="border-t p-2">
+            <UserMenu />
+          </div>
+        </aside>
         <main id="main" className="min-w-0 flex-1">
           {children}
         </main>

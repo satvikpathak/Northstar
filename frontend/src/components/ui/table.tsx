@@ -25,7 +25,7 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
       className={cn(
-        "h-9 px-3 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground",
+        "h-9 px-3 text-left align-middle text-[11px] font-medium tracking-[0.02em] whitespace-nowrap text-muted-foreground",
         className,
       )}
       {...props}

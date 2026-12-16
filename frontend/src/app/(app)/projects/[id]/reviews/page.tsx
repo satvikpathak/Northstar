@@ -128,9 +128,13 @@ export default function ReviewsPage() {
         </CardHeader>
         <CardContent>
           {project.isLoading ? (
-            <div className="grid gap-3">
+            // Same shape and height as the form (source tabs, upload box, four fields, button): no jump when it loads.
+            <div className="grid gap-3" aria-busy>
               <Skeleton className="h-9" />
               <Skeleton className="h-28" />
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-[62px]" />
+              ))}
               <Skeleton className="h-9" />
             </div>
           ) : project.data ? (

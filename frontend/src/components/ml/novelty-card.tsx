@@ -40,7 +40,7 @@ export function NoveltyCard({ projectId }: { projectId: number | string }) {
           <Badge variant={band.variant}>{band.badge}</Badge>
           {novelty.score != null && (
             <Tooltip
-              content={`Closeness ${novelty.closeness} = mean of the best similarity (${novelty.max_similarity}) and the top-${novelty.thresholds.top_k} mean (${novelty.top_k_mean}) to the papers saved for this project. High overlap at >= ${novelty.thresholds.low_at}, low overlap below ${novelty.thresholds.high_below}, unclear in between. Calibrated on 8 ideas with real papers: it separates same-task from same-field papers well (see /evals), but it only knows the papers that were saved.`}
+              content={`Closeness ${novelty.closeness} = mean of the best similarity (${novelty.max_similarity}) and the top-${novelty.thresholds.top_k} mean (${novelty.top_k_mean}) to the papers saved for this project. High overlap at >= ${novelty.thresholds.low_at}, low overlap below ${novelty.thresholds.high_below}, unclear in between. ${novelty.calibration ? `Calibrated on ${novelty.calibration.ideas} ideas with real papers: it separates same-task from same-field papers well (see /evals), but` : "It"} only knows the papers that were saved.`}
             >
               <span className="font-mono text-xs text-muted-foreground tabular-nums" tabIndex={0}>
                 {novelty.score}/100

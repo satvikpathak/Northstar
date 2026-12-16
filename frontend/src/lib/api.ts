@@ -101,7 +101,7 @@ function errorMessage(status: number, body: unknown): string {
         })
         .join("; ");
   }
-  if (status === 0) return "Cannot reach the ProjectPilot API. Is the backend running?";
+  if (status === 0) return "Cannot reach the Northstar API. Is the backend running?";
   return `Request failed (${status})`;
 }
 
@@ -261,6 +261,12 @@ function submissionForm(input: SubmissionInput): FormData {
 const p = (id: number | string) => `/projects/${id}`;
 
 export const api = {
+  // Bounded, so a hanging API cannot hold back UI that waits for the demo flag.
+  health: () =>
+    request<{ status: string; demo?: boolean; llm_fake?: boolean }>("GET", "/health", { signal: AbortSignal.timeout(4000) }),
+  /** Public landing facts, counted by the server (no sign-in). */
+  publicStats: () => request<PublicStats>("GET", "/public/stats", { signal: AbortSignal.timeout(6000) }),
+  publicAgents: () => request<PublicAgents>("GET", "/public/agents", { signal: AbortSignal.timeout(6000) }),
   auth: {
     login: (email: string, password: string) => request<AuthResponse>("POST", "/auth/login", { body: { email, password } }),
     register: (input: RegisterInput) => request<AuthResponse>("POST", "/auth/register", { body: input }),
@@ -361,4 +367,31 @@ export const api = {
 
 export function isApiError(err: unknown, status?: number): err is ApiError {
   return err instanceof ApiError && (status === undefined || err.status === status);
+}
+
+/** GET /api/public/stats: numbers for the landing page, counted by the server. `tests` is null when the build has
+ *  no generated test count. */
+export interface PublicStats {
+  tests: number | null;
+  tests_counted_at: string | null;
+  tools: number;
+  approval_tools: number;
+  checklist_items: number;
+  checklists: number;
+  runs_per_hour: number;
+}
+
+/** GET /api/public/agents: the enabled agents, in order (Mentor first). `example` is a sentence about a recent
+ *  real run, or null. */
+export interface PublicAgent {
+  key: string;
+  name: string;
+  tagline: string;
+  does: string;
+  approval: boolean;
+  example: string | null;
+}
+export interface PublicAgents {
+  count: number;
+  agents: PublicAgent[];
 }
