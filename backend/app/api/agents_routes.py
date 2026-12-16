@@ -164,6 +164,11 @@ def _descendants(session: Session, run_ids: list[int]) -> dict[int, list[AgentRu
     return result
 
 
+def failed_reply(reason: str | None) -> str:
+    """The assistant chat message stored when a chat run ends without an answer."""
+    return f"Sorry, I could not answer this time ({reason or 'the run failed'}). Please try again."
+
+
 def enforce_run_limits(session: Session, project_id: int, user: User) -> None:
     """429 (before any stream opens) when the project's daily budget or the user's hourly runs are used up."""
     problem = run_limit_exceeded(session, project_id, user.id)
@@ -220,30 +225,43 @@ async def chat(
 
     async def events() -> AsyncIterator[dict[str, Any]]:
         top_run: int | None = None
-        async for event in runtime.run(
-            body.agent,
-            project_id=project_id,
-            task=body.message.strip(),
-            trigger="chat",
-            history=history,
-            user_id=user.id,
-        ):
-            data = event["data"]
-            if event["type"] == "run_started" and top_run is None:
-                top_run = data["run_id"]
-            if event["type"] == "run_finished" and data["run_id"] == top_run and data.get("final_text"):
-                with Session(engine) as db:
-                    db.add(
-                        ChatMessage(
-                            project_id=project_id,
-                            role="assistant",
-                            content=data["final_text"],
-                            agent=body.agent,
-                            run_id=top_run,
-                        )
+        replied = False
+
+        def reply(content: str) -> None:
+            nonlocal replied
+            replied = True
+            with Session(engine) as db:
+                db.add(
+                    ChatMessage(
+                        project_id=project_id,
+                        role="assistant",
+                        content=content,
+                        agent=body.agent,
+                        run_id=top_run,
                     )
-                    db.commit()
-            yield event
+                )
+                db.commit()
+
+        try:
+            async for event in runtime.run(
+                body.agent,
+                project_id=project_id,
+                task=body.message.strip(),
+                trigger="chat",
+                history=history,
+                user_id=user.id,
+            ):
+                data = event["data"]
+                if event["type"] == "run_started" and top_run is None:
+                    top_run = data["run_id"]
+                if event["type"] == "run_finished" and data["run_id"] == top_run and not replied:
+                    # A run that ends without an answer (model error, refusal, budget) still gets a reply,
+                    # so the student's message is never left without one in the chat history.
+                    reply(data.get("final_text") or failed_reply(data.get("error") or data.get("status")))
+                yield event
+        finally:
+            if not replied:
+                reply(failed_reply("the answer was interrupted before it finished"))
 
     return _stream(events())
 
