@@ -154,7 +154,8 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       const base = Math.max(C.streams.speed * scale, streams[best].length / C.streams.maxTravel);
       // The head frays: early grains spread out along the path (speed scatter), sideways, and are fainter.
       const lead = (1 - rank) * (1 - rank);
-      s.speed[i] = base * (1 + (rand() * 2 - 1) * (C.streams.speedJitter + C.streams.headScatter * lead));
+      // Later grains flow faster, so the tendrils stay attached to the edges until ~2.3 s and still drain by ~3.2 s.
+      s.speed[i] = base * (1 + C.streams.speedAccel * rank) * (1 + (rand() * 2 - 1) * (C.streams.speedJitter + C.streams.headScatter * lead));
       // Triangular distribution: dense core, frayed edges.
       s.lat[i] = (rand() + rand() - 1) * (1 + C.streams.headFray * lead);
       s.galpha[i] *= 1 - C.streams.headFade * lead;
@@ -271,7 +272,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         const fk = Math.min(last, arc / st.step);
         const k = Math.min(last - 1, Math.floor(fk));
         const f = fk - k;
-        const wdt = widthEdge + (widthEnd - widthEdge) * Math.pow(Math.min(1, u), 1.6);
+        const wdt = widthEdge + (widthEnd - widthEdge) * Math.pow(Math.min(1, u), C.streams.widthPower);
         const wob = Math.sin(s.seed[i] * 43.7 + t * 2.3) * 0.22;
         const lat = (s.lat[i] + wob) * wdt;
         const cx = st.pts[k * 2] + (st.pts[k * 2 + 2] - st.pts[k * 2]) * f;
