@@ -105,9 +105,20 @@ export class TraceBuilder {
         else cur.items.push({ kind: "tool", id: nid(), stepId: String(ev.data.step_id), tool: ev.data.tool, input: {}, startedAt: Date.now(), result });
         break;
       }
-      case "delegate":
+      case "delegate": {
+        // Some servers announce the child (run_started) before the parent's delegate event.
+        if (this.stack.length > 1 && cur.runId !== null && cur.runId === ev.data.child_run_id) {
+          const parent = this.stack[this.stack.length - 2];
+          const item = parent.items.find((i) => i.kind === "delegate" && i.child === cur);
+          if (item && item.kind === "delegate") {
+            item.task = ev.data.task;
+            item.toAgent = ev.data.to_agent || item.toAgent;
+          }
+          break;
+        }
         this.openChild(ev.data.to_agent, ev.data.child_run_id ?? null, ev.data.task);
         break;
+      }
       case "proposal":
         cur.items.push({ kind: "proposal", id: nid(), proposalId: ev.data.proposal_id, proposalKind: ev.data.kind, title: ev.data.title });
         break;

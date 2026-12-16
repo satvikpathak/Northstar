@@ -120,7 +120,7 @@ function TracePanel({ selected, turns, projectId, live }: { selected: Selected; 
 export default function MentorPage() {
   const id = useProjectId();
   const qc = useQueryClient();
-  const history = useQuery({ queryKey: qk.chat(id), queryFn: () => api.chat.history(id), staleTime: Infinity });
+  const history = useQuery({ queryKey: qk.chat(id), queryFn: () => api.chat.history(id), staleTime: Infinity, refetchOnMount: "always" });
   const [turns, setTurns] = React.useState<Turn[]>([]);
   const [liveTurnId, setLiveTurnId] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<Selected>(null);

@@ -13,7 +13,8 @@ export const qk = {
   proposals: (id: number | string) => ["project", String(id), "proposals"] as const,
   reviews: (id: number | string) => ["project", String(id), "reviews"] as const,
   submissions: (id: number | string) => ["project", String(id), "submissions"] as const,
-  chat: (id: number | string) => ["project", String(id), "chat"] as const,
+  // Not under ["project", id]: project-wide invalidations must not refetch a live conversation.
+  chat: (id: number | string) => ["chat", String(id)] as const,
   runs: (id: number | string) => ["project", String(id), "runs"] as const,
   nudges: (id: number | string) => ["project", String(id), "nudges"] as const,
   review: (rid: number | string) => ["review", String(rid)] as const,
