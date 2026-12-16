@@ -1,0 +1,313 @@
+/*
+ * The landing sections after the hero: one calm type scale in Funnel Display (headlines 400, small text 500),
+ * few elements, a lot of deliberate space. Every section uses only these classes, so one can be added or moved
+ * without touching another. Easings mirror src/app/globals.css ("Motion") and src/lib/motion/config.ts.
+ */
+
+.page {
+  --edge: clamp(14px, 1.77vw, 34px);
+  --side: clamp(20px, 6vw, 128px);
+  --ease-out: var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+  --rule: color-mix(in srgb, var(--foreground) 14%, transparent);
+  /* Type scale. */
+  --t-head: clamp(46px, 6.4vw, 128px);
+  --t-lead: clamp(21px, 1.9vw, 34px);
+  --t-body: clamp(16px, 1.15vw, 20px);
+  --t-small: clamp(15px, 0.95vw, 17px);
+  --t-num: clamp(72px, 8.4vw, 168px);
+}
+
+.main {
+  position: relative;
+  z-index: 2;
+  padding: 0 var(--side);
+  background: var(--background);
+  font-family: var(--font-funnel), ui-sans-serif, sans-serif;
+}
+
+/* ---- section frame: a quiet label column, then the content ------------------------------------------------- */
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+  column-gap: var(--edge);
+  padding: clamp(36px, 6vh, 88px) 0 clamp(10px, 1.5vh, 20px);
+  scroll-margin-top: 64px;
+}
+.section + .section {
+  border-top: 1px solid var(--rule);
+}
+.label {
+  margin: 0.55em 0 0;
+  font-size: var(--t-small);
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.index {
+  display: inline-block;
+  min-width: 2.2em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+.body {
+  min-width: 0;
+}
+
+.headline {
+  margin: 0;
+  max-width: 13ch;
+  font-size: var(--t-head);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.lead {
+  margin: clamp(24px, 3.6vh, 44px) 0 0;
+  max-width: 30em;
+  font-size: var(--t-lead);
+  font-weight: 400;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+}
+.text {
+  margin: clamp(18px, 2.6vh, 32px) 0 0;
+  max-width: 36em;
+  font-size: var(--t-body);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+/* Masked line reveal (reveal-lines.tsx). Padding inside the mask keeps descenders, the negative margin keeps the
+   line box exactly where it was, so the layout never moves. */
+.mask {
+  display: block;
+  overflow: clip;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+.line {
+  display: block;
+  transition: transform 1.1s var(--ease-out);
+}
+[data-reveal="pending"] .line {
+  transform: translateY(110%);
+}
+
+/* Links: a thin underline that draws in from the left. */
+/* Text links: the padding makes every tap target at least 44 px tall without moving the underline off the text. */
+.link {
+  --pad: max(0px, calc((46px - 1.3em) / 2));
+  position: relative;
+  display: inline-block;
+  padding-block: var(--pad);
+  line-height: 1.3;
+  color: var(--foreground);
+  text-decoration: none;
+  outline: none;
+}
+.link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--pad) - 0.08em);
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0.999);
+  transform-origin: left;
+  transition: transform 0.6s var(--ease-out);
+}
+.link:hover::after,
+.link:focus-visible::after {
+  animation: underline-draw 0.6s var(--ease-out);
+}
+@keyframes underline-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.link:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* ---- How it works: the diagram ------------------------------------------------------------------------------ */
+.diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: clamp(36px, 6vh, 72px);
+  color: var(--foreground);
+  overflow: visible;
+}
+.diagram text {
+  fill: currentColor;
+  font-family: var(--font-funnel), ui-sans-serif, sans-serif;
+}
+.diagramTall {
+  display: none;
+}
+.stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.strokeDashed {
+  fill: none;
+  stroke: var(--muted-foreground);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+  vector-effect: non-scaling-stroke;
+}
+.node {
+  fill: var(--background);
+  stroke: currentColor;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.nodeInk {
+  fill: currentColor;
+}
+.onInk {
+  fill: var(--background) !important;
+}
+.muted {
+  fill: var(--muted-foreground) !important;
+}
+
+/* ---- Proof: four numbers ------------------------------------------------------------------------------------ */
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: var(--edge);
+  margin: clamp(36px, 6vh, 72px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.numbers li {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--foreground);
+  padding-top: 0.9em;
+}
+.number {
+  font-size: var(--t-num);
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.numberLabel {
+  margin-top: 0.7em;
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+.numberSource {
+  margin-top: 0.35em;
+  font-size: var(--t-small);
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+.note {
+  margin: clamp(20px, 3vh, 36px) 0 0;
+  font-size: var(--t-small);
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+/* ---- Try it -------------------------------------------------------------------------------------------------- */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.2em 2em;
+  margin-top: clamp(32px, 5vh, 56px);
+  font-size: var(--t-lead);
+  letter-spacing: -0.015em;
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  height: 2.4em;
+  min-height: 44px;
+  padding: 0 1.1em;
+  border: 1px solid var(--foreground);
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.5s var(--ease-out),
+    color 0.5s var(--ease-out);
+}
+.primary:hover {
+  background: transparent;
+  color: var(--foreground);
+}
+.primary:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+.primary:disabled {
+  opacity: 0.6;
+}
+
+/* ---- footer -------------------------------------------------------------------------------------------------- */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6em var(--edge);
+  margin-top: clamp(40px, 7vh, 96px);
+  padding: 1.4em 0 calc(var(--edge) + 28px);
+  border-top: 1px solid var(--rule);
+  font-size: var(--t-small);
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.footer p {
+  margin: 0;
+}
+
+/* ---- narrower screens ---------------------------------------------------------------------------------------- */
+@media (max-width: 1023px) {
+  .section {
+    grid-template-columns: 1fr;
+  }
+  .label {
+    margin: 0 0 1.2em;
+  }
+  .numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: clamp(28px, 4vh, 44px);
+  }
+}
+@media (max-width: 767px) {
+  .page {
+    --side: 20px;
+  }
+  .diagramWide {
+    display: none;
+  }
+  .diagramTall {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .link::after,
+  .primary {
+    transition: none;
+    animation: none;
+  }
+}
