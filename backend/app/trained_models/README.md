@@ -2,7 +2,8 @@
 
 - Model A `research_area`: project text -> arXiv categories (146 labels, hidden sizes [1024, 512]).
 - Model B `task_types`: project text -> Hugging Face dataset task types (50 labels, hidden sizes [512, 256]).
-- Both are MLP heads on BAAI/bge-small-en-v1.5 embeddings (384 numbers). Training code: `training/`.
+- Both are wide & deep: an MLP on BAAI/bge-small-en-v1.5 embeddings (384 numbers), plus a linear layer on the TF-IDF
+  word features of the text (200,000 word and two-word terms, fitted on the training split). Training code: `training/`.
 
 ## Where the weights come from (`find_models_dir` in `service.py`, first match wins)
 
@@ -10,16 +11,20 @@
 2. `/opt/trained` (the Docker image copies `training/artifacts` there).
 3. `training/artifacts` in a repository checkout.
 
-Each model folder holds `head.json` (labels, hidden sizes, threshold, temperature), `model.safetensors` and `summary.json`
-(curves and test metrics for the UI). A missing or broken model is reported as unavailable; the rest of the API keeps working.
+Each model folder holds `head.json` (labels, hidden sizes, threshold, temperature, the "wide" entry), `model.safetensors`
+(the MLP), `summary.json` (curves and test metrics for the UI) and the word part: `wide_int8.npy` + `wide_scale.npy`
+(term weights as int8 with one scale per term, memory-mapped), `idf.npy`, `settings.json` (TF-IDF settings),
+`vocabulary_hash.npy` + `vocabulary_ids.npy` (the vocabulary as sorted 64-bit hashes). About 52.6 MB for both models. A missing or broken model is reported as unavailable; the rest of the API keeps working.
 
-## Forward pass (`head.py`, numpy only, no PyTorch)
+## Forward pass (`head.py` and `tfidf.py`, numpy only, no PyTorch)
 
 For each hidden layer: `x = x @ W.T + b`, then LayerNorm, then GELU (Dropout is skipped at inference).
-Last layer: `logits = x @ W.T + b`. Probability = `sigmoid(logits / temperature)`. `load_safetensors()` reads the weights by hand.
+Last layer: `logits = x @ W.T + b`. Then the wide part adds, for every term in the text, its TF-IDF value times
+that term's weight row (`tfidf.py` reproduces scikit-learn's TF-IDF exactly). Probability =
+`sigmoid(logits / temperature)`. `load_safetensors()` reads the weights by hand.
 
-- Temperature: fitted on the validation split, saved in `head.json` (1.01 for A, 1.35 for B today).
-- Threshold: chosen on validation, saved in `head.json` (0.825 for A, 0.4 for B). Override: `TRAINED_MODELS_THRESHOLD_RESEARCH_AREA` / `TRAINED_MODELS_THRESHOLD_TASK_TYPES`.
+- Temperature: fitted on the validation split, saved in `head.json` (1.04 for A, 1.24 for B today).
+- Threshold: chosen on validation, saved in `head.json` (0.35 for A, 0.325 for B). Override: `TRAINED_MODELS_THRESHOLD_RESEARCH_AREA` / `TRAINED_MODELS_THRESHOLD_TASK_TYPES`.
 - `TrainedHead.top_k()`: the top label always counts as predicted; the others only when probability >= threshold.
 - `trained_models_top_k` (5) labels per call; text is cut to `trained_models_max_chars` (8000) first.
 
