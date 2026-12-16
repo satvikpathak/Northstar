@@ -155,3 +155,15 @@ def test_evals_latest(client, student, tmp_path, monkeypatch):
         p for p in body["parameters"] if p["name"] == "evidence_top_k"
     ).items()
     assert client.get("/api/evals/latest").status_code == 401
+
+
+def test_faculty_similar_projects_survives_repeated_cache_hits(
+    client, make_project, student, other_student, faculty
+):
+    make_project(student, title="Toxic comments", idea="Detect toxic comments in online forums.")
+    make_project(other_student, title="Toxic comments", idea="Detect toxic comments in online forums.")
+    client.get("/api/faculty/similar-projects", headers=faculty.headers)  # schedules indexing
+    for _ in range(3):  # first computes the pairs, the next two are cache hits
+        response = client.get("/api/faculty/similar-projects", headers=faculty.headers)
+        assert response.status_code == 200
+        assert response.json()["pairs"][0]["a"]["owner"] == "Alice"

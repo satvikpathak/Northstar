@@ -130,7 +130,7 @@ def similar_pairs(
     info = {"compared": len(group.ids), "pending": group.total - len(group.ids)}
     cache_key = (group.key, threshold)
     if cache_key in _pairs_cache:
-        return {"pairs": [dict(p) for p in _pairs_cache[cache_key]], **info}
+        return {"pairs": _copy_pairs(_pairs_cache[cache_key]), **info}
     pairs: list[dict[str, Any]] = []
     if len(group.ids) >= 2:
         sims = group.matrix @ group.matrix.T
@@ -155,7 +155,12 @@ def similar_pairs(
     with _cache_lock:
         _pairs_cache.clear()  # only the latest cohort is worth keeping
         _pairs_cache[cache_key] = pairs
-    return {"pairs": [{**p, "a": dict(p["a"]), "b": dict(p["b"])} for p in pairs], **info}
+    return {"pairs": _copy_pairs(pairs), **info}
+
+
+def _copy_pairs(pairs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Copies down to the a/b dicts, so callers may edit them without touching the cache."""
+    return [{**p, "a": dict(p["a"]), "b": dict(p["b"])} for p in pairs]
 
 
 def stale_project_ids(session: Session, limit: int | None = None) -> list[int]:
