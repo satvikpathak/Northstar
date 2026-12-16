@@ -251,6 +251,10 @@ class DatasetOut(ORMModel):
     created_at: UTCDateTime
 
 
+class DatasetUpdate(BaseModel):
+    status: Literal["suggested", "shortlisted", "rejected"]
+
+
 class PaperOut(ORMModel):
     id: int
     project_id: int
