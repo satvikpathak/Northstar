@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-12-16 12:55 UTC",
+ "generated_at": "2026-12-16 13:05 UTC",
  "model": "BAAI/bge-small-en-v1.5",
- "commit": "wip",
+ "commit": "3424581",
  "reranker": {
   "task": "Rank each idea's real candidate pool (HF Hub datasets + OpenAlex papers); gains relevant=2, partly=1, not_relevant=0. Recall@5 and Precision@5 count 'relevant' only.",
   "ideas": 8,
@@ -1189,8 +1189,8 @@
   },
   "configured": {
    "variant": "coverage",
-   "prior_met_at": 0.4,
-   "prior_missing_below": 0.3
+   "prior_met_at": 0.3,
+   "prior_missing_below": 0.16
   }
  },
  "llm_reviewer": {
@@ -1208,5 +1208,5 @@
   },
   "message": "ANTHROPIC_API_KEY is not set, so the LLM reviewer was not run (estimated $5.46 for both conditions)."
  },
- "runtime_seconds": 120.9
+ "runtime_seconds": 116.7
 }
