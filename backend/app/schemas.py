@@ -23,7 +23,9 @@ from pydantic import (
 
 from app.models import Health, ProjectStatus, Role
 
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# No whitespace or control characters: a NUL would give one account many rate-limit keys (Postgres drops
+# it before the lookup).
+EMAIL_RE = re.compile(r"^[^@\s\x00-\x1f\x7f]+@[^@\s\x00-\x1f\x7f]+\.[^@\s\x00-\x1f\x7f]+$")
 # https://github.com/<owner>/<repo>, optionally with a trailing slash or ".git".
 GITHUB_REPO_RE = re.compile(
     r"^https?://(?:www\.)?github\.com/(?P<owner>[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/"
@@ -131,6 +133,10 @@ class LoginIn(StrictModel):
     @field_validator("email")
     @classmethod
     def _lower(cls, value: str) -> str:
+        # Not the full email check (a login with a malformed address just fails), but control characters are
+        # refused: the rate-limit key must name the same account the database lookup finds.
+        if re.search(r"[\x00-\x1f\x7f]", value):
+            raise ValueError("Invalid email address")
         return value.strip().lower()
 
 
