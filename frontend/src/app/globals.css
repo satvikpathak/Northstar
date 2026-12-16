@@ -329,3 +329,22 @@
     transform: scaleX(1);
   }
 }
+
+/* Touch: every control gets at least a 44 x 44 px hit area on coarse pointers, without changing how it looks. */
+@utility touch-target {
+  @media (pointer: coarse) {
+    /* Already-positioned controls (absolute, fixed, sticky) keep their position and still anchor the area. */
+    &:not(.absolute):not(.fixed):not(.sticky) {
+      position: relative;
+    }
+    &::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
