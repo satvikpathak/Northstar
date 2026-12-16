@@ -42,7 +42,7 @@ plt.rcParams.update(
 )
 
 
-def curves(log: list[dict], out: Path, title: str) -> None:
+def curves(log: list[dict], out: Path, title: str, best_epoch: int) -> None:
     ep = [r["epoch"] for r in log]
     fig, (a, b) = plt.subplots(1, 2, figsize=(10, 3.6))
     a.plot(ep, [r["train_loss"] for r in log], "-o", ms=3, color=ACCENT, label="train loss")
@@ -54,7 +54,7 @@ def curves(log: list[dict], out: Path, title: str) -> None:
     b.plot(ep, [r["val_micro_f1"] for r in log], "-o", ms=3, color=ACCENT, label="val micro-F1")
     b.plot(ep, [r["val_macro_f1"] for r in log], "-o", ms=3, color=SECOND, label="val macro-F1")
     b.plot(ep, [r["val_precision_at_1"] for r in log], "-o", ms=3, color=MUTED, label="val precision@1")
-    best = max(log, key=lambda r: r["val_micro_f1"])
+    best = next(r for r in log if r["epoch"] == best_epoch)  # as chosen by the trainer
     b.axvline(best["epoch"], color="k", lw=0.8, ls="--", alpha=0.6)
     b.annotate(
         f"best epoch {best['epoch']}",
@@ -234,7 +234,7 @@ def main() -> None:
     te = pd.read_parquet(args.data / "test.parquet")
     probs = np.load(run / "test_probs.npy").astype(np.float32)
 
-    curves(log, plots, title)
+    curves(log, plots, title, metrics["best_epoch"])
     per = pd.DataFrame(metrics["per_label"])
     per["train_support"] = per["label"].map(support)
     per_label_f1(per, plots, title)
