@@ -10,13 +10,17 @@ import { useInsights, useSeen, type NoveltyBand } from "@/lib/ml";
 // The band describes how close the papers saved for this project are to the idea, not novelty against all
 // literature: close work that was never retrieved cannot lower it.
 const BAND: Record<NoveltyBand, { variant: "success" | "warning" | "danger" | "secondary"; badge: string; text: string }> = {
-  High: { variant: "success", badge: "No close match", text: "None of the saved papers is close to the idea." },
+  High: {
+    variant: "success",
+    badge: "Low overlap",
+    text: "Overall closeness to the saved papers is low. Still check the nearest paper below: one close paper can sit among distant ones.",
+  },
   Medium: {
     variant: "warning",
     badge: "Unclear overlap",
     text: "The saved papers are related; the score cannot tell whether they do the same thing. Read the nearest ones.",
   },
-  Low: { variant: "danger", badge: "Very close work saved", text: "Saved papers look like the same task; differentiate or build on them." },
+  Low: { variant: "danger", badge: "High overlap", text: "Saved papers look like the same task; differentiate or build on them." },
   Unknown: { variant: "secondary", badge: "Not measured", text: "No related work saved yet." },
 };
 
@@ -36,7 +40,7 @@ export function NoveltyCard({ projectId }: { projectId: number | string }) {
           <Badge variant={band.variant}>{band.badge}</Badge>
           {novelty.score != null && (
             <Tooltip
-              content={`Closeness ${novelty.closeness} = mean of the best similarity (${novelty.max_similarity}) and the top-${novelty.thresholds.top_k} mean (${novelty.top_k_mean}) to the papers saved for this project. Very close at >= ${novelty.thresholds.low_at}, no close match below ${novelty.thresholds.high_below}, unclear in between. Calibrated on 8 ideas with real papers: it separates same-task from same-field papers well (see /evals), but it only knows the papers that were saved.`}
+              content={`Closeness ${novelty.closeness} = mean of the best similarity (${novelty.max_similarity}) and the top-${novelty.thresholds.top_k} mean (${novelty.top_k_mean}) to the papers saved for this project. High overlap at >= ${novelty.thresholds.low_at}, low overlap below ${novelty.thresholds.high_below}, unclear in between. Calibrated on 8 ideas with real papers: it separates same-task from same-field papers well (see /evals), but it only knows the papers that were saved.`}
             >
               <span className="font-mono text-xs text-muted-foreground tabular-nums" tabIndex={0}>
                 {novelty.score}/100

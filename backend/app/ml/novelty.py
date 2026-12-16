@@ -106,7 +106,8 @@ def project_novelty(
     }
     result["method"] = (
         f"{encoder.name} cosine similarity between the project (idea + scope) and each saved paper "
-        f"(title + abstract); closeness = mean(max, top-{settings.novelty_top_k} mean); "
+        "(title + abstract, or the agent's summary when no abstract was recorded); "
+        f"closeness = mean(max, top-{settings.novelty_top_k} mean); "
         "novelty = 1 - closeness."
     )
     if not papers:
