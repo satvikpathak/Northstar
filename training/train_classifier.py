@@ -92,7 +92,7 @@ def train_one_epoch(
         loss.backward()  # gradients of the loss for every weight
         optimiser.step()  # AdamW update
         scheduler.step()  # next learning rate
-        total_loss += float(loss) * len(idx)
+        total_loss += loss.item() * len(idx)
     return total_loss / len(order)
 
 

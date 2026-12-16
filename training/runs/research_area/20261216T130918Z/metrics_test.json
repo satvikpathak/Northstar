@@ -1,0 +1,1159 @@
+{
+ "micro_precision": 0.6234768480909829,
+ "micro_recall": 0.6513646446137525,
+ "micro_f1": 0.6371157165901008,
+ "macro_f1": 0.6139182858552373,
+ "threshold": 0.825,
+ "n_samples": 61438,
+ "n_labels": 146,
+ "labels_per_sample_true": 1.6877176991438523,
+ "labels_per_sample_pred": 1.763208437774667,
+ "precision_at_1": 0.7531332400143234,
+ "recall_at_1": 0.530832515629384,
+ "precision_at_3": 0.437080200093319,
+ "recall_at_3": 0.8269824282784504,
+ "precision_at_5": 0.2982811940492855,
+ "recall_at_5": 0.9119124932762259,
+ "primary_top1_accuracy": 0.6258764170106809,
+ "primary_top3_accuracy": 0.8802339296245332,
+ "primary_top5_accuracy": 0.9410916715811546,
+ "primary_in_label_set": 61044,
+ "per_label": [
+  {
+   "label": "astro-ph",
+   "precision": 0.5055,
+   "recall": 0.4567,
+   "f1": 0.4799,
+   "support": 705
+  },
+  {
+   "label": "astro-ph.CO",
+   "precision": 0.617,
+   "recall": 0.7073,
+   "f1": 0.6591,
+   "support": 943
+  },
+  {
+   "label": "astro-ph.EP",
+   "precision": 0.794,
+   "recall": 0.8466,
+   "f1": 0.8195,
+   "support": 815
+  },
+  {
+   "label": "astro-ph.GA",
+   "precision": 0.64,
+   "recall": 0.7399,
+   "f1": 0.6863,
+   "support": 961
+  },
+  {
+   "label": "astro-ph.HE",
+   "precision": 0.6604,
+   "recall": 0.7973,
+   "f1": 0.7224,
+   "support": 883
+  },
+  {
+   "label": "astro-ph.IM",
+   "precision": 0.6889,
+   "recall": 0.7374,
+   "f1": 0.7123,
+   "support": 910
+  },
+  {
+   "label": "astro-ph.SR",
+   "precision": 0.6344,
+   "recall": 0.7714,
+   "f1": 0.6962,
+   "support": 1028
+  },
+  {
+   "label": "chao-dyn",
+   "precision": 0.2959,
+   "recall": 0.2736,
+   "f1": 0.2843,
+   "support": 106
+  },
+  {
+   "label": "cond-mat",
+   "precision": 0.4011,
+   "recall": 0.3602,
+   "f1": 0.3795,
+   "support": 608
+  },
+  {
+   "label": "cond-mat.dis-nn",
+   "precision": 0.6139,
+   "recall": 0.6089,
+   "f1": 0.6114,
+   "support": 872
+  },
+  {
+   "label": "cond-mat.mes-hall",
+   "precision": 0.5632,
+   "recall": 0.6085,
+   "f1": 0.585,
+   "support": 1106
+  },
+  {
+   "label": "cond-mat.mtrl-sci",
+   "precision": 0.5796,
+   "recall": 0.6209,
+   "f1": 0.5995,
+   "support": 1361
+  },
+  {
+   "label": "cond-mat.other",
+   "precision": 0.3702,
+   "recall": 0.1537,
+   "f1": 0.2172,
+   "support": 501
+  },
+  {
+   "label": "cond-mat.quant-gas",
+   "precision": 0.6524,
+   "recall": 0.809,
+   "f1": 0.7223,
+   "support": 754
+  },
+  {
+   "label": "cond-mat.soft",
+   "precision": 0.6357,
+   "recall": 0.7484,
+   "f1": 0.6875,
+   "support": 942
+  },
+  {
+   "label": "cond-mat.stat-mech",
+   "precision": 0.5551,
+   "recall": 0.4167,
+   "f1": 0.476,
+   "support": 1488
+  },
+  {
+   "label": "cond-mat.str-el",
+   "precision": 0.5779,
+   "recall": 0.6992,
+   "f1": 0.6328,
+   "support": 1034
+  },
+  {
+   "label": "cond-mat.supr-con",
+   "precision": 0.7749,
+   "recall": 0.8771,
+   "f1": 0.8228,
+   "support": 789
+  },
+  {
+   "label": "cs.AI",
+   "precision": 0.6155,
+   "recall": 0.3037,
+   "f1": 0.4067,
+   "support": 2921
+  },
+  {
+   "label": "cs.AR",
+   "precision": 0.588,
+   "recall": 0.8241,
+   "f1": 0.6863,
+   "support": 381
+  },
+  {
+   "label": "cs.CC",
+   "precision": 0.5209,
+   "recall": 0.6794,
+   "f1": 0.5897,
+   "support": 496
+  },
+  {
+   "label": "cs.CE",
+   "precision": 0.4144,
+   "recall": 0.2654,
+   "f1": 0.3235,
+   "support": 456
+  },
+  {
+   "label": "cs.CG",
+   "precision": 0.5506,
+   "recall": 0.6842,
+   "f1": 0.6102,
+   "support": 342
+  },
+  {
+   "label": "cs.CL",
+   "precision": 0.6425,
+   "recall": 0.6646,
+   "f1": 0.6534,
+   "support": 1282
+  },
+  {
+   "label": "cs.CR",
+   "precision": 0.6514,
+   "recall": 0.8483,
+   "f1": 0.7369,
+   "support": 890
+  },
+  {
+   "label": "cs.CV",
+   "precision": 0.7131,
+   "recall": 0.7591,
+   "f1": 0.7354,
+   "support": 1532
+  },
+  {
+   "label": "cs.CY",
+   "precision": 0.5553,
+   "recall": 0.5987,
+   "f1": 0.5762,
+   "support": 947
+  },
+  {
+   "label": "cs.DB",
+   "precision": 0.6695,
+   "recall": 0.7529,
+   "f1": 0.7087,
+   "support": 522
+  },
+  {
+   "label": "cs.DC",
+   "precision": 0.6354,
+   "recall": 0.6862,
+   "f1": 0.6598,
+   "support": 889
+  },
+  {
+   "label": "cs.DL",
+   "precision": 0.6616,
+   "recall": 0.7964,
+   "f1": 0.7228,
+   "support": 275
+  },
+  {
+   "label": "cs.DM",
+   "precision": 0.3967,
+   "recall": 0.4241,
+   "f1": 0.4099,
+   "support": 507
+  },
+  {
+   "label": "cs.DS",
+   "precision": 0.6133,
+   "recall": 0.6561,
+   "f1": 0.6339,
+   "support": 945
+  },
+  {
+   "label": "cs.ET",
+   "precision": 0.5,
+   "recall": 0.4863,
+   "f1": 0.493,
+   "support": 255
+  },
+  {
+   "label": "cs.FL",
+   "precision": 0.5401,
+   "recall": 0.7085,
+   "f1": 0.613,
+   "support": 247
+  },
+  {
+   "label": "cs.GR",
+   "precision": 0.5627,
+   "recall": 0.6571,
+   "f1": 0.6063,
+   "support": 280
+  },
+  {
+   "label": "cs.GT",
+   "precision": 0.6973,
+   "recall": 0.858,
+   "f1": 0.7693,
+   "support": 655
+  },
+  {
+   "label": "cs.HC",
+   "precision": 0.5963,
+   "recall": 0.6877,
+   "f1": 0.6387,
+   "support": 887
+  },
+  {
+   "label": "cs.IR",
+   "precision": 0.7206,
+   "recall": 0.7224,
+   "f1": 0.7215,
+   "support": 807
+  },
+  {
+   "label": "cs.IT",
+   "precision": 0.6133,
+   "recall": 0.659,
+   "f1": 0.6353,
+   "support": 912
+  },
+  {
+   "label": "cs.LG",
+   "precision": 0.6699,
+   "recall": 0.3905,
+   "f1": 0.4934,
+   "support": 3762
+  },
+  {
+   "label": "cs.LO",
+   "precision": 0.6153,
+   "recall": 0.779,
+   "f1": 0.6875,
+   "support": 846
+  },
+  {
+   "label": "cs.MA",
+   "precision": 0.5176,
+   "recall": 0.5643,
+   "f1": 0.54,
+   "support": 443
+  },
+  {
+   "label": "cs.MM",
+   "precision": 0.4576,
+   "recall": 0.4704,
+   "f1": 0.4639,
+   "support": 287
+  },
+  {
+   "label": "cs.MS",
+   "precision": 0.3818,
+   "recall": 0.4375,
+   "f1": 0.4078,
+   "support": 96
+  },
+  {
+   "label": "cs.NE",
+   "precision": 0.6332,
+   "recall": 0.7214,
+   "f1": 0.6744,
+   "support": 603
+  },
+  {
+   "label": "cs.NI",
+   "precision": 0.601,
+   "recall": 0.7936,
+   "f1": 0.684,
+   "support": 780
+  },
+  {
+   "label": "cs.OH",
+   "precision": 0.359,
+   "recall": 0.1273,
+   "f1": 0.1879,
+   "support": 110
+  },
+  {
+   "label": "cs.PF",
+   "precision": 0.3933,
+   "recall": 0.298,
+   "f1": 0.3391,
+   "support": 198
+  },
+  {
+   "label": "cs.PL",
+   "precision": 0.5693,
+   "recall": 0.7892,
+   "f1": 0.6614,
+   "support": 427
+  },
+  {
+   "label": "cs.RO",
+   "precision": 0.7302,
+   "recall": 0.8835,
+   "f1": 0.7995,
+   "support": 781
+  },
+  {
+   "label": "cs.SC",
+   "precision": 0.4846,
+   "recall": 0.5081,
+   "f1": 0.4961,
+   "support": 124
+  },
+  {
+   "label": "cs.SD",
+   "precision": 0.7818,
+   "recall": 0.9738,
+   "f1": 0.8673,
+   "support": 953
+  },
+  {
+   "label": "cs.SE",
+   "precision": 0.7171,
+   "recall": 0.765,
+   "f1": 0.7403,
+   "support": 749
+  },
+  {
+   "label": "cs.SI",
+   "precision": 0.6411,
+   "recall": 0.7369,
+   "f1": 0.6857,
+   "support": 977
+  },
+  {
+   "label": "econ.EM",
+   "precision": 0.6093,
+   "recall": 0.6464,
+   "f1": 0.6273,
+   "support": 263
+  },
+  {
+   "label": "econ.GN",
+   "precision": 0.4557,
+   "recall": 0.6063,
+   "f1": 0.5203,
+   "support": 348
+  },
+  {
+   "label": "econ.TH",
+   "precision": 0.5169,
+   "recall": 0.5545,
+   "f1": 0.5351,
+   "support": 220
+  },
+  {
+   "label": "eess.AS",
+   "precision": 0.7765,
+   "recall": 0.968,
+   "f1": 0.8618,
+   "support": 937
+  },
+  {
+   "label": "eess.IV",
+   "precision": 0.6531,
+   "recall": 0.8179,
+   "f1": 0.7263,
+   "support": 725
+  },
+  {
+   "label": "eess.SP",
+   "precision": 0.603,
+   "recall": 0.5873,
+   "f1": 0.595,
+   "support": 957
+  },
+  {
+   "label": "eess.SY",
+   "precision": 0.6049,
+   "recall": 0.5899,
+   "f1": 0.5973,
+   "support": 968
+  },
+  {
+   "label": "gr-qc",
+   "precision": 0.685,
+   "recall": 0.8069,
+   "f1": 0.741,
+   "support": 1129
+  },
+  {
+   "label": "hep-ex",
+   "precision": 0.6868,
+   "recall": 0.7769,
+   "f1": 0.7291,
+   "support": 1143
+  },
+  {
+   "label": "hep-lat",
+   "precision": 0.8358,
+   "recall": 0.8704,
+   "f1": 0.8528,
+   "support": 702
+  },
+  {
+   "label": "hep-ph",
+   "precision": 0.6774,
+   "recall": 0.6824,
+   "f1": 0.6799,
+   "support": 1480
+  },
+  {
+   "label": "hep-th",
+   "precision": 0.6372,
+   "recall": 0.5874,
+   "f1": 0.6113,
+   "support": 1522
+  },
+  {
+   "label": "math-ph",
+   "precision": 0.5603,
+   "recall": 0.3668,
+   "f1": 0.4433,
+   "support": 1595
+  },
+  {
+   "label": "math.AC",
+   "precision": 0.7409,
+   "recall": 0.736,
+   "f1": 0.7384,
+   "support": 606
+  },
+  {
+   "label": "math.AG",
+   "precision": 0.7176,
+   "recall": 0.6683,
+   "f1": 0.6921,
+   "support": 1194
+  },
+  {
+   "label": "math.AP",
+   "precision": 0.6421,
+   "recall": 0.6402,
+   "f1": 0.6411,
+   "support": 1006
+  },
+  {
+   "label": "math.AT",
+   "precision": 0.6643,
+   "recall": 0.7432,
+   "f1": 0.7015,
+   "support": 740
+  },
+  {
+   "label": "math.CA",
+   "precision": 0.5568,
+   "recall": 0.6136,
+   "f1": 0.5838,
+   "support": 823
+  },
+  {
+   "label": "math.CO",
+   "precision": 0.6213,
+   "recall": 0.634,
+   "f1": 0.6276,
+   "support": 1369
+  },
+  {
+   "label": "math.CT",
+   "precision": 0.6471,
+   "recall": 0.7732,
+   "f1": 0.7045,
+   "support": 441
+  },
+  {
+   "label": "math.CV",
+   "precision": 0.7074,
+   "recall": 0.7565,
+   "f1": 0.7311,
+   "support": 735
+  },
+  {
+   "label": "math.DG",
+   "precision": 0.6524,
+   "recall": 0.7078,
+   "f1": 0.679,
+   "support": 1013
+  },
+  {
+   "label": "math.DS",
+   "precision": 0.6386,
+   "recall": 0.5251,
+   "f1": 0.5764,
+   "support": 1114
+  },
+  {
+   "label": "math.FA",
+   "precision": 0.6246,
+   "recall": 0.6383,
+   "f1": 0.6314,
+   "support": 1009
+  },
+  {
+   "label": "math.GM",
+   "precision": 0.3875,
+   "recall": 0.2696,
+   "f1": 0.3179,
+   "support": 230
+  },
+  {
+   "label": "math.GN",
+   "precision": 0.5892,
+   "recall": 0.6917,
+   "f1": 0.6364,
+   "support": 253
+  },
+  {
+   "label": "math.GR",
+   "precision": 0.6738,
+   "recall": 0.7751,
+   "f1": 0.7209,
+   "support": 898
+  },
+  {
+   "label": "math.GT",
+   "precision": 0.6907,
+   "recall": 0.7309,
+   "f1": 0.7102,
+   "support": 877
+  },
+  {
+   "label": "math.HO",
+   "precision": 0.5149,
+   "recall": 0.6228,
+   "f1": 0.5637,
+   "support": 167
+  },
+  {
+   "label": "math.KT",
+   "precision": 0.556,
+   "recall": 0.5856,
+   "f1": 0.5704,
+   "support": 263
+  },
+  {
+   "label": "math.LO",
+   "precision": 0.6643,
+   "recall": 0.769,
+   "f1": 0.7128,
+   "support": 723
+  },
+  {
+   "label": "math.MG",
+   "precision": 0.5603,
+   "recall": 0.6861,
+   "f1": 0.6168,
+   "support": 481
+  },
+  {
+   "label": "math.NA",
+   "precision": 0.6255,
+   "recall": 0.6524,
+   "f1": 0.6386,
+   "support": 955
+  },
+  {
+   "label": "math.NT",
+   "precision": 0.6717,
+   "recall": 0.762,
+   "f1": 0.714,
+   "support": 878
+  },
+  {
+   "label": "math.OA",
+   "precision": 0.7254,
+   "recall": 0.8033,
+   "f1": 0.7624,
+   "support": 605
+  },
+  {
+   "label": "math.OC",
+   "precision": 0.581,
+   "recall": 0.5624,
+   "f1": 0.5716,
+   "support": 1090
+  },
+  {
+   "label": "math.PR",
+   "precision": 0.6368,
+   "recall": 0.6172,
+   "f1": 0.6268,
+   "support": 1207
+  },
+  {
+   "label": "math.QA",
+   "precision": 0.6137,
+   "recall": 0.7443,
+   "f1": 0.6727,
+   "support": 794
+  },
+  {
+   "label": "math.RA",
+   "precision": 0.6024,
+   "recall": 0.6648,
+   "f1": 0.6321,
+   "support": 889
+  },
+  {
+   "label": "math.RT",
+   "precision": 0.6484,
+   "recall": 0.7101,
+   "f1": 0.6778,
+   "support": 997
+  },
+  {
+   "label": "math.SG",
+   "precision": 0.6567,
+   "recall": 0.7441,
+   "f1": 0.6977,
+   "support": 383
+  },
+  {
+   "label": "math.SP",
+   "precision": 0.5872,
+   "recall": 0.7131,
+   "f1": 0.6441,
+   "support": 373
+  },
+  {
+   "label": "math.ST",
+   "precision": 0.5797,
+   "recall": 0.6422,
+   "f1": 0.6094,
+   "support": 872
+  },
+  {
+   "label": "nlin.AO",
+   "precision": 0.4007,
+   "recall": 0.3343,
+   "f1": 0.3645,
+   "support": 332
+  },
+  {
+   "label": "nlin.CD",
+   "precision": 0.5936,
+   "recall": 0.6232,
+   "f1": 0.608,
+   "support": 682
+  },
+  {
+   "label": "nlin.PS",
+   "precision": 0.5419,
+   "recall": 0.648,
+   "f1": 0.5902,
+   "support": 429
+  },
+  {
+   "label": "nlin.SI",
+   "precision": 0.6494,
+   "recall": 0.7726,
+   "f1": 0.7056,
+   "support": 453
+  },
+  {
+   "label": "nucl-ex",
+   "precision": 0.7111,
+   "recall": 0.8294,
+   "f1": 0.7657,
+   "support": 926
+  },
+  {
+   "label": "nucl-th",
+   "precision": 0.6989,
+   "recall": 0.7556,
+   "f1": 0.7262,
+   "support": 937
+  },
+  {
+   "label": "physics.acc-ph",
+   "precision": 0.7785,
+   "recall": 0.8723,
+   "f1": 0.8227,
+   "support": 415
+  },
+  {
+   "label": "physics.ao-ph",
+   "precision": 0.6614,
+   "recall": 0.822,
+   "f1": 0.733,
+   "support": 354
+  },
+  {
+   "label": "physics.app-ph",
+   "precision": 0.5097,
+   "recall": 0.5807,
+   "f1": 0.5429,
+   "support": 818
+  },
+  {
+   "label": "physics.atm-clus",
+   "precision": 0.6145,
+   "recall": 0.4322,
+   "f1": 0.5075,
+   "support": 118
+  },
+  {
+   "label": "physics.atom-ph",
+   "precision": 0.7141,
+   "recall": 0.7759,
+   "f1": 0.7437,
+   "support": 821
+  },
+  {
+   "label": "physics.bio-ph",
+   "precision": 0.5028,
+   "recall": 0.6247,
+   "f1": 0.5571,
+   "support": 730
+  },
+  {
+   "label": "physics.chem-ph",
+   "precision": 0.6306,
+   "recall": 0.7205,
+   "f1": 0.6726,
+   "support": 891
+  },
+  {
+   "label": "physics.class-ph",
+   "precision": 0.4276,
+   "recall": 0.5337,
+   "f1": 0.4748,
+   "support": 371
+  },
+  {
+   "label": "physics.comp-ph",
+   "precision": 0.4707,
+   "recall": 0.4258,
+   "f1": 0.4471,
+   "support": 923
+  },
+  {
+   "label": "physics.data-an",
+   "precision": 0.4419,
+   "recall": 0.2734,
+   "f1": 0.3378,
+   "support": 417
+  },
+  {
+   "label": "physics.ed-ph",
+   "precision": 0.7224,
+   "recall": 0.8045,
+   "f1": 0.7613,
+   "support": 220
+  },
+  {
+   "label": "physics.flu-dyn",
+   "precision": 0.6296,
+   "recall": 0.7895,
+   "f1": 0.7005,
+   "support": 917
+  },
+  {
+   "label": "physics.gen-ph",
+   "precision": 0.5057,
+   "recall": 0.5166,
+   "f1": 0.5111,
+   "support": 513
+  },
+  {
+   "label": "physics.geo-ph",
+   "precision": 0.608,
+   "recall": 0.6962,
+   "f1": 0.6491,
+   "support": 372
+  },
+  {
+   "label": "physics.hist-ph",
+   "precision": 0.5689,
+   "recall": 0.801,
+   "f1": 0.6653,
+   "support": 201
+  },
+  {
+   "label": "physics.ins-det",
+   "precision": 0.6199,
+   "recall": 0.7687,
+   "f1": 0.6863,
+   "support": 817
+  },
+  {
+   "label": "physics.med-ph",
+   "precision": 0.588,
+   "recall": 0.7548,
+   "f1": 0.6611,
+   "support": 416
+  },
+  {
+   "label": "physics.optics",
+   "precision": 0.6565,
+   "recall": 0.7672,
+   "f1": 0.7075,
+   "support": 1061
+  },
+  {
+   "label": "physics.plasm-ph",
+   "precision": 0.7645,
+   "recall": 0.8671,
+   "f1": 0.8126,
+   "support": 790
+  },
+  {
+   "label": "physics.pop-ph",
+   "precision": 0.4824,
+   "recall": 0.3596,
+   "f1": 0.4121,
+   "support": 114
+  },
+  {
+   "label": "physics.soc-ph",
+   "precision": 0.6076,
+   "recall": 0.6896,
+   "f1": 0.646,
+   "support": 1089
+  },
+  {
+   "label": "physics.space-ph",
+   "precision": 0.6029,
+   "recall": 0.6901,
+   "f1": 0.6435,
+   "support": 242
+  },
+  {
+   "label": "q-bio.BM",
+   "precision": 0.529,
+   "recall": 0.7782,
+   "f1": 0.6298,
+   "support": 293
+  },
+  {
+   "label": "q-bio.CB",
+   "precision": 0.4385,
+   "recall": 0.5229,
+   "f1": 0.477,
+   "support": 109
+  },
+  {
+   "label": "q-bio.GN",
+   "precision": 0.5806,
+   "recall": 0.8,
+   "f1": 0.6729,
+   "support": 180
+  },
+  {
+   "label": "q-bio.MN",
+   "precision": 0.6182,
+   "recall": 0.7083,
+   "f1": 0.6602,
+   "support": 192
+  },
+  {
+   "label": "q-bio.NC",
+   "precision": 0.6766,
+   "recall": 0.8512,
+   "f1": 0.754,
+   "support": 531
+  },
+  {
+   "label": "q-bio.PE",
+   "precision": 0.6223,
+   "recall": 0.8566,
+   "f1": 0.7209,
+   "support": 579
+  },
+  {
+   "label": "q-bio.QM",
+   "precision": 0.4593,
+   "recall": 0.3555,
+   "f1": 0.4008,
+   "support": 571
+  },
+  {
+   "label": "q-bio.TO",
+   "precision": 0.4765,
+   "recall": 0.648,
+   "f1": 0.5492,
+   "support": 125
+  },
+  {
+   "label": "q-fin.CP",
+   "precision": 0.4269,
+   "recall": 0.5448,
+   "f1": 0.4787,
+   "support": 134
+  },
+  {
+   "label": "q-fin.GN",
+   "precision": 0.44,
+   "recall": 0.3793,
+   "f1": 0.4074,
+   "support": 145
+  },
+  {
+   "label": "q-fin.MF",
+   "precision": 0.4025,
+   "recall": 0.6291,
+   "f1": 0.491,
+   "support": 151
+  },
+  {
+   "label": "q-fin.PM",
+   "precision": 0.608,
+   "recall": 0.7379,
+   "f1": 0.6667,
+   "support": 103
+  },
+  {
+   "label": "q-fin.PR",
+   "precision": 0.4211,
+   "recall": 0.6667,
+   "f1": 0.5161,
+   "support": 96
+  },
+  {
+   "label": "q-fin.RM",
+   "precision": 0.4938,
+   "recall": 0.5926,
+   "f1": 0.5387,
+   "support": 135
+  },
+  {
+   "label": "q-fin.ST",
+   "precision": 0.4682,
+   "recall": 0.651,
+   "f1": 0.5447,
+   "support": 192
+  },
+  {
+   "label": "q-fin.TR",
+   "precision": 0.5447,
+   "recall": 0.6147,
+   "f1": 0.5776,
+   "support": 109
+  },
+  {
+   "label": "quant-ph",
+   "precision": 0.6836,
+   "recall": 0.5959,
+   "f1": 0.6368,
+   "support": 1715
+  },
+  {
+   "label": "stat.AP",
+   "precision": 0.5062,
+   "recall": 0.4823,
+   "f1": 0.4939,
+   "support": 931
+  },
+  {
+   "label": "stat.CO",
+   "precision": 0.5096,
+   "recall": 0.466,
+   "f1": 0.4868,
+   "support": 397
+  },
+  {
+   "label": "stat.ME",
+   "precision": 0.5154,
+   "recall": 0.6365,
+   "f1": 0.5696,
+   "support": 971
+  },
+  {
+   "label": "stat.ML",
+   "precision": 0.5714,
+   "recall": 0.4886,
+   "f1": 0.5268,
+   "support": 1318
+  }
+ ],
+ "split": "test",
+ "ece_raw": 0.01759752180320705,
+ "ece_temperature_scaled": 0.017709287710667897,
+ "temperature": 1.0099999999999998,
+ "reliability_temperature_scaled": [
+  {
+   "bin_lo": 0.0,
+   "bin_hi": 0.06666666666666667,
+   "n": 8402223,
+   "mean_prob": 0.002115376289823176,
+   "frac_positive": 0.0004063210414672403
+  },
+  {
+   "bin_lo": 0.06666666666666667,
+   "bin_hi": 0.13333333333333333,
+   "n": 132201,
+   "mean_prob": 0.09544518759154454,
+   "frac_positive": 0.014561160656878541
+  },
+  {
+   "bin_lo": 0.13333333333333333,
+   "bin_hi": 0.2,
+   "n": 69731,
+   "mean_prob": 0.1640354480971942,
+   "frac_positive": 0.026258048787483328
+  },
+  {
+   "bin_lo": 0.2,
+   "bin_hi": 0.26666666666666666,
+   "n": 47299,
+   "mean_prob": 0.23176061797085068,
+   "frac_positive": 0.03866889363411489
+  },
+  {
+   "bin_lo": 0.26666666666666666,
+   "bin_hi": 0.3333333333333333,
+   "n": 36570,
+   "mean_prob": 0.29870560614421193,
+   "frac_positive": 0.050150396499863276
+  },
+  {
+   "bin_lo": 0.3333333333333333,
+   "bin_hi": 0.4,
+   "n": 29705,
+   "mean_prob": 0.3655170217394688,
+   "frac_positive": 0.0639286315435112
+  },
+  {
+   "bin_lo": 0.4,
+   "bin_hi": 0.4666666666666667,
+   "n": 26158,
+   "mean_prob": 0.43278309507252055,
+   "frac_positive": 0.08249866197721538
+  },
+  {
+   "bin_lo": 0.4666666666666667,
+   "bin_hi": 0.5333333333333333,
+   "n": 23409,
+   "mean_prob": 0.49964223276230013,
+   "frac_positive": 0.1061130334486736
+  },
+  {
+   "bin_lo": 0.5333333333333333,
+   "bin_hi": 0.6,
+   "n": 22119,
+   "mean_prob": 0.5664471277514129,
+   "frac_positive": 0.13327908133279082
+  },
+  {
+   "bin_lo": 0.6,
+   "bin_hi": 0.6666666666666666,
+   "n": 21147,
+   "mean_prob": 0.6333864462309686,
+   "frac_positive": 0.157658296685109
+  },
+  {
+   "bin_lo": 0.6666666666666666,
+   "bin_hi": 0.7333333333333333,
+   "n": 21261,
+   "mean_prob": 0.7003727358274898,
+   "frac_positive": 0.20888010911998495
+  },
+  {
+   "bin_lo": 0.7333333333333333,
+   "bin_hi": 0.8,
+   "n": 22323,
+   "mean_prob": 0.7672365112837213,
+   "frac_positive": 0.2588361779330735
+  },
+  {
+   "bin_lo": 0.8,
+   "bin_hi": 0.8666666666666667,
+   "n": 24915,
+   "mean_prob": 0.8342121165726478,
+   "frac_positive": 0.34148103552077064
+  },
+  {
+   "bin_lo": 0.8666666666666667,
+   "bin_hi": 0.9333333333333333,
+   "n": 31083,
+   "mean_prob": 0.9014997479826106,
+   "frac_positive": 0.4685841135025577
+  },
+  {
+   "bin_lo": 0.9333333333333333,
+   "bin_hi": 1.0,
+   "n": 59804,
+   "mean_prob": 0.9732482696678254,
+   "frac_positive": 0.7815865159521103
+  }
+ ],
+ "best_epoch": 24,
+ "epochs_run": 28,
+ "train_wall_seconds": 848.6
+}
