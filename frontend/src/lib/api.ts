@@ -40,10 +40,19 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public body?: unknown,
+    /** Seconds from the `Retry-After` header (429 from the agent cost and abuse guard). */
+    public retryAfter?: number,
   ) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+/** "45 seconds", "12 minutes", "3 hours". */
+export function formatRetryAfter(seconds: number): string {
+  if (seconds < 90) return `${Math.max(1, Math.round(seconds))} seconds`;
+  if (seconds < 90 * 60) return `${Math.round(seconds / 60)} minutes`;
+  return `${Math.round(seconds / 3600)} hours`;
 }
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -116,7 +125,15 @@ async function send(method: Method, path: string, opts: RequestOptions = {}): Pr
       /* non-JSON error */
     }
     if (res.status === 401 && !path.startsWith("/auth/login")) emitUnauthorized();
-    throw new ApiError(res.status, errorMessage(res.status, body), body);
+    let message = errorMessage(res.status, body);
+    let retryAfter: number | undefined;
+    if (res.status === 429) {
+      const header = Number(res.headers.get("Retry-After"));
+      retryAfter = Number.isFinite(header) && header > 0 ? header : undefined;
+      // The server message may already say when to retry; add the wait only when it does not.
+      if (retryAfter && !/try again/i.test(message)) message = `${message.replace(/\.?\s*$/, ".")} Try again in ${formatRetryAfter(retryAfter)}.`;
+    }
+    throw new ApiError(res.status, message, body, retryAfter);
   }
   return res;
 }
@@ -152,7 +169,11 @@ export async function* stream(path: string, body: unknown, signal?: AbortSignal)
   yield* readAgentEvents(res, signal);
 }
 
-/** Runs endpoint may return a bare list or `{runs, totals}`; normalise to the latter. */
+/**
+ * `GET /projects/{id}/runs` returns a bare list (docs/API.md "runs with totals": each run carries
+ * `total_cost_usd`/`total_tokens` for itself plus its children). Tolerate `{runs, totals}` too.
+ * With `include_children=true` every run is in the list, so summing each run's own cost counts nothing twice.
+ */
 function normaliseRuns(data: AgentRun[] | RunsResponse): RunsResponse {
   const runs = Array.isArray(data) ? data : (data.runs ?? []);
   const totals =
@@ -255,7 +276,9 @@ export const api = {
     checkin: (id: number | string) => request<Nudge>("POST", `${p(id)}/checkin`),
   },
   runs: {
-    list: async (id: number | string) => normaliseRuns(await request<AgentRun[] | RunsResponse>("GET", `${p(id)}/runs`)),
+    /** Top-level runs and their delegated children (the Activity page nests them by parent_run_id). */
+    list: async (id: number | string) =>
+      normaliseRuns(await request<AgentRun[] | RunsResponse>("GET", `${p(id)}/runs`, { query: { include_children: true, limit: 500 } })),
     get: (runId: number | string) => request<RunDetail>("GET", `/runs/${runId}`),
   },
   nudges: {
