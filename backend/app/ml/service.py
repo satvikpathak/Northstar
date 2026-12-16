@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from datetime import UTC, datetime
 from typing import Any
@@ -13,14 +15,18 @@ from app.agents.tools.project import latest_scope
 from app.ml.encoder import Encoder, get_encoder
 from app.ml.models import MLScore
 from app.ml.rerank import Candidate, rank
-from app.ml.store import ensure_items, lock_project
+from app.ml.settings import get_ml_settings
+from app.ml.store import ensure_items, lock_project, text_hash
 from app.models import DatasetCandidate, Paper, Project, utcnow
 
 log = logging.getLogger(__name__)
 
 
 def project_text(session: Session, project: Project) -> str:
-    """What the project is about: title, idea and the latest scope's problem statement and objectives."""
+    """What the project is about: title, idea and the current scope's problem statement and objectives.
+
+    The current scope is the accepted version (``latest_scope``), the same one the project overview shows.
+    """
     parts = [project.title, project.idea or ""]
     if project.id is not None:
         scope = latest_scope(session, project.id)
@@ -69,6 +75,7 @@ def rescore_project(
         (s.owner_type, s.owner_id): s for s in session.exec(select(MLScore).where(MLScore.project_id == pid))
     }
     merged = _merge_inputs(stored, inputs or {})
+    fingerprint = score_fingerprint(session, project, datasets, papers, merged, encoder.name)
     dvecs = ensure_items(session, "dataset", [(d.id, dataset_text(d)) for d in datasets], pid, encoder)
     pvecs = ensure_items(session, "paper", [(p.id, paper_text(p)) for p in papers], pid, encoder)
     candidates, vectors = _candidates(datasets, papers, merged, dvecs, pvecs)
@@ -78,12 +85,65 @@ def rescore_project(
     if not lock_project(session, pid):  # erased while the model was encoding: write nothing
         session.rollback()
         return []
-    _store_results(session, pid, results, stored, merged, {f"dataset:{d.id}": d for d in datasets})
+    _store_results(
+        session, pid, results, stored, merged, {f"dataset:{d.id}": d for d in datasets}, fingerprint
+    )
     session.commit()
     return results
 
 
 Key = tuple[str, int]
+
+
+def score_fingerprint(
+    session: Session,
+    project: Project,
+    datasets: list[DatasetCandidate],
+    papers: list[Paper],
+    inputs: dict[Key, dict[str, Any]],
+    model: str,
+) -> str:
+    """Hash of every input of a project's scores. BM25 is normalised over the candidate set, so the set itself
+    (ids and texts of all candidates) is part of it, not just the candidate's own text."""
+    settings = get_ml_settings()
+    payload = {
+        "model": model,
+        "weights": [settings.w_semantic, settings.w_lexical, settings.w_prior],
+        "sim": [settings.sim_floor, settings.sim_ceil],
+        "year": datetime.now(UTC).year,
+        "project": text_hash(project_text(session, project)),
+        "datasets": sorted(
+            [
+                d.id,
+                text_hash(dataset_text(d)),
+                d.link_ok,
+                d.license,
+                inputs.get(("dataset", d.id), {}).get("downloads"),
+            ]
+            for d in datasets
+        ),
+        "papers": sorted([p.id, text_hash(paper_text(p)), p.cited_by, p.year] for p in papers),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:32]
+
+
+def scores_stale(session: Session, project: Project) -> bool:
+    """True when any dataset or paper of the project has no score, or a score computed from other inputs."""
+    pid = project.id
+    datasets = list(session.exec(select(DatasetCandidate).where(DatasetCandidate.project_id == pid)))
+    papers = list(session.exec(select(Paper).where(Paper.project_id == pid)))
+    if not datasets and not papers:
+        return False
+    stored = {
+        (s.owner_type, s.owner_id): s for s in session.exec(select(MLScore).where(MLScore.project_id == pid))
+    }
+    wanted = [("dataset", d.id) for d in datasets] + [("paper", p.id) for p in papers]
+    if any(key not in stored for key in wanted):
+        return True
+    current = score_fingerprint(
+        session, project, datasets, papers, _merge_inputs(stored, {}), get_encoder().name
+    )
+    return any(stored[key].fingerprint != current for key in wanted)
 
 
 def _merge_inputs(stored: dict[Key, MLScore], new: dict[Key, dict[str, Any]]) -> dict[Key, dict[str, Any]]:
@@ -126,6 +186,7 @@ def _store_results(
     stored: dict[Key, MLScore],
     inputs: dict[Key, dict[str, Any]],
     datasets: dict[str, DatasetCandidate],
+    fingerprint: str,
 ) -> None:
     """Save each score with its breakdown; a dataset's visible fit_score becomes the hybrid score."""
     now = utcnow()
@@ -136,6 +197,7 @@ def _store_results(
         row.score = result["score"]
         row.components = {k: v for k, v in result.items() if k != "id"}
         row.inputs = inputs.get(key, {})
+        row.fingerprint = fingerprint
         row.updated_at = now
         session.add(row)
         if owner_type == "dataset":
@@ -175,7 +237,7 @@ async def rescore_off_loop(
     return await run_ml(in_session, session.get_bind(), safe_rescore_by_id, project_id, inputs)
 
 
-def score_breakdowns(session: Session, project_id: int) -> dict[str, dict[str, Any]]:
+def score_breakdowns(session: Session, project_id: int) -> dict[str, Any]:
     """Stored score breakdowns of a project's datasets and papers, keyed by id, for the UI tooltip."""
     rows = session.exec(
         select(MLScore).where(MLScore.project_id == project_id).order_by(col(MLScore.id))

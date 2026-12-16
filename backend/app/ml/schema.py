@@ -25,6 +25,10 @@ def upgrade_ml_tables(engine: Engine) -> list[str]:
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
     done: list[str] = []
+    if "mlscore" in tables and "fingerprint" not in {c["name"] for c in inspector.get_columns("mlscore")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE mlscore ADD COLUMN fingerprint VARCHAR NOT NULL DEFAULT ''"))
+        done.append("mlscore: fingerprint column")
     if "embedding" in tables and UNIQUE_INDEX not in {
         ix["name"] for ix in inspector.get_indexes("embedding")
     }:

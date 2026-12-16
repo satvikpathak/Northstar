@@ -5,6 +5,7 @@ from sqlmodel import col, select
 
 from app.api.deps import ProjectDep, SessionDep, get_child_or_404
 from app.ml.refresh import refresh_project_ml
+from app.ml.service import scores_stale
 from app.models import DatasetCandidate, Paper
 from app.schemas import DatasetOut, DatasetUpdate, PaperOut
 
@@ -15,8 +16,11 @@ router = APIRouter(prefix="/api/projects/{project_id}", tags=["datasets"])
 def list_datasets(
     project: ProjectDep,
     session: SessionDep,
+    background: BackgroundTasks,
     status_filter: str | None = Query(default=None, alias="status"),
 ) -> list[DatasetCandidate]:
+    if scores_stale(session, project):  # fit scores from older inputs: recompute after this response
+        background.add_task(refresh_project_ml, project.id)
     query = select(DatasetCandidate).where(DatasetCandidate.project_id == project.id)
     if status_filter:
         query = query.where(DatasetCandidate.status == status_filter)
