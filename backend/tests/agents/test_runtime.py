@@ -67,7 +67,7 @@ async def test_plain_answer_streams_and_persists(session, project, agents):
     assert [s.type for s in steps(session, run.id)] == ["thinking", "text"]
 
     (call,) = fake.messages.calls
-    assert call["model"] == "claude-opus-5-5" and call["max_tokens"] == 64000
+    assert call["model"] == "claude-opus-5-5" and call["max_tokens"] == 16000
     assert call["thinking"] == {"type": "adaptive", "display": "summarized"}
     assert call["output_config"] == {"effort": "medium"}
     assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
@@ -423,6 +423,25 @@ async def test_a_database_error_still_finishes_the_run(session, project, agents,
     assert "Internal error" in events[-2]["data"]["message"]
     session.expire_all()
     assert session.get(AgentRun, events[0]["data"]["run_id"]).status == "failed"
+
+
+async def test_max_tokens_after_a_tool_round_ends_cleanly(session, project, agents):
+    # With the 16k output cap, a long final answer after tool calls can be cut off: the run ends "done" with
+    # the partial answer and a clear error, the tool ran exactly once, and both calls are settled.
+    from app.models import ModelCallLedger
+
+    fake = FakeAnthropic(
+        turn(tool_use("get_project_state", {}), stop="tool_use"),
+        turn(text("Here is the long plan, part one"), stop="max_tokens"),
+    )
+    events = await collect(runtime_with(fake).run("mentor", project_id=project.id, task="x"))
+    assert types(events).count("tool_call") == 1 and len(fake.messages.calls) == 2
+    error = next(e for e in events if e["type"] == "error")["data"]["message"]
+    assert "max_tokens" in error
+    finished = events[-1]["data"]
+    assert finished["status"] == "done" and finished["final_text"] == "Here is the long plan, part one"
+    calls = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert [c.status for c in calls] == ["settled", "settled"]
 
 
 async def test_truncated_answer_is_flagged(session, project, agents):
