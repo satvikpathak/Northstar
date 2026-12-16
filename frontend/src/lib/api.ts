@@ -1,0 +1,283 @@
+import { API_BASE, MOCK } from "./config";
+import { emitUnauthorized, getToken } from "./token";
+import { readAgentEvents } from "./sse";
+import type {
+  AgentConfig,
+  AgentConfigUpdate,
+  AgentEvent,
+  AgentRun,
+  AuthResponse,
+  ChatMessage,
+  Checklist,
+  ChecklistInput,
+  DatasetCandidate,
+  DatasetStatus,
+  FacultyProjectRow,
+  Milestone,
+  Nudge,
+  Paper,
+  Project,
+  ProjectDetail,
+  ProjectInput,
+  ProjectSummary,
+  Proposal,
+  ProposalStatus,
+  RegisterInput,
+  Review,
+  RunDetail,
+  RunsResponse,
+  ScopeFields,
+  ScopeVersion,
+  Submission,
+  SubmissionInput,
+  ToolInfo,
+  UsageStats,
+  User,
+} from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public body?: unknown,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+export interface RequestOptions {
+  body?: unknown;
+  form?: FormData;
+  query?: Record<string, string | number | boolean | undefined | null>;
+  signal?: AbortSignal;
+  accept?: string;
+}
+
+function buildUrl(path: string, query?: RequestOptions["query"]): string {
+  const url = `${API_BASE}${path}`;
+  if (!query) return url;
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null) qs.set(k, String(v));
+  const s = qs.toString();
+  return s ? `${url}?${s}` : url;
+}
+
+function headers(opts: RequestOptions): HeadersInit {
+  const h: Record<string, string> = { Accept: opts.accept ?? "application/json" };
+  const token = getToken();
+  if (token) h.Authorization = `Bearer ${token}`;
+  if (opts.body !== undefined && !opts.form) h["Content-Type"] = "application/json";
+  return h;
+}
+
+/** FastAPI returns `{detail: string}` or, for 422, `{detail: [{msg, loc}]}`. */
+function errorMessage(status: number, body: unknown): string {
+  if (body && typeof body === "object" && "detail" in body) {
+    const d = (body as { detail: unknown }).detail;
+    if (typeof d === "string") return d;
+    if (Array.isArray(d))
+      return d
+        .map((e) => {
+          if (e && typeof e === "object" && "msg" in e) {
+            const loc = Array.isArray((e as { loc?: unknown[] }).loc)
+              ? (e as { loc: unknown[] }).loc.filter((p) => p !== "body").join(".")
+              : "";
+            return loc ? `${loc}: ${(e as { msg: string }).msg}` : (e as { msg: string }).msg;
+          }
+          return String(e);
+        })
+        .join("; ");
+  }
+  if (status === 0) return "Cannot reach the ProjectPilot API. Is the backend running?";
+  return `Request failed (${status})`;
+}
+
+async function send(method: Method, path: string, opts: RequestOptions = {}): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(buildUrl(path, opts.query), {
+      method,
+      headers: headers(opts),
+      body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+      signal: opts.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new ApiError(0, errorMessage(0, null));
+  }
+  if (!res.ok) {
+    let body: unknown = null;
+    try {
+      body = await res.json();
+    } catch {
+      /* non-JSON error */
+    }
+    if (res.status === 401 && !path.startsWith("/auth/login")) emitUnauthorized();
+    throw new ApiError(res.status, errorMessage(res.status, body), body);
+  }
+  return res;
+}
+
+export async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
+  if (MOCK) {
+    const { mockRequest } = await import("./mock/handler");
+    try {
+      return await mockRequest<T>(method, path, opts);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401 && !path.startsWith("/auth/login")) emitUnauthorized();
+      throw err;
+    }
+  }
+  const res = await send(method, path, opts);
+  if (res.status === 204) return undefined as T;
+  const type = res.headers.get("content-type") ?? "";
+  if (type.includes("application/json")) return (await res.json()) as T;
+  return (await res.text()) as T;
+}
+
+/**
+ * POST to a streaming endpoint and yield parsed agent events.
+ * EventSource cannot POST or send headers, so this uses fetch + ReadableStream.
+ */
+export async function* stream(path: string, body: unknown, signal?: AbortSignal): AsyncGenerator<AgentEvent> {
+  if (MOCK) {
+    const { mockStream } = await import("./mock/handler");
+    yield* mockStream(path, body, signal);
+    return;
+  }
+  const res = await send("POST", path, { body, signal, accept: "text/event-stream" });
+  yield* readAgentEvents(res, signal);
+}
+
+/** Runs endpoint may return a bare list or `{runs, totals}`; normalise to the latter. */
+function normaliseRuns(data: AgentRun[] | RunsResponse): RunsResponse {
+  const runs = Array.isArray(data) ? data : (data.runs ?? []);
+  const totals =
+    !Array.isArray(data) && data.totals
+      ? data.totals
+      : {
+          runs: runs.length,
+          input_tokens: runs.reduce((s, r) => s + (r.input_tokens ?? 0), 0),
+          output_tokens: runs.reduce((s, r) => s + (r.output_tokens ?? 0), 0),
+          cost_usd: runs.reduce((s, r) => s + (r.cost_usd ?? 0), 0),
+        };
+  return { runs, totals };
+}
+
+function submissionForm(input: SubmissionInput): FormData {
+  const form = new FormData();
+  form.set("kind", input.kind);
+  if (input.title) form.set("title", input.title);
+  if (input.stage) form.set("stage", input.stage);
+  if (input.milestone_id != null) form.set("milestone_id", String(input.milestone_id));
+  if (input.file) form.set("file", input.file);
+  if (input.url) form.set("url", input.url);
+  if (input.text) form.set("text", input.text);
+  return form;
+}
+
+const p = (id: number | string) => `/projects/${id}`;
+
+export const api = {
+  auth: {
+    login: (email: string, password: string) => request<AuthResponse>("POST", "/auth/login", { body: { email, password } }),
+    register: (input: RegisterInput) => request<AuthResponse>("POST", "/auth/register", { body: input }),
+    me: () => request<User>("GET", "/auth/me"),
+  },
+  projects: {
+    list: () => request<ProjectSummary[]>("GET", "/projects"),
+    create: (input: ProjectInput) => request<Project>("POST", "/projects", { body: input }),
+    get: (id: number | string) => request<ProjectDetail>("GET", p(id)),
+    update: (id: number | string, patch: Partial<ProjectInput>) => request<Project>("PATCH", p(id), { body: patch }),
+    remove: (id: number | string) => request<void>("DELETE", p(id)),
+    addMember: (id: number | string, email: string) => request<unknown>("POST", `${p(id)}/members`, { body: { email } }),
+  },
+  scope: {
+    list: (id: number | string) => request<ScopeVersion[]>("GET", `${p(id)}/scope`),
+    create: (id: number | string, fields: ScopeFields) => request<ScopeVersion>("POST", `${p(id)}/scope`, { body: fields }),
+    accept: (id: number | string, versionId: number) =>
+      request<ScopeVersion>("POST", `${p(id)}/scope/${versionId}/accept`),
+  },
+  datasets: {
+    list: (id: number | string) => request<DatasetCandidate[]>("GET", `${p(id)}/datasets`),
+    setStatus: (id: number | string, did: number, status: DatasetStatus) =>
+      request<DatasetCandidate>("PATCH", `${p(id)}/datasets/${did}`, { body: { status } }),
+    remove: (id: number | string, did: number) => request<void>("DELETE", `${p(id)}/datasets/${did}`),
+  },
+  papers: {
+    list: (id: number | string) => request<Paper[]>("GET", `${p(id)}/papers`),
+    remove: (id: number | string, pid: number) => request<void>("DELETE", `${p(id)}/papers/${pid}`),
+  },
+  milestones: {
+    list: (id: number | string) => request<Milestone[]>("GET", `${p(id)}/milestones`),
+    update: (id: number | string, mid: number, patch: Partial<Milestone>) =>
+      request<Milestone>("PATCH", `${p(id)}/milestones/${mid}`, { body: patch }),
+    ics: (id: number | string) => request<string>("GET", `${p(id)}/plan.ics`, { accept: "text/calendar" }),
+  },
+  proposals: {
+    list: (id: number | string, status?: ProposalStatus) =>
+      request<Proposal[]>("GET", `${p(id)}/proposals`, { query: { status } }),
+    accept: (id: number | string, pid: number, payload?: unknown) =>
+      request<unknown>("POST", `${p(id)}/proposals/${pid}/accept`, {
+        body: payload === undefined ? undefined : { payload },
+      }),
+    reject: (id: number | string, pid: number) => request<Proposal>("POST", `${p(id)}/proposals/${pid}/reject`),
+  },
+  checklists: {
+    list: () => request<Checklist[]>("GET", "/checklists"),
+    get: (cid: number) => request<Checklist>("GET", `/checklists/${cid}`),
+    create: (input: ChecklistInput) => request<Checklist>("POST", "/checklists", { body: input }),
+    update: (cid: number, input: ChecklistInput) => request<Checklist>("PUT", `/checklists/${cid}`, { body: input }),
+    remove: (cid: number) => request<void>("DELETE", `/checklists/${cid}`),
+  },
+  submissions: {
+    create: (id: number | string, input: SubmissionInput) =>
+      request<Submission>("POST", `${p(id)}/submissions`, { form: submissionForm(input) }),
+    list: (id: number | string) => request<Submission[]>("GET", `${p(id)}/submissions`),
+  },
+  reviews: {
+    list: (id: number | string) => request<Review[]>("GET", `${p(id)}/reviews`),
+    get: (rid: number | string) => request<Review>("GET", `/reviews/${rid}`),
+  },
+  chat: {
+    history: (id: number | string) => request<ChatMessage[]>("GET", `${p(id)}/chat`),
+    send: (id: number | string, message: string, signal?: AbortSignal) =>
+      stream(`${p(id)}/chat`, { message, agent: "mentor" }, signal),
+  },
+  agents: {
+    run: (id: number | string, agent: "scope" | "datasets" | "planner", task: string, signal?: AbortSignal) =>
+      stream(`${p(id)}/agents/${agent}/run`, { task }, signal),
+    review: (id: number | string, sid: number, checklistId?: number | null, signal?: AbortSignal) =>
+      stream(`${p(id)}/submissions/${sid}/review`, checklistId ? { checklist_id: checklistId } : {}, signal),
+    checkin: (id: number | string) => request<Nudge>("POST", `${p(id)}/checkin`),
+  },
+  runs: {
+    list: async (id: number | string) => normaliseRuns(await request<AgentRun[] | RunsResponse>("GET", `${p(id)}/runs`)),
+    get: (runId: number | string) => request<RunDetail>("GET", `/runs/${runId}`),
+  },
+  nudges: {
+    list: (id: number | string) => request<Nudge[]>("GET", `${p(id)}/nudges`),
+    markRead: (id: number | string, nid: number, read = true) =>
+      request<Nudge>("PATCH", `${p(id)}/nudges/${nid}`, { body: { read } }),
+  },
+  admin: {
+    agents: () => request<AgentConfig[]>("GET", "/admin/agents"),
+    updateAgent: (key: string, patch: AgentConfigUpdate) =>
+      request<AgentConfig>("PUT", `/admin/agents/${key}`, { body: patch }),
+    resetAgent: (key: string) => request<AgentConfig>("POST", `/admin/agents/${key}/reset`),
+    tools: () => request<ToolInfo[]>("GET", "/admin/tools"),
+  },
+  faculty: {
+    overview: () => request<FacultyProjectRow[]>("GET", "/faculty/overview"),
+  },
+  stats: {
+    usage: () => request<UsageStats>("GET", "/stats/usage"),
+  },
+};
+
+export function isApiError(err: unknown, status?: number): err is ApiError {
+  return err instanceof ApiError && (status === undefined || err.status === status);
+}
