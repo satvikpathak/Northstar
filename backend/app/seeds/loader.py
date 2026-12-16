@@ -10,6 +10,9 @@ from sqlmodel import Session, select
 
 from app.models import Checklist, utcnow
 from app.schemas import ChecklistIn
+from app.seeds.demo import seed_demo
+
+__all__ = ["load_checklist_files", "seed_checklists", "seed_demo"]
 
 log = logging.getLogger(__name__)
 
