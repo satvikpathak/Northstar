@@ -1,9 +1,10 @@
 import pytest
+import yaml
 
 from app.agents.pricing import ALLOWED_MODELS
 from app.agents.seed import AGENT_KEYS, EFFORTS, ensure_agent_configs, load_seed_agents, reset_agent
 from app.agents.tools.registry import all_tools
-from app.models import AgentConfig
+from app.models import AgentConfig, Role
 
 
 def test_seed_file_is_valid():
@@ -47,3 +48,66 @@ def test_reset_agent_restores_seed(session):
     assert restored.effort == "high" and "schedule_milestones" in restored.tools and restored.max_steps == 10
     with pytest.raises(KeyError):
         reset_agent(session, "ghost")
+
+
+@pytest.fixture
+def seed_copy(tmp_path, monkeypatch):
+    """Point the seed loader at an editable copy of agents.yaml; restore the real file after."""
+    from app.agents import seed as seed_module
+
+    path = tmp_path / "agents.yaml"
+    path.write_text(seed_module.SEED_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(seed_module, "SEED_PATH", path)
+    yield path
+    monkeypatch.undo()
+    seed_module.reload_seed_agents()
+
+
+def test_reset_rereads_an_edited_agents_yaml_without_a_restart(session, seed_copy):
+    ensure_agent_configs(session)
+    assert load_seed_agents()["planner"]["max_steps"] == 10  # cached by the first read
+    edited = yaml.safe_load(seed_copy.read_text(encoding="utf-8"))
+    edited["planner"]["max_steps"] = 7
+    seed_copy.write_text(yaml.safe_dump(edited, sort_keys=False), encoding="utf-8")
+
+    restored = reset_agent(session, "planner")
+    assert restored.max_steps == 7
+    assert load_seed_agents()["planner"]["max_steps"] == 7  # everyone else sees the new file too
+
+
+def test_reset_with_a_broken_agents_yaml_changes_nothing(session, seed_copy):
+    ensure_agent_configs(session)
+    cfg = session.get(AgentConfig, "planner")
+    cfg.effort = "low"
+    session.add(cfg)
+    session.commit()
+    before = load_seed_agents()
+    seed_copy.write_text("mentor: {}\n", encoding="utf-8")  # wrong agent set
+
+    with pytest.raises(ValueError):
+        reset_agent(session, "planner")
+    session.refresh(cfg)
+    assert cfg.effort == "low"  # the row was not touched
+    assert load_seed_agents() == before  # the last good file is still served
+
+
+def test_reset_route_reports_an_invalid_agents_yaml(client, session, seed_copy):
+    from .conftest import auth, make_user
+
+    admin = make_user(session, "admin-reset@example.edu", Role.admin)
+    ensure_agent_configs(session)
+    edited = yaml.safe_load(seed_copy.read_text(encoding="utf-8"))
+    edited["planner"]["model"] = "gpt-4o"
+    seed_copy.write_text(yaml.safe_dump(edited, sort_keys=False), encoding="utf-8")
+
+    bad = client.post("/api/admin/agents/planner/reset", headers=auth(admin))
+    assert bad.status_code == 422
+    assert "agents.yaml is invalid, so nothing was reset" in bad.json()["detail"]
+    assert "planner: model must be one of" in bad.json()["detail"]
+    # the last good file is still served
+    assert client.get("/api/admin/agents", headers=auth(admin)).status_code == 200
+
+    edited["planner"]["model"] = "claude-sonnet-5-5"
+    seed_copy.write_text(yaml.safe_dump(edited, sort_keys=False), encoding="utf-8")
+    ok = client.post("/api/admin/agents/planner/reset", headers=auth(admin))
+    assert ok.status_code == 200 and ok.json()["model"] == "claude-sonnet-5-5"
