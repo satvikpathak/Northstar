@@ -42,7 +42,7 @@ class Settings(BaseSettings):
 
     # Database pool. Small on purpose: max instances x (size + overflow) must stay far under the pooler limit,
     # and connections are recycled before Neon drops idle ones (its compute suspends after 5 idle minutes).
-    db_pool_size: int = 5
+    db_pool_size: int = 5  # 0 = no pool: every connection closes when its request ends
     db_max_overflow: int = 5
     db_pool_recycle_s: int = 240
 
