@@ -45,7 +45,9 @@ stream through `llm.message_stream`: Opus 5.5 and Sonnet 5.5 requests go through
 with server-side refusal fallbacks (`betas=["server-side-fallback-2026-07-01"]`, `fallbacks="default"`), so a
 request the safety classifiers decline is re-run on the recommended fallback model in the same call; Haiku 5.5
 has no server-side fallback and uses `client.messages.stream`. If the API rejects the fallback parameter with
-a 400, the request is sent once more without it and a warning is logged.
+a definite first-attempt 400, the request is sent once more without it and a warning is logged. The client
+is built with SDK retries off (`max_retries=0`) so each call is billed for at most the attempts the spend
+ledger reserved.
 
 1. Build the request from the agent's config: system prompt and tools (strict schemas) with a cache breakpoint, plus
    top-level automatic caching so each turn of the tool loop reads the earlier turns from the cache; project context.

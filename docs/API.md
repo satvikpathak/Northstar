@@ -63,7 +63,7 @@ Item: `{id, title, description, stage: proposal|midterm|final|any, weight: numbe
 
 ## Agents and runs  (lane B)
 | POST | /projects/{id}/chat | `{message, agent?: "mentor"}` | `text/event-stream` (see ARCHITECTURE.md SSE contract) |
-| GET | /projects/{id}/chat | - | chat history `[{id, role, content, agent, run_id, synthetic, created_at}]`; `synthetic` marks a notice the server wrote when a run ended without an answer (shown to the team, never sent back to the model) |
+| GET | /projects/{id}/chat | - | chat history `[{id, role, content, agent, run_id, synthetic, created_at}]`; `synthetic` marks a notice the server wrote when a run ended without an answer (shown to the team, never sent back to the model; notices written before the field existed are marked at every start) |
 | POST | /projects/{id}/agents/{agent}/run | `{task}` (scope/datasets/planner) | `text/event-stream` |
 | POST | /projects/{id}/submissions/{sid}/review | `{checklist_id?}` | `text/event-stream` (reviewer) |
 | POST | /projects/{id}/checkin | - | nudge (runs the autonomous check-in now; the cost guard applies only when a model key is configured) |
@@ -98,9 +98,13 @@ A value of 0 or less turns a cap off. All three read the spend ledger (`model_ca
   to its template text).
 - After the call the row is settled to the real cost. A call cut off before it reports usage (client
   disconnect, cancel, an error after output began) keeps its reservation as its charge. Only a call the API
-  refused outright when the stream was opened (HTTP 400, 401, 403, 404, 413, 422 or 429, on the SDK's first
-  attempt) is charged $0. A network failure, a timeout, a 5xx, or a 4xx after the SDK retried keeps the
-  reservation, since the API may have processed the request or an earlier attempt.
+  refused outright when the stream was opened (HTTP 400, 401, 403, 404, 413, 422 or 429, on the first
+  attempt) is charged $0. A network failure, a timeout, a 5xx, or a 4xx after a retry keeps the
+  reservation, since the API may have processed the request or an earlier attempt. The Anthropic client is
+  built with SDK retries off (`max_retries=0`), so one call is one attempt (plus the server-side fallback
+  it reserved for); a failed call fails the turn and a new message reserves again. When the API refuses the
+  fallback parameter, the request is sent again without it only after a definite first-attempt 400, and the
+  pair is free only if the second request is a definite rejection too.
 - Remaining limit: `count_tokens` is the API's own estimate for the primary model (a fallback model may
   tokenize the same input into more tokens), and the overhead the API adds to a request is covered only by
   the margin (or the byte bound's slack). If a call still settles above its reservation the

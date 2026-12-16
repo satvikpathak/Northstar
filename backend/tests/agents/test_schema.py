@@ -1,4 +1,3 @@
-import pytest
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.pool import StaticPool
 
@@ -82,24 +81,35 @@ def test_notices_attached_to_runs_without_an_answer_are_marked_synthetic():
     assert flags == [True, False, True, True, False, False]
 
 
-def test_the_column_is_not_added_without_its_notice_marking(tmp_path, monkeypatch):
-    # The column and the marking commit together: a failure in between leaves neither, so the next start
-    # adds the column and marks the old notices then.
-    from app.agents import schema
-
-    engine = create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+def test_old_notices_are_marked_on_a_database_that_already_has_the_column():
+    # A database upgraded by an earlier build has the column (all false) and its old notices unmarked.
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     with engine.begin() as conn:
-        conn.execute(text("CREATE TABLE chatmessage (id INTEGER PRIMARY KEY, role VARCHAR, content TEXT)"))
-
-    def boom(*args, **kwargs):
-        raise RuntimeError("crash between the column and the marking")
-
-    monkeypatch.setattr(schema, "_mark_old_notices", boom)
-    with pytest.raises(RuntimeError):
-        upgrade_agent_tables(engine)
+        conn.execute(
+            text(
+                "CREATE TABLE chatmessage "
+                "(id INTEGER PRIMARY KEY, role VARCHAR, content TEXT, synthetic BOOLEAN NOT NULL DEFAULT 0)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO chatmessage (role, content) VALUES "
+                "('assistant', 'Sorry, I could not answer this time (x). Please try again.'), "
+                "('assistant', 'A real answer.')"
+            )
+        )
+    assert upgrade_agent_tables(engine) == []  # no column to add
     with engine.connect() as conn:
-        names = [r[1] for r in conn.execute(text("PRAGMA table_info(chatmessage)"))]
-    assert "synthetic" not in names
+        flags = [
+            bool(v) for v in conn.execute(text("SELECT synthetic FROM chatmessage ORDER BY id")).scalars()
+        ]
+    assert flags == [True, False]
+    upgrade_agent_tables(engine)  # every start: idempotent
+    with engine.connect() as conn:
+        flags = [
+            bool(v) for v in conn.execute(text("SELECT synthetic FROM chatmessage ORDER BY id")).scalars()
+        ]
+    assert flags == [True, False]
 
 
 def test_no_table_is_a_no_op():
