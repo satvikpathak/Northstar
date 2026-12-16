@@ -68,8 +68,10 @@ def normalize_github_repo_url(value: str) -> str:
 
 
 # Characters that change how text around them is displayed without being visible themselves: bidi embeddings,
-# overrides and isolates, directional marks, zero-width spaces/joiners and the byte-order mark.
-_INVISIBLE = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\x00-\x1f\x7f-\x9f]")
+# overrides and isolates, directional marks, zero-width spaces/non-joiners and the byte-order mark. The
+# zero-width joiner (U+200D) stays: emoji sequences need it and it changes no direction (as in
+# frontend/src/lib/text.ts).
+_INVISIBLE = re.compile("[\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff\x00-\x1f\x7f-\x9f]")
 
 
 def clean_line(value: str) -> str:

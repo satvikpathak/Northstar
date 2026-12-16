@@ -35,3 +35,12 @@ def test_project_titles_are_cleaned(client, student, project):
     assert created.status_code == 201 and created.json()["title"] == "Crop Disease"
     patched = client.patch(f"/api/projects/{project.id}", json={"title": "A​B"}, headers=student.headers)
     assert patched.status_code == 200 and patched.json()["title"] == "AB"
+
+
+def test_emoji_sequences_keep_their_joiner():
+    """U+200D joins emoji into one (a family, a flag): it changes no text direction, so it stays."""
+    from app.schemas import clean_line
+
+    family = "\U0001f468‍\U0001f469‍\U0001f467"
+    assert clean_line(f"Team {family}") == f"Team {family}"
+    assert clean_line("a​b‮c") == "abc"
