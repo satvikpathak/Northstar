@@ -349,11 +349,8 @@ async def test_the_runtime_reserves_and_settles_on_a_file_database(tmp_path):
     assert events[-1]["data"]["status"] == "done"
     with Session(engine) as s:
         rows = s.exec(select(ModelCallLedger).order_by(ModelCallLedger.id)).all()
-    assert [(r.kind, r.status) for r in rows] == [
-        ("run_start", "settled"),
-        ("call", "settled"),
-        ("call", "settled"),
-    ]
+    # The route claims the hourly slot (claim_run_slot); the runtime writes only its calls.
+    assert [(r.kind, r.status) for r in rows] == [("call", "settled"), ("call", "settled")]
     assert sum(r.actual_usd for r in rows) == pytest.approx(2 * (1000 * 4 + 10 * 20) / 1e6)
 
 
@@ -370,8 +367,138 @@ def test_the_ledger_is_backfilled_from_todays_runs_once(session, project, studen
         ]
     )
     session.commit()
-    assert spend_ledger.backfill_from_runs(session) == 2  # today's spend and the last hour's run start
-    assert spend_ledger.backfill_from_runs(session) == 0  # the ledger is no longer empty
+    engine = session.get_bind()
+    assert spend_ledger.backfill_from_runs(engine) == 2  # today's spend and the last hour's run start
+    assert spend_ledger.backfill_from_runs(engine) == 0  # the ledger is no longer empty
     assert global_cost_today(session) == pytest.approx(1.25)
     starts = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "run_start")).all()
     assert [r.user_id for r in starts] == [student.id]
+
+
+# ---------------------------------------------------------------- round 4
+
+
+def _file_engine(tmp_path, name="r4.db"):
+    engine = create_engine(f"sqlite:///{tmp_path / name}", connect_args={"check_same_thread": False})
+    SQLModel.metadata.create_all(engine)
+    return engine
+
+
+def test_the_input_bound_covers_token_dense_text():
+    # Each token is at least one UTF-8 byte, so the byte length is a true upper bound on the input tokens.
+    # Characters / 3 undercounted text that tokenizes densely (digits, symbols, non-Latin scripts).
+    request = {
+        "system": [],
+        "messages": [{"role": "user", "content": "7" * 30000 + "龍" * 10000}],
+        "max_tokens": 0,
+    }
+    payload_bytes = 30000 + 3 * 10000
+    cost = spend_ledger.worst_case_cost("claude-haiku-5-5", request)
+    price = spend_ledger.PRICES["claude-haiku-5-5"]
+    assert cost >= payload_bytes * price.cache_write / 1e6
+
+
+def test_the_reservation_covers_a_refusal_fallback_attempt():
+    # Opus 5.5 requests carry server-side fallbacks: a declined attempt and its fallback are both billed.
+    request = {"system": [], "messages": [{"role": "user", "content": "hi"}], "max_tokens": 16000}
+    cost = spend_ledger.worst_case_cost("claude-opus-5-5", request)
+    fallback = max(p.output for p in spend_ledger.FALLBACK_PRICES.values())
+    assert cost >= 16000 * (20.0 + fallback) / 1e6
+    assert spend_ledger.least_reservation("claude-opus-5-5", 16000) == pytest.approx(
+        16000 * (20.0 + fallback) / 1e6
+    )
+
+
+async def test_the_reservation_uses_count_tokens_when_the_client_has_it():
+    class Counted:
+        input_tokens = 1000
+
+    class Messages:
+        calls: list = []
+
+        async def count_tokens(self, **kwargs):
+            self.calls.append(kwargs)
+            return Counted()
+
+    client = type("C", (), {"messages": Messages()})()
+    request = {
+        "model": "claude-haiku-5-5",
+        "system": [{"type": "text", "text": "s"}],
+        "messages": [{"role": "user", "content": "x" * 50000}],
+        "max_tokens": 100,
+        "thinking": {"type": "adaptive"},
+        "cache_control": {"type": "ephemeral"},
+    }
+    amount = await spend_ledger.reservation(client, "claude-haiku-5-5", request)
+    price = spend_ledger.PRICES["claude-haiku-5-5"]
+    counted = spend_ledger.counted_bound(1000)
+    assert amount == pytest.approx((counted * price.cache_write + 100 * price.output) / 1e6)
+    assert counted > 1000  # a safety margin on top of the count
+    (call,) = Messages.calls
+    assert set(call) == {"model", "system", "messages", "thinking"}  # no output or cache parameters
+
+
+async def test_a_failing_count_falls_back_to_the_byte_bound():
+    class Messages:
+        async def count_tokens(self, **kwargs):
+            raise RuntimeError("count_tokens unavailable")
+
+    client = type("C", (), {"messages": Messages()})()
+    request = {"system": [], "messages": [{"role": "user", "content": "x" * 50000}], "max_tokens": 0}
+    amount = await spend_ledger.reservation(client, "claude-haiku-5-5", request)
+    assert amount == spend_ledger.worst_case_cost("claude-haiku-5-5", request)
+
+
+def test_a_call_settling_above_its_reservation_is_logged_and_blocks_the_day(tmp_path, monkeypatch, caplog):
+    engine = _file_engine(tmp_path)
+    monkeypatch.setattr(get_settings(), "max_daily_cost_usd_global", 3.0)
+    entry_id, _ = spend_ledger.reserve(engine, model="m", amount=1.0, project_id=None, user_id=None)
+    spend_ledger.settle(engine, entry_id, 3.5)  # the bound was wrong: record the truth and say so
+    assert "above its reservation" in caplog.text
+    _, problem = spend_ledger.reserve(engine, model="m", amount=0.01, project_id=None, user_id=None)
+    assert problem is not None and "all projects" in problem.message
+
+
+def test_hourly_slots_are_claimed_atomically(tmp_path, monkeypatch):
+    engine = _file_engine(tmp_path)
+    monkeypatch.setattr(get_settings(), "max_runs_per_hour_per_user", 1)
+    results = []
+    barrier = threading.Barrier(4)
+
+    def attempt():
+        barrier.wait()
+        results.append(spend_ledger.claim_run_slot(engine, user_id=1, project_id=None))
+
+    threads = [threading.Thread(target=attempt) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sum(r is None for r in results) == 1  # exactly one run admitted
+    assert all("hour" in r.message for r in results if r is not None)
+    with Session(engine) as s:
+        assert len(s.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "run_start")).all()) == 1
+
+
+def test_concurrent_backfill_copies_each_run_once(tmp_path):
+    from app.models import AgentRun
+
+    engine = _file_engine(tmp_path)
+    with Session(engine) as s:
+        s.add(AgentRun(project_id=None, agent="mentor", cost_usd=1.25))
+        s.commit()
+    barrier = threading.Barrier(3)
+    counts = []
+
+    def start():
+        barrier.wait()
+        counts.append(spend_ledger.backfill_from_runs(engine))
+
+    threads = [threading.Thread(target=start) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(counts) == [0, 0, 1]
+    with Session(engine) as s:
+        assert global_cost_today(s) == pytest.approx(1.25)

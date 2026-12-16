@@ -276,8 +276,6 @@ async def llm_message(
     )
     session.add(run)
     session.commit()
-    spend_ledger.record_run_start(session, user_id=user_id, project_id=project.id, run_id=run.id)
-    session.commit()
     usage = TokenUsage()
     cost = 0.0
     request = {
@@ -297,7 +295,7 @@ async def llm_message(
         entry_id, problem = spend_ledger.reserve(
             bind,
             model=model,
-            amount=spend_ledger.worst_case_cost(model, request),
+            amount=await spend_ledger.reservation(client, model, request),
             project_id=project.id,
             user_id=user_id,
             run_id=run.id,

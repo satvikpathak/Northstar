@@ -80,22 +80,30 @@ opening the stream:
   `MAX_DAILY_COST_USD_GLOBAL` (default 3.0);
 - the project's model spend today, against `MAX_DAILY_COST_USD_PER_PROJECT` (default 5.0);
 - the user's agent runs started in the last hour (top-level runs; delegated child runs do not count), against
-  `MAX_RUNS_PER_HOUR_PER_USER` (default 30).
+  `MAX_RUNS_PER_HOUR_PER_USER` (default 30). The route checks this limit and counts the new run in one
+  locked step (`spend_ledger.claim_run_slot`), so two requests at the limit cannot both start.
 
 A value of 0 or less turns a cap off. All three read the spend ledger (`model_call_ledger`), not `agent_run`:
 
-- Every model call (agent turns and the check-in nudge) first reserves its worst-case cost: the request size
-  estimated at 3 characters per token at the cache-write price, plus `max_tokens` output (`AGENT_MAX_TOKENS`,
-  default 16,000, for the agents, so at least $0.32 per Opus 5.5 call). The check and the reservation run in one short transaction
+- Every model call (agent turns and the check-in nudge) first reserves an upper bound on its cost. Input:
+  the free `count_tokens` result plus 10% and 2,000 tokens when that endpoint answers (cached per request
+  shape), otherwise one token per character of the JSON-encoded request; either way at the cache-write
+  price. Output: `max_tokens` (`AGENT_MAX_TOKENS`, default 16,000, for the agents). Opus 5.5 and Sonnet 5.5
+  requests carry server-side refusal fallbacks, so they also reserve a second attempt at the dearest
+  fallback price: at least 16,000 x ($20 + $25)/M = $0.72 per Opus 5.5 call before input. The check and the
+  reservation run in one short transaction
   under a lock (a process lock, plus `pg_advisory_xact_lock` on Postgres or `BEGIN IMMEDIATE` on a SQLite
   file), so concurrent runs are admitted one call at a time and never pass a cap together. A call that would
   pass a cap is not sent: the run stops with status `failed` and the cap's message (the check-in falls back
   to its template text).
 - After the call the row is settled to the real cost. A call cut off before it reports usage (client
-  disconnect, cancel, an error after output began) keeps its reservation as its charge. A call the API
-  rejected when the stream was opened (HTTP error or network failure) is charged $0; once the API accepted
-  it, a failure keeps the reservation. A call a
-  refusal fallback re-ran can settle above its reservation, the one way a cap can be passed (by that call).
+  disconnect, cancel, an error after output began) keeps its reservation as its charge. Only a call the API
+  refused outright when the stream was opened (HTTP 400, 401, 403, 404, 413, 422 or 429) is charged $0. A
+  network failure, a timeout or a 5xx keeps the reservation, since the API may have processed the request.
+- Remaining limit: `count_tokens` is the API's own estimate, and the overhead the API adds to a request is
+  covered only by the margin (or the byte bound's slack). If a call still settles above its reservation the
+  server logs a warning, records the true cost, and refuses every later call that day once the spend has
+  reached a cap, so a cap can be passed by at most that one call's overrun.
 - Spend is dated when each call is sent, so a run that crosses 00:00 UTC pays into the new day.
 - Ledger rows hold no content (time, kind, model, amounts, and plain user, project and run ids without
   foreign keys), so deleting a project or run never resets the caps. Account deletion must null their
@@ -105,8 +113,10 @@ Because a reservation is the worst case, a cap admits a new call only while spen
 fits. The 429 check before a run uses the least its first call can reserve (`max_tokens` output at the agent
 model's price), so a run that could not make even one call is refused up front instead of starting and
 failing. The first start after this ledger was added seeds it once from today's `agent_run` costs and the last
-hour's run starts. with the defaults, new agent calls stop once roughly $2.30 to $2.70 of the $3.00 global budget is spent
-(the reservation grows with the conversation). With the defaults the global cap is below the project cap,
+hour's run starts, under the ledger lock, so API processes starting together seed it once. With the defaults
+an Opus 5.5 call reserves about $0.85 to $1.10 when `count_tokens` answers (10,000 to 30,000 input tokens),
+so new agent calls stop once roughly $1.90 to $2.15 of the $3.00 global budget is spent; with the byte bound
+alone the reservation is larger and the usable part smaller. The reservation grows with the conversation. With the defaults the global cap is below the project cap,
 so the global cap is the one a single busy project meets first.
 
 ## Admin  (lane B)

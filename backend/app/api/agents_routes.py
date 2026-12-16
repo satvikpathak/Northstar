@@ -25,7 +25,7 @@ from app.db import engine, get_session
 from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
 from app.services import spend_ledger
 from app.services.checkin import NUDGE_MAX_TOKENS, run_checkin
-from app.services.usage_limits import run_limit_exceeded
+from app.services.usage_limits import budget_exceeded
 
 router = APIRouter(prefix="/api", tags=["agents"])
 
@@ -179,7 +179,9 @@ def enforce_run_limits(
     cfg = session.get(AgentConfig, agent)
     tokens = get_settings().agent_max_tokens if max_tokens is None else max_tokens
     first_call = spend_ledger.least_reservation(cfg.model if cfg else "", tokens)
-    problem = run_limit_exceeded(session, project_id, user.id, next_call=first_call)
+    problem = budget_exceeded(session, project_id, next_call=first_call)
+    if problem is None:  # checks the hourly limit and counts this run in one locked step
+        problem = spend_ledger.claim_run_slot(session.get_bind(), user_id=user.id, project_id=project_id)
     if problem is not None:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
