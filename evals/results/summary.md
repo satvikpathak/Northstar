@@ -1,6 +1,6 @@
 # ProjectPilot ML evaluation
 
-Generated 2026-12-16 11:28 UTC with `BAAI/bge-small-en-v1.5` (commit 533cd9e). Produced by `evals/run_evals.py`; do not edit by hand.
+Generated 2026-12-16 11:44 UTC with `BAAI/bge-small-en-v1.5` (commit 4cfab0f). Produced by `evals/run_evals.py`; do not edit by hand.
 
 ## Reranker (8 ideas, 125 real candidates: {'relevant': 68, 'partly': 47, 'not_relevant': 10})
 
