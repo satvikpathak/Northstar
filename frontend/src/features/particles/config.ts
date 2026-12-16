@@ -121,13 +121,13 @@ export const PARTICLE_CONFIG = {
     minRadius: 40,
     maxRadius: 120,
     /** Outward push at the brush centre, px/s^2. Strong enough to clear a hole and pile grains on the rim. */
-    push: 9000,
+    push: 5500,
     /** Tangential swirl at the brush centre, px/s^2. */
-    swirl: 1400,
+    swirl: 2200,
     /** How strongly grains under the brush pick up the cursor's own velocity (per second). */
     drag: 1.1,
     /** Rim roughness: the hole's radius varies by +- this fraction with position, so it is never a circle. */
-    edgeNoise: 0.45,
+    edgeNoise: 0.5,
     /** The brush follows the cursor's recent path, not one point. */
     trail: {
       /** Seconds a pointer sample keeps pushing. */
