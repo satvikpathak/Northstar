@@ -17,6 +17,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
 from typing import Any
 
+from sqlalchemy import update
 from sqlmodel import Session, col, select
 
 from app.agents import llm
@@ -36,6 +37,31 @@ TRACE_OUTPUT_CHARS = 20000  # what the SSE stream / trace stores per tool result
 HISTORY_LIMIT = 12
 
 Event = dict[str, Any]
+
+INTERRUPTED_MESSAGE = "Interrupted by a server restart"
+
+
+def fail_interrupted_runs(session: Session) -> tuple[int, int]:
+    """Close runs and reviews still marked ``running`` from before this process started.
+
+    Runs execute inside the API process (SSE), so after a restart nothing can still be working on them.
+    The deployment runs a single API process; with several replicas this must move to a heartbeat check,
+    or a starting replica would fail runs that another replica is still streaming.
+    Returns (runs, reviews) closed.
+    """
+    now = utcnow()
+    runs = session.exec(
+        update(AgentRun)
+        .where(col(AgentRun.status) == "running")
+        .values(status="failed", error=INTERRUPTED_MESSAGE, finished_at=now)
+    ).rowcount
+    reviews = session.exec(
+        update(Review).where(col(Review.status) == "running").values(status="failed")
+    ).rowcount
+    session.commit()
+    if runs or reviews:
+        log.warning("Marked %s interrupted run(s) and %s review(s) as failed", runs, reviews)
+    return runs or 0, reviews or 0
 
 
 def _json(value: Any) -> str:
