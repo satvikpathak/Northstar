@@ -159,3 +159,14 @@ def test_seeder_adds_missing_customized_column(session):
     session.commit()
     assert seed_checklists(session) == 3
     assert all(c.customized is False for c in session.exec(select(Checklist)))
+
+
+def test_seeder_does_not_add_a_second_default(session, client, faculty):
+    # A default chosen before checklists were flagged customized (an older database).
+    ml = session.exec(select(Checklist).where(Checklist.slug == "ml-project")).one()
+    capstone = session.exec(select(Checklist).where(Checklist.slug == "capstone-default")).one()
+    ml.is_default, capstone.is_default = True, False
+    session.add_all([ml, capstone])
+    session.commit()
+    seed_checklists(session)
+    assert [c.slug for c in session.exec(select(Checklist).where(Checklist.is_default))] == ["ml-project"]

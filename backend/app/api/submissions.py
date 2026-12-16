@@ -137,6 +137,9 @@ def create_submission(
         except PdfExtractionError as exc:
             path.unlink(missing_ok=True)
             raise _422(str(exc)) from None
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
         sub.file_path = str(path)
         sub.title = sub.title or _title_from_filename(file.filename)
     elif kind == "github":

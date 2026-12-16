@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     seed_demo: bool = True
 
     @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() in ("production", "prod")
+
+    @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 

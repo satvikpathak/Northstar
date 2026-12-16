@@ -168,6 +168,7 @@ def test_accept_plan_proposal_replaces_milestones(client, session, student, proj
         (_plan(milestones=[_plan()["milestones"][0], _plan()["milestones"][0]]), "Duplicate"),
         (_plan(milestones=[_plan()["milestones"][1]]), "unknown milestones"),
         ({"summary": "no milestones key"}, "Field required"),
+        (_plan(milestones=[_plan()["milestones"][0] | {"title": "   "}]), "must not be blank"),
     ],
 )
 def test_invalid_plan_payload_returns_422_and_writes_nothing(

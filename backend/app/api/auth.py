@@ -29,7 +29,7 @@ def register(body: RegisterIn, session: SessionDep) -> TokenOut:
     if body.role == Role.faculty:
         settings = get_settings()
         expected = settings.faculty_invite_code
-        if settings.environment == "production" and expected == DEMO_INVITE_CODE:
+        if settings.is_production and expected == DEMO_INVITE_CODE:
             # The demo code is public (see .env.example): it must not open faculty access in production.
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Faculty registration is not configured")
         given = body.invite_code or ""
