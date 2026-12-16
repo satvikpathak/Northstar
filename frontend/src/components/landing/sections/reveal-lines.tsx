@@ -22,6 +22,11 @@ export function RevealLines({ as: Tag = "h2", id, className, children }: { as?: 
 
     const split = () => {
       width = el.clientWidth;
+      // Reserve the height the plain headline takes, so the text below never moves while the lines are rebuilt or
+      // slide in.
+      el.style.minHeight = "";
+      el.textContent = text;
+      el.style.minHeight = `${el.offsetHeight}px`;
       el.textContent = "";
       const words = text.split(/\s+/).filter(Boolean);
       const spans = words.map((w, i) => {
@@ -85,6 +90,7 @@ export function RevealLines({ as: Tag = "h2", id, className, children }: { as?: 
       io?.disconnect();
       ro?.disconnect();
       el.textContent = text;
+      el.style.minHeight = "";
       delete el.dataset.reveal;
     };
   }, [children]);

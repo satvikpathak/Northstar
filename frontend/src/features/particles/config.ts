@@ -150,6 +150,10 @@ export const PARTICLE_CONFIG = {
     spread: 30,
     /** Flying grains closer than this (ref px) above the top of the page content are hidden (see setClip). */
     clipMargin: 16,
+    /** Share of grains that must have landed before the crisp text logo takes over. */
+    handover: 0.85,
+    /** Fade of the landed grains into the text logo, seconds. */
+    fadeOut: 0.25,
   },
 
   /**

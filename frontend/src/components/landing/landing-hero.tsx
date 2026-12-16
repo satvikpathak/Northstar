@@ -3,18 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { TryDemo } from "@/components/landing/try-demo";
+import { useDemoMode } from "@/lib/demo";
 import { SiteNav } from "@/components/site-nav";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { ParticleEngine } from "@/features/particles/engine";
 import { PARTICLE_CONFIG } from "@/features/particles/config";
-import { INTRO_END, bgProgress, countProgress, uiProgress } from "@/features/particles/timeline";
+import { INTRO_END, bgProgress, uiProgress } from "@/features/particles/timeline";
 import styles from "./landing.module.css";
-
-export interface HeroStat {
-  label: string;
-  value: number;
-  suffix?: string;
-}
 
 export interface HeroNavItem {
   label: string;
@@ -49,12 +44,9 @@ function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function formatStat(s: HeroStat, p: number): string {
-  return `${Math.round(s.value * p)}${s.suffix ?? ""}`;
-}
-
-export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavItem[] }) {
+export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
   const { status, user } = useAuth();
+  const demo = useDemoMode();
   const authed = status === "authenticated" && !!user;
 
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -65,9 +57,6 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
   // The bar is invisible (opacity var(--ui) = 0) while the intro plays: keep it out of the tab order until then.
   const [navInert, setNavInert] = React.useState(false);
   const sectionIdsRef = React.useRef(nav.filter((n) => n.match).map((n) => n.match as string));
-  const statRefs = React.useRef<(HTMLElement | null)[]>([]);
-  const statsRef = React.useRef(stats);
-
 
   React.useEffect(() => {
     const root = rootRef.current;
@@ -88,12 +77,6 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
     html.style.overflowAnchor = "none";
 
     const setVar = (k: string, v: string) => root.style.setProperty(k, v);
-    const stats = statsRef.current;
-    const setCounts = (p: number) =>
-      stats.forEach((s, i) => {
-        const el = statRefs.current[i];
-        if (el) el.textContent = formatStat(s, p);
-      });
     const finalInk = () => parseRgb(getComputedStyle(root).color);
     const lockScroll = () => {
       scrollLocked = true;
@@ -108,7 +91,6 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
       setNavInert(false);
       setVar("--curtain", "0");
       setVar("--ui", "1");
-      setCounts(1);
       unlockScroll();
     };
 
@@ -246,7 +228,6 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
           setNavInert(true);
           setVar("--curtain", "1");
           setVar("--ui", "0");
-          setCounts(0);
           lockScroll();
           window.scrollTo(0, 0);
         } else showFinal();
@@ -265,7 +246,6 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
             }
             setVar("--curtain", String(1 - bg));
             setVar("--ui", String(uiProgress(t)));
-            setCounts(countProgress(t));
             engine?.setColor(mix(INTRO_INK, finalInk(), bg));
             if (t >= INTRO_END) showFinal();
           },
@@ -326,42 +306,23 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
               <div className={styles.fadeOnDock}>
                 <p>Autonomous academic project mentor.</p>
                 <p className={styles.support}>Refines your scope, finds datasets, plans milestones and reviews your progress against a checklist.</p>
-                {/* Phones: the one call to action sits under the line; on wider screens it lives in the top bar. */}
-                <Link href={authed ? homeFor(user.role) : "/register"} className={`${styles.pill} ${styles.mobileCta}`}>
-                  {authed ? "Open dashboard" : "Start a project"}
-                </Link>
+                {/* The one call to action. Signed-in users go to their dashboard; without the demo, to sign-up. */}
+                <div className={styles.cta}>
+                  {authed ? (
+                    <Link href={homeFor(user.role)} className={styles.pill}>
+                      Open dashboard
+                    </Link>
+                  ) : demo ? (
+                    <TryDemo className={styles.pill}>Try the demo</TryDemo>
+                  ) : (
+                    <Link href="/register" className={styles.pill}>
+                      Start a project
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-
-        <div className={`${styles.about} ${styles.ui}`}>
-          <div className={styles.fadeOnDock}>
-            <p>
-              Northstar is an autonomous academic project mentor: a team of agents that refines your scope, finds datasets, plans
-              milestones and reviews your progress against a checklist, then keeps checking in on its own.
-            </p>
-            <p>
-              <TryDemo className={styles.link}>Try the demo →</TryDemo>
-            </p>
-          </div>
-        </div>
-
-        <div className={styles.ui}>
-          <dl className={`${styles.stats} ${styles.fadeOnDock}`} aria-label="Northstar in numbers (counted from the codebase)">
-            {stats.map((s, i) => (
-              <React.Fragment key={s.label}>
-                <dt>{s.label}</dt>
-                <dd
-                  ref={(el) => {
-                    statRefs.current[i] = el;
-                  }}
-                >
-                  {formatStat(s, 1)}
-                </dd>
-              </React.Fragment>
-            ))}
-          </dl>
         </div>
       </div>
 
@@ -369,6 +330,7 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
 
       <SiteNav
         transparentAtTop
+        hideOnScroll={false}
         style={{ opacity: "var(--ui)" }}
         inert={navInert}
         menuExtra={<TryDemo className="inline-flex min-h-11 items-center text-base font-medium">Try the demo →</TryDemo>}
