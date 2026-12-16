@@ -1,0 +1,354 @@
+/*
+ * Landing hero. Positions and sizes are the reference's, measured on its 1242x720 frames and expressed as
+ * viewport fractions: 22 px edge margin (1.77vw), 11 px UI type (0.886vw), right column at 76vw, 220 px wide.
+ *
+ * Modes (data-mode on .root):
+ *   boot    - server HTML before the engine loads. A CSS-only fallback intro (curtain fade) runs after 1.6 s, so
+ *             the page still reveals itself if JavaScript or WebGL never arrives.
+ *   engine  - the particle engine owns the wordmark; JS drives --curtain, --ui and the ink colour per frame.
+ *   static  - reduced motion or no WebGL2: final state with a simple fade.
+ */
+
+.root {
+  --edge: clamp(14px, 1.77vw, 34px);
+  --ui-size: clamp(11px, 0.886vw, 15px);
+  --ui: 1;
+  --curtain: 0;
+  --header-dx: 0px;
+  color: var(--foreground);
+  font-size: var(--ui-size);
+  line-height: 1.25;
+}
+
+/* ---- curtain: the black of the intro, faded out to reveal the page background ---------------------------- */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: #000;
+  pointer-events: none;
+  animation: curtain-out 0.9s cubic-bezier(0.45, 0, 0.2, 1) 1.6s both;
+}
+@keyframes curtain-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.root[data-mode="engine"] .curtain {
+  animation: none;
+  opacity: var(--curtain);
+}
+.root[data-mode="static"] .curtain {
+  animation: curtain-out 0.4s ease-out both;
+}
+
+/* ---- hero layer: wordmark, about column, stats -------------------------------------------------------------- */
+.hero {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.hero a,
+.hero button {
+  pointer-events: auto;
+}
+
+.wordWrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Two stacked lines, left aligned, heavy and tight (reference: leading 0.75, tracking about -0.05em). */
+.word {
+  margin: 0;
+  font-family: var(--font-figtree), var(--font-geist-sans), ui-sans-serif, sans-serif;
+  font-weight: 900;
+  font-size: min(18vh, 25vw);
+  line-height: 0.76;
+  letter-spacing: -0.045em;
+  color: var(--foreground);
+  white-space: nowrap;
+  transition: opacity 0.4s ease;
+}
+.word > span,
+.logoText > span {
+  display: block;
+}
+.root[data-mode="engine"] .word {
+  color: transparent;
+}
+.root[data-mode="static"][data-docked="true"] .word {
+  opacity: 0;
+}
+
+.about {
+  position: absolute;
+  top: calc(var(--edge) + 2.4em + 1.2em);
+  left: 76vw;
+  width: min(17.7vw, 22em);
+  min-width: 15em;
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--foreground) 86%, transparent);
+}
+.about p {
+  margin: 0 0 1.2em;
+}
+
+.stats {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 2.2em;
+  line-height: 1.25;
+}
+.stats dt {
+  color: var(--muted-foreground);
+}
+.stats dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fadeOnDock {
+  transition:
+    opacity 0.25s ease,
+    visibility 0s linear 0s;
+}
+.root[data-docked="true"] .fadeOnDock {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+
+/* ---- interface chrome --------------------------------------------------------------------------------------- */
+.ui {
+  opacity: var(--ui);
+}
+.root[data-mode="boot"] .ui {
+  animation: ui-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 2.5s both;
+}
+@keyframes ui-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.header {
+  position: fixed;
+  z-index: 4;
+  top: var(--edge);
+  left: 76vw;
+  display: flex;
+  align-items: center;
+  gap: 1.1em;
+  transition: transform 0.55s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.root[data-docked="true"] .header {
+  transform: translateX(var(--header-dx));
+}
+
+.link {
+  border-radius: 2px;
+  outline: none;
+  text-underline-offset: 3px;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:focus-visible,
+.pill:focus-visible,
+.logo:focus-visible,
+.dockButton:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  height: 1.85em;
+  padding: 0 0.8em;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  white-space: nowrap;
+  outline: none;
+  transition: opacity 0.15s ease;
+}
+.pill:hover {
+  opacity: 0.85;
+}
+
+.logo {
+  position: fixed;
+  z-index: 4;
+  top: calc(var(--edge) * 0.82);
+  left: var(--edge);
+  border-radius: 2px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.15s ease,
+    visibility 0s linear 0.15s;
+}
+.root[data-logo="on"] .logo {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.15s ease;
+}
+.logoText {
+  display: block;
+  font-family: var(--font-figtree), var(--font-geist-sans), ui-sans-serif, sans-serif;
+  font-weight: 900;
+  font-size: clamp(18px, 1.85vw, 34px);
+  line-height: 0.76;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.nav {
+  position: fixed;
+  z-index: 4;
+  left: var(--edge);
+  bottom: var(--edge);
+}
+.nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav a {
+  display: inline-block;
+}
+
+.counter {
+  position: fixed;
+  z-index: 4;
+  right: var(--edge);
+  top: 50%;
+  transform: translateY(-50%);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+
+/* Bottom-centre dock: peeks 12 px above the fold like the reference; lifts on hover or keyboard focus. */
+.dock {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  padding: 14px 8px 6px;
+  border-radius: 12px 12px 0 0;
+  background: #161616;
+  color: #e8e8e8;
+  transform: translate(-50%, 36px);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:global(.dark) .dock {
+  background: #1d1d1d;
+  box-shadow: 0 0 0 1px #2a2a2a;
+}
+.dock:hover,
+.dock:focus-within,
+.dock[data-open="true"] {
+  transform: translate(-50%, 0);
+}
+.dockButton {
+  display: inline-grid;
+  place-items: center;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 11px;
+  outline: none;
+}
+.dockButton:hover {
+  background: #2a2a2a;
+}
+.dockButton svg {
+  width: 15px;
+  height: 15px;
+}
+.dockSwitch {
+  border-color: #e8e8e8 !important;
+}
+.dockSwitch > span {
+  background: #e8e8e8 !important;
+}
+
+/* Space the fixed hero occupies in the scroll flow. */
+.spacer {
+  height: 100svh;
+}
+
+/* ---- phones ---------------------------------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+  .root {
+    --edge: 16px;
+    --ui-size: 12px;
+  }
+  .header {
+    left: auto;
+    right: var(--edge);
+  }
+  .root[data-docked="true"] .header {
+    transform: none;
+  }
+  .about {
+    left: var(--edge);
+    right: var(--edge);
+    width: auto;
+    min-width: 0;
+    max-width: 30em;
+    top: calc(var(--edge) + 3.2em);
+  }
+  .counter {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curtain {
+    animation-duration: 0.4s;
+    animation-delay: 0s;
+  }
+  .root[data-mode="boot"] .ui {
+    animation-delay: 0s;
+  }
+  .header,
+  .dock {
+    transition: none;
+  }
+}
