@@ -64,8 +64,13 @@ function ModelCard({ s }: { s: TrainedSummary }) {
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           {s.rows.train.toLocaleString()} training / {s.rows.val.toLocaleString()} validation / {s.rows.test.toLocaleString()} test
-          examples, {s.num_labels} labels. Data: {s.data_source} ({s.data_licence.split(" (")[0]}). MLP head{" "}
-          {[384, ...s.architecture.hidden_sizes, s.num_labels].join(" → ")} on {s.architecture.encoder} embeddings,{" "}
+          examples, {s.num_labels} labels. Data: {s.data_source} ({s.data_licence.split(" (")[0]}).{" "}
+          {s.architecture.word_features ? "Wide & deep network: MLP" : "MLP head"}{" "}
+          {[384, ...s.architecture.hidden_sizes, s.num_labels].join(" → ")} on {s.architecture.encoder} embeddings
+          {s.architecture.word_features
+            ? ` plus a linear layer on ${s.architecture.word_features.toLocaleString()} TF-IDF word features, trained together`
+            : ""}
+          ,{" "}
           {s.architecture.num_parameters.toLocaleString()} parameters, trained in {(s.train_wall_seconds / 60).toFixed(1)} min on CPU (
           {s.hardware}).
         </p>
