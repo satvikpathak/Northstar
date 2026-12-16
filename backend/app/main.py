@@ -9,7 +9,7 @@ from sqlmodel import Session
 from app.api import auth, checklists, datasets, faculty, plan, projects, proposals, scope, submissions
 from app.config import get_settings
 from app.db import engine, init_db
-from app.seeds.loader import seed_checklists
+from app.seeds.loader import seed_checklists, seed_demo
 
 settings = get_settings()
 
@@ -18,7 +18,9 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     init_db()
     with Session(engine) as session:
-        seed_checklists(session)
+        seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
+        if get_settings().seed_demo:
+            seed_demo(session)  # only when the database has no users yet
     yield
 
 
