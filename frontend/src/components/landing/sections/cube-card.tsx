@@ -21,7 +21,7 @@ function edgeOf(el: HTMLElement, x: number, y: number): Dir {
   return DIRS[Math.round(Math.atan2(dy, dx) / (Math.PI / 2) + 5) % 4];
 }
 
-export function CubeCard({ label, front, back, ink = false }: { label: string; front: React.ReactNode; back: React.ReactNode; ink?: boolean }) {
+export function CubeCard({ label, front, back }: { label: string; front: React.ReactNode; back: React.ReactNode }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [state, setState] = React.useState<{ s: "in" | "out"; d: Dir } | null>(null);
 
@@ -40,7 +40,6 @@ export function CubeCard({ label, front, back, ink = false }: { label: string; f
     <div
       ref={ref}
       className={styles.cube}
-      data-ink={ink || undefined}
       data-state={state?.s}
       data-dir={state?.d}
       tabIndex={0}

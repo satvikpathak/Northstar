@@ -242,10 +242,6 @@
   border: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
   background: var(--background);
 }
-.cube[data-ink] .cubeFront {
-  background: var(--foreground);
-  color: var(--background);
-}
 .cubeBack {
   justify-content: flex-end;
   background: var(--foreground);
@@ -253,11 +249,6 @@
   font-size: var(--t-body);
   line-height: 1.35;
   transform: translate3d(0, 0, -1px);
-}
-.cube[data-ink] .cubeBack {
-  border: 1px solid var(--foreground);
-  background: var(--background);
-  color: var(--foreground);
 }
 .cubeBack p {
   margin: 0;

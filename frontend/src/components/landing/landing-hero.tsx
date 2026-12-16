@@ -299,6 +299,10 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       <div className={styles.curtain} aria-hidden />
 
       <div className={styles.hero}>
+        {/* A quiet dot grid under the page, and two registration marks at the edges (as in the reference's frame). */}
+        <div className={`${styles.texture} ${styles.ui}`} aria-hidden />
+        <span className={`${styles.mark} ${styles.markLeft} ${styles.ui}`} aria-hidden />
+        <span className={`${styles.mark} ${styles.markRight} ${styles.ui}`} aria-hidden />
         <div className={styles.wordWrap}>
           {/* The clarity line hangs under the wordmark without moving it: the h1 stays centred like the reference. */}
           <div className={styles.wordBlock}>
@@ -331,6 +335,17 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div className={`${styles.bottomRow} ${styles.ui}`} inert={navInert}>
+          <div className={`${styles.bottomInner} ${styles.fadeOnDock}`}>
+            <p className={styles.meta}>5 agents · human approval · source on GitHub</p>
+            <a href="#about" className={styles.scrollCue}>
+              Scroll
+              <span className={styles.scrollLine} aria-hidden />
+            </a>
+            <p className={`${styles.meta} ${styles.metaRight}`}>Academic project · 2026</p>
           </div>
         </div>
       </div>

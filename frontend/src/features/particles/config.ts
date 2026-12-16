@@ -22,6 +22,10 @@ export const PARTICLE_CONFIG = {
   /** Device pixel ratio cap: higher DPR means more pixels to fill, not a better look for grain. */
   maxDpr: { desktop: 2, mobile: 1.5 },
 
+  /** Adaptive quality: if the engine's own work per frame (simulate + draw) stays above `budgetMs` for `frames`
+   *  frames in a row, it rebuilds with fewer grains (x `scale`) and the canvas capped at `dpr`. At most `steps` times. */
+  adapt: { budgetMs: 12, frames: 30, scale: 0.6, dpr: 1.25, steps: 2 },
+
   /** Look of a loose grain (a particle away from its home pixel). */
   grain: {
     /** Grain size in CSS px at the reference width (scaled up with the viewport, never below 1 CSS px). The
@@ -76,9 +80,9 @@ export const PARTICLE_CONFIG = {
   physics: {
     /** While the intro pours in: stiff and a little under-damped, so arrivals fan out briefly, then land. */
     intro: { stiffness: 140, damping: 19 },
-    /** After the intro: just under critical damping. A fast stroke (grains thrown ~140 px) heals in 1.22 s (unit test); the reference
-     *  takes ~1.0-1.1 s (cursor leaves the letters at 6.33 s, whole again by ~7.4 s, frames 190-224). */
-    rest: { stiffness: 52, damping: 14 },
+    /** After the intro: just under critical damping. Reference heal (post720.mp4): the cursor leaves the letters at
+     *  ~6.43 s; 90% of the disturbance is gone by ~6.9 s and the letters are whole by ~7.05 s, so ~0.45 s / ~0.6 s. */
+    rest: { stiffness: 110, damping: 20 },
     /** Fraction of the stream speed a particle keeps when it leaves its path and starts springing home. */
     handoff: 0.15,
     /** Velocity clamp, CSS px per second. */
@@ -105,25 +109,29 @@ export const PARTICLE_CONFIG = {
 
   /** The cursor brush. */
   cursor: {
-    /** Brush radius as a fraction of viewport width (reference hole: ~35 px of 1242), clamped in CSS px. */
-    radius: 0.055,
-    minRadius: 40,
+    /** Brush radius as a fraction of the wordmark's height (both lines), clamped in CSS px. Measured on the reference
+     *  (post720.mp4, 6.0-7.5 s, 1242 px frame): the cleared channel is ~60-70 px wide on a 207 px tall word block,
+     *  so the radius is ~35 px = 0.17 of the block. */
+    radius: 0.17,
+    minRadius: 14,
     maxRadius: 120,
-    /** Outward push at the brush centre, px/s^2. Strong enough to clear a hole and pile grains on the rim. */
-    push: 5500,
+    /** Outward push at the brush centre, px/s^2 (scaled with the viewport). Tuned so a stroke throws grains ~60 px
+     *  (p99) and at most ~80 px, as in the reference. */
+    push: 6000,
     /** Tangential swirl at the brush centre, px/s^2. */
     swirl: 2200,
-    /** How strongly grains under the brush pick up the cursor's own velocity (per second). */
-    drag: 1.1,
+    /** How strongly grains under the brush pick up the cursor's own velocity (per second). Low, so grains spray out
+     *  sideways instead of being dragged far along the stroke. */
+    drag: 0.3,
     /** Rim roughness: the hole's radius varies by +- this fraction with position, so it is never a circle. */
     edgeNoise: 0.5,
     /** The brush follows the cursor's recent path, not one point. */
     trail: {
-      /** Seconds a pointer sample keeps pushing. */
-      life: 0.09,
-      /** Below minSpeed (px/s) a cursor pushes nothing; at fullSpeed it pushes fully. */
-      minSpeed: 40,
-      fullSpeed: 900,
+      /** Seconds a pointer sample keeps pushing. Short, so the push stays under the cursor instead of trailing it. */
+      life: 0.05,
+      /** Below minSpeed (px/s) a cursor pushes nothing; at fullSpeed it pushes fully (an ordinary hand movement). */
+      minSpeed: 20,
+      fullSpeed: 350,
       /** Strength cap for fast flicks, x full. */
       maxWeight: 1.5,
       /** Extra stretch of the brush along the motion at full strength (1 = twice as long as wide). */

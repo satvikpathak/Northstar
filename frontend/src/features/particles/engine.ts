@@ -67,6 +67,13 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   const renderer = new Renderer(opts.canvas);
   const noise = createNoise2D(11);
   const profile = deviceProfile();
+  let quality = 1; // grain budget multiplier (adaptive quality)
+  let dprCap = Infinity; // canvas DPR cap (adaptive quality)
+  let slowFrames = 0;
+  let downgrades = 0;
+  // Latency probe for tests (window.__tessaMeasureLatency = true): time from a pointer event over the letters to the
+  // end of the first frame in which grains under it have moved; recorded as "tessa:pointer-to-frame" measures.
+  let probe: { x: number; y: number; t: number } | null = null;
 
   let viewW = window.innerWidth;
   let viewH = window.innerHeight;
@@ -109,12 +116,12 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   function build(initial: boolean) {
     viewW = window.innerWidth;
     viewH = window.innerHeight;
-    dpr = deviceProfile().dpr;
+    dpr = Math.min(deviceProfile().dpr, dprCap);
     renderer.resize(viewW, viewH, dpr);
     scale = Math.hypot(viewW, viewH) / Math.hypot(C.ref.width, C.ref.height);
 
     const raster: TextRaster = rasterizeText(opts.wordmark, dpr);
-    const targets = sampleTargets(raster, profile.budget);
+    const targets = sampleTargets(raster, Math.round(profile.budget * quality));
     const logoRaster = rasterizeText(opts.logo, dpr);
     const logoTargets = sampleTargets(logoRaster, 8000);
     word = boundsOf(targets);
@@ -201,7 +208,8 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         opts.onDocked?.(true);
       }
     }
-    brush.radius = Math.min(C.cursor.maxRadius, Math.max(C.cursor.minRadius, viewW * C.cursor.radius));
+    // Relative to the letters, like the reference (not to the viewport).
+    brush.radius = Math.min(C.cursor.maxRadius, Math.max(C.cursor.minRadius, (word.bottom - word.top) * C.cursor.radius));
     brush.push = C.cursor.push * scale;
     brush.swirl = C.cursor.swirl * scale;
     brush.drag = C.cursor.drag;
@@ -432,11 +440,46 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       return;
     }
     // Real elapsed time drives the fixed-step clock. Only a long stall (hidden tab, debugger) is cut short.
-    updateBrush(now / 1000);
+    const work0 = performance.now();
+    updateBrush(work0 / 1000);
     const blend = stepper.advance(Math.min(elapsed, C.sim.maxElapsed));
     if (!introDone) opts.onFrame?.(t);
-    draw(blend);
+    // While the brush pushes, draw the newest step (no blend back toward the previous one): the grains answer the
+    // pointer on this frame instead of up to one step later.
+    draw(brush.active ? 1 : blend);
+    if (probe) checkProbe();
+    adapt(performance.now() - work0);
     if (!sleeping) raf = requestAnimationFrame(frame);
+  }
+
+  /** Fewer grains and a lower canvas DPR when the engine's own work per frame is too slow for too long. */
+  function adapt(workMs: number) {
+    const A = C.adapt;
+    if (!introDone || docked || flightT < C.dock.travel || downgrades >= A.steps) return;
+    slowFrames = workMs > A.budgetMs ? slowFrames + 1 : 0;
+    if (slowFrames < A.frames) return;
+    slowFrames = 0;
+    downgrades++;
+    quality *= A.scale;
+    dprCap = Math.min(dprCap, A.dpr);
+    build(false);
+    wake();
+  }
+
+  function checkProbe() {
+    const p = probe;
+    if (!p) return;
+    const r2 = (brush.radius * 0.8) ** 2;
+    for (let i = 0; i < s.n; i++) {
+      const dx = s.tx[i] - p.x;
+      const dy = s.ty[i] - p.y;
+      if (dx * dx + dy * dy > r2) continue;
+      if (Math.abs(s.px[i] - s.tx[i]) + Math.abs(s.py[i] - s.ty[i]) > 2) {
+        performance.measure("tessa:pointer-to-frame", { start: p.t, end: performance.now() });
+        probe = null;
+        return;
+      }
+    }
   }
 
   function brushReady() {
@@ -473,10 +516,15 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
 
   // --- input ---------------------------------------------------------------------------------------------
   function onPointerMove(e: PointerEvent) {
-    const now = performance.now() / 1000;
     pointerInside = true;
-    samples.push({ x: e.clientX, y: e.clientY, t: now });
-    if (samples.length > 32) samples.shift();
+    // Every hardware sample since the last event (pointerrawupdate / coalesced events), each with its own time stamp,
+    // so the brush follows the real path at the mouse's rate, not one point per frame.
+    const list = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+    for (const ev of list.length ? list : [e]) samples.push({ x: ev.clientX, y: ev.clientY, t: (ev.timeStamp || performance.now()) / 1000 });
+    while (samples.length > 48) samples.shift();
+    const w = window as unknown as { __tessaMeasureLatency?: boolean };
+    if (w.__tessaMeasureLatency && !probe && e.clientX > word.left && e.clientX < word.right && e.clientY > word.top && e.clientY < word.bottom)
+      probe = { x: e.clientX, y: e.clientY, t: e.timeStamp || performance.now() };
     if (!brushReady() || docked) return;
     // Wake only when the stroke can reach the wordmark (rim plus stretch around the block).
     const reach = brush.radius * 2.5;
@@ -496,7 +544,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
       if (destroyed) return;
-      if (window.innerWidth === viewW && window.innerHeight === viewH && deviceProfile().dpr === dpr) return;
+      if (window.innerWidth === viewW && window.innerHeight === viewH && Math.min(deviceProfile().dpr, dprCap) === dpr) return;
       build(false);
       wake();
     }, 180);
@@ -513,7 +561,9 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     }
   }
 
-  window.addEventListener("pointermove", onPointerMove, { passive: true });
+  // pointerrawupdate fires as soon as the hardware reports (not aligned to the next frame); pointermove elsewhere.
+  const moveEvent = "onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove";
+  window.addEventListener(moveEvent, onPointerMove as EventListener, { passive: true });
   window.addEventListener("pointerdown", onPointerMove, { passive: true });
   document.documentElement.addEventListener("pointerleave", onPointerLeave);
   window.addEventListener("pointerup", onPointerUp, { passive: true });
@@ -536,7 +586,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     if (raf) cancelAnimationFrame(raf);
     if (drawRaf) cancelAnimationFrame(drawRaf);
     window.clearTimeout(resizeTimer);
-    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener(moveEvent, onPointerMove as EventListener);
     window.removeEventListener("pointerdown", onPointerMove);
     document.documentElement.removeEventListener("pointerleave", onPointerLeave);
     window.removeEventListener("pointerup", onPointerUp);

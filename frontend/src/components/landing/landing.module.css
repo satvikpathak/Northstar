@@ -85,7 +85,7 @@
 .wordBlock {
   position: relative;
 }
-/* One plain line under the wordmark saying what this is: left-aligned to the wordmark, no wider than it. */
+/* The lines under the wordmark, centred on it (the word block itself is centred on the page). */
 .clarity {
   position: absolute;
   top: 100%;
@@ -98,6 +98,7 @@
   line-height: 1.25;
   letter-spacing: -0.01em;
   color: var(--foreground);
+  text-align: center;
 }
 .clarity p {
   margin: 0;
@@ -111,6 +112,8 @@
 }
 /* The one call to action, under the two lines. */
 .cta {
+  display: flex;
+  justify-content: center;
   margin-top: 1.3em;
 }
 .cta .pill {
@@ -145,6 +148,96 @@
   transition:
     opacity 0.2s ease,
     visibility 0s linear 0.2s;
+}
+
+/* ---- hero chrome: texture, edge marks, bottom row ---------------------------------------------------------- */
+/* A faint dot grid so the page is not a flat grey; it fades toward the edges. */
+.texture {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--foreground) 16%, transparent) 0.8px, transparent 1.2px);
+  background-size: 22px 22px;
+  background-position: center;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 35%, transparent 100%);
+}
+/* Small registration crosses at the left and right edges, half way down (reference: the "+" marks of its frame). */
+.mark {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin-top: -5px;
+  background:
+    linear-gradient(var(--muted-foreground), var(--muted-foreground)) center / 11px 1px no-repeat,
+    linear-gradient(var(--muted-foreground), var(--muted-foreground)) center / 1px 11px no-repeat;
+}
+.markLeft {
+  left: var(--edge);
+}
+.markRight {
+  right: var(--edge);
+}
+.bottomRow {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: var(--edge);
+}
+.bottomInner {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: var(--edge);
+}
+.meta {
+  margin: 0;
+  font-family: var(--font-funnel), ui-sans-serif, sans-serif;
+  font-size: max(12px, var(--ui-size));
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.metaRight {
+  text-align: right;
+}
+.scrollCue {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  font-family: var(--font-funnel), ui-sans-serif, sans-serif;
+  font-size: max(12px, var(--ui-size));
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  border-radius: 2px;
+  outline: none;
+}
+.scrollCue:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+.scrollLine {
+  position: relative;
+  width: 1px;
+  height: 28px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+.scrollLine::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -40%;
+  width: 1px;
+  height: 40%;
+  background: var(--foreground);
+  animation: scroll-cue 1.8s var(--ease-in-out) infinite;
+}
+@keyframes scroll-cue {
+  to {
+    top: 100%;
+  }
 }
 
 /* ---- interface chrome --------------------------------------------------------------------------------------- */
@@ -290,9 +383,20 @@
     min-height: 48px;
     font-size: 15px;
   }
+  .bottomInner {
+    grid-template-columns: 1fr auto;
+  }
+  .metaRight,
+  .mark {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .scrollLine::after {
+    animation: none;
+    top: 30%;
+  }
   .curtain {
     animation-duration: 0.4s;
     animation-delay: 0s;
