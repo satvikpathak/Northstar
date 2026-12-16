@@ -10,6 +10,7 @@ GOOD = {
     "edge_secret": "e" * 40,
     "seed_demo": False,
     "database_url": "postgresql://u:p@ep-x-pooler.ap-southeast-1.aws.neon.tech/db?sslmode=require",
+    "max_daily_cost_usd_global": 3.0,
 }
 
 
@@ -33,6 +34,7 @@ def test_good_production_config_passes(monkeypatch):
         ({"database_url": "postgresql://u:p@db.example.com/db?sslmode=disable"}, "sslmode"),
         ({"edge_secret": ""}, "EDGE_SECRET"),
         ({"edge_secret": "short"}, "EDGE_SECRET"),
+        ({"max_daily_cost_usd_global": 0}, "MAX_DAILY_COST_USD_GLOBAL"),
     ],
 )
 def test_each_unsafe_value_is_named(override, needle):
@@ -67,3 +69,16 @@ def test_lifespan_refuses_to_boot(monkeypatch):
     with pytest.raises(RuntimeError, match="Refusing to start"):
         with TestClient(app):
             pass
+
+
+def test_render_blueprint_sets_a_global_spend_cap():
+    """render.yaml sets MAX_DAILY_COST_USD_GLOBAL, which the spend ledger reads before each model call."""
+    import re
+    from pathlib import Path
+
+    blueprint = Path(__file__).resolve().parents[2] / "render.yaml"
+    if not blueprint.exists():  # the backend alone (e.g. inside the API image)
+        pytest.skip("render.yaml is not in this checkout")
+    match = re.search(r"key: MAX_DAILY_COST_USD_GLOBAL, value: \"([0-9.]+)\"", blueprint.read_text())
+    assert match and float(match.group(1)) > 0
+    assert "max_daily_cost_usd_global" in Settings.model_fields

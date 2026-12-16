@@ -90,3 +90,68 @@ def test_export_includes_my_agent_runs_in_a_teammates_project(
     assert [r["task"] for r in data["agent_runs_elsewhere"]] == ["my task"]
     assert [s["run_id"] for s in data["agent_steps_elsewhere"]] == [mine.id]
     assert "their task" not in str(data)
+
+
+def _ml_rows(session, project_id: int) -> None:
+    from app.ml.models import Embedding, MLScore
+
+    session.add(
+        Embedding(
+            owner_type="project",
+            owner_id=project_id,
+            project_id=project_id,
+            text_hash="h",
+            model="m",
+            dim=1,
+            vector=b"\x00\x00\x80?",
+            text=f"chunk of {project_id}",
+        )
+    )
+    session.add(MLScore(owner_type="dataset", owner_id=project_id, project_id=project_id, score=0.5))
+
+
+def test_export_includes_my_ml_rows_and_spend_but_no_vectors(
+    client, student, other_student, make_project, session
+):
+    from app.models import ModelCallLedger
+
+    mine = make_project(student, title="Mine")
+    theirs = make_project(other_student, title="Theirs")
+    _ml_rows(session, mine.id)
+    _ml_rows(session, theirs.id)
+    session.add(ModelCallLedger(kind="run_start", user_id=student.id, project_id=mine.id))
+    session.add(ModelCallLedger(kind="run_start", user_id=other_student.id, project_id=theirs.id))
+    session.commit()
+    data = client.get("/api/account/export", headers=student.headers).json()
+    (project,) = data["projects"]
+    assert [e["text"] for e in project["ml_embeddings"]] == [f"chunk of {mine.id}"]
+    assert all("vector" not in e for e in project["ml_embeddings"])
+    assert [s["project_id"] for s in project["ml_scores"]] == [mine.id]
+    assert [r["project_id"] for r in data["spend_ledger"]] == [mine.id]
+    assert f"chunk of {theirs.id}" not in str(data)
+
+
+def test_delete_removes_my_ml_rows_and_unlinks_my_spend(
+    client, student, other_student, make_project, session
+):
+    from app.ml.models import Embedding, MLScore
+    from app.models import ModelCallLedger
+
+    mine = make_project(student, title="Mine")
+    theirs = make_project(other_student, title="Theirs")
+    _ml_rows(session, mine.id)
+    _ml_rows(session, theirs.id)
+    session.add(ModelCallLedger(kind="call", user_id=student.id, project_id=mine.id, actual_usd=0.25))
+    session.commit()
+    mine_id, theirs_id, sid = mine.id, theirs.id, student.id
+
+    res = client.request("DELETE", "/api/account", json={"password": PASSWORD}, headers=student.headers)
+    assert res.status_code == 204
+    session.expire_all()
+    assert session.exec(select(Embedding).where(Embedding.project_id == mine_id)).all() == []
+    assert session.exec(select(MLScore).where(MLScore.project_id == mine_id)).all() == []
+    assert len(session.exec(select(Embedding).where(Embedding.project_id == theirs_id)).all()) == 1
+    assert len(session.exec(select(MLScore).where(MLScore.project_id == theirs_id)).all()) == 1
+    assert session.exec(select(ModelCallLedger).where(ModelCallLedger.user_id == sid)).all() == []
+    (spend,) = session.exec(select(ModelCallLedger)).all()
+    assert spend.user_id is None and spend.actual_usd == 0.25  # the spend still counts toward the caps
