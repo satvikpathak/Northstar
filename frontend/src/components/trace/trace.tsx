@@ -115,7 +115,7 @@ function Delegation({
             {(child || lazy) && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />}
           </CollapsibleTrigger>
           {item.childRunId && (
-            <Link href={`/runs/${item.childRunId}`} className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground" aria-label={`Open run ${item.childRunId}`}>
+            <Link prefetch={false} href={`/runs/${item.childRunId}`} className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground" aria-label={`Open run ${item.childRunId}`}>
               <ExternalLink className="size-3.5" />
             </Link>
           )}

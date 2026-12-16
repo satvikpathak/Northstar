@@ -22,6 +22,7 @@ import { api } from "@/lib/api";
 import { qk, useProject } from "@/lib/queries";
 import type { Review, Submission, SubmissionInput } from "@/lib/types";
 import { formatDateTime, timeAgo, titleCase } from "@/lib/utils";
+import { startRouteProgress } from "@/lib/route-progress";
 
 const KIND_ICON = { pdf: FileText, github: GitBranch, text: ScrollText, url: GitBranch } as const;
 
@@ -29,7 +30,7 @@ function HistoryRow({ r, sub, projectId }: { r: Review; sub?: Submission; projec
   const Icon = sub ? (KIND_ICON[sub.kind] ?? FileText) : FileText;
   return (
     <li>
-      <Link
+      <Link prefetch={false}
         href={`/projects/${projectId}/reviews/${r.id}`}
         className="group flex items-center gap-3 rounded-lg p-2.5 transition-colors outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -79,7 +80,10 @@ export default function ReviewsPage() {
         const match =
           list.find((r) => runId != null && r.run_id === runId) ??
           [...list].filter((r) => sid != null && r.submission_id === sid).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-        if (match) router.push(`/projects/${id}/reviews/${match.id}`);
+        if (match) {
+          startRouteProgress();
+          router.push(`/projects/${id}/reviews/${match.id}`);
+        }
         else toast.warning("The reviewer finished without saving a report", { description: "Open the trace to see what happened." });
       } catch {
         /* the history list below still refreshes */

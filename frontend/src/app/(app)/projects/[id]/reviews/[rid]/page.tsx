@@ -64,7 +64,7 @@ export default function ReviewReportPage() {
   const checklists = useChecklists();
   const back = (
     <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
-      <Link href={`/projects/${projectId}/reviews`}>
+      <Link prefetch={false} href={`/projects/${projectId}/reviews`}>
         <ArrowLeft /> All reviews
       </Link>
     </Button>
@@ -108,7 +108,7 @@ export default function ReviewReportPage() {
           action={
             r.run_id ? (
               <Button variant="outline" asChild>
-                <Link href={`/runs/${r.run_id}`}>Watch the trace</Link>
+                <Link prefetch={false} href={`/runs/${r.run_id}`}>Watch the trace</Link>
               </Button>
             ) : undefined
           }
@@ -147,7 +147,7 @@ export default function ReviewReportPage() {
                 {counts.met ?? 0} met · {counts.partial ?? 0} partial · {counts.missing ?? 0} missing
               </span>
               {r.run_id && (
-                <Link href={`/runs/${r.run_id}`} className="inline-flex items-center gap-1 hover:text-foreground">
+                <Link prefetch={false} href={`/runs/${r.run_id}`} className="inline-flex items-center gap-1 hover:text-foreground">
                   Agent trace <ExternalLink className="size-3" />
                 </Link>
               )}
