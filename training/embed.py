@@ -54,7 +54,10 @@ def main() -> None:
     log_path = args.out / "embed_log.jsonl"
     n_shards = (len(texts) + args.shard_size - 1) // args.shard_size
     # Resuming is only safe for the exact same texts in the same order: fingerprint them and refuse otherwise.
-    digest = hashlib.sha256("\x00".join(texts).encode()).hexdigest()
+    hasher = hashlib.sha256()
+    for text in texts:  # one text at a time, so a 1M-row split is not copied into one huge string
+        hasher.update(text.encode() + b"\x00")
+    digest = hasher.hexdigest()
     fingerprint = {"model": MODEL, "rows": len(texts), "shard_size": args.shard_size, "texts_sha256": digest}
     fp_path = args.out / "inputs.json"
     has_shards = any(args.out.glob("shard_*.npy"))
