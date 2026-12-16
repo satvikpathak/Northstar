@@ -8,29 +8,45 @@ from app.ml.rerank import Candidate, licence_openness, popularity, rank, recency
 from app.ml.service import rescore_project, score_breakdowns
 from app.ml.settings import get_ml_settings
 from app.ml.store import ChunkIn, ensure_chunks, ensure_items
-from app.models import DatasetCandidate, Paper, Project
+from app.models import DatasetCandidate, Paper, Project, Submission
 
 
-def test_ensure_items_caches_and_recomputes_only_changed_text(session, counting_encoder):
-    first = ensure_items(session, "dataset", [(1, "leaf images"), (2, "stock prices")], 7)
+def test_ensure_items_caches_and_recomputes_only_changed_text(session, project, counting_encoder):
+    pid = project.id
+    d1, d2 = (DatasetCandidate(project_id=pid, source="web", name=n, url=f"https://x.test/{n}") for n in "ab")
+    session.add_all([d1, d2])
+    session.commit()
+    a, b = d1.id, d2.id
+    first = ensure_items(session, "dataset", [(a, "leaf images"), (b, "stock prices")], pid)
     assert counting_encoder.calls == [2]
-    again = ensure_items(session, "dataset", [(1, "leaf images"), (2, "stock prices")], 7)
-    assert counting_encoder.calls == [2] and np.allclose(first[1], again[1])
-    changed = ensure_items(session, "dataset", [(1, "leaf images"), (2, "crypto prices")], 7)
-    assert counting_encoder.calls == [2, 1] and not np.allclose(first[2], changed[2])
+    again = ensure_items(session, "dataset", [(a, "leaf images"), (b, "stock prices")], pid)
+    assert counting_encoder.calls == [2] and np.allclose(first[a], again[a])
+    changed = ensure_items(session, "dataset", [(a, "leaf images"), (b, "crypto prices")], pid)
+    assert counting_encoder.calls == [2, 1] and not np.allclose(first[b], changed[b])
     rows = session.exec(select(Embedding).where(Embedding.owner_type == "dataset")).all()
-    assert len(rows) == 2 and all(r.project_id == 7 and r.dim == 384 for r in rows)
+    assert len(rows) == 2 and all(r.project_id == pid and r.dim == 384 for r in rows)
 
 
-def test_ensure_chunks_replaces_all_chunks_when_text_changes(session, counting_encoder):
-    rows = ensure_chunks(session, "submission", 3, 7, [ChunkIn("a b c", {"page_start": 1}), ChunkIn("d e")])
+def test_ensure_chunks_replaces_all_chunks_when_text_changes(session, project, counting_encoder):
+    sub = Submission(project_id=project.id, kind="text", title="r", text="a b c d e")
+    session.add(sub)
+    session.commit()
+    sid, pid = sub.id, project.id
+    rows = ensure_chunks(
+        session, "submission", sid, pid, [ChunkIn("a b c", {"page_start": 1}), ChunkIn("d e")]
+    )
     assert (
         [r.chunk_idx for r in rows] == [0, 1] and rows[0].text == "a b c" and rows[0].meta["page_start"] == 1
     )
-    ensure_chunks(session, "submission", 3, 7, [ChunkIn("a b c", {"page_start": 1}), ChunkIn("d e")])
+    ensure_chunks(session, "submission", sid, pid, [ChunkIn("a b c", {"page_start": 1}), ChunkIn("d e")])
     assert counting_encoder.calls == [2]
-    ensure_chunks(session, "submission", 3, 7, [ChunkIn("new text")])
-    assert len(session.exec(select(Embedding).where(Embedding.owner_id == 3)).all()) == 1
+    ensure_chunks(session, "submission", sid, pid, [ChunkIn("new text")])
+    assert len(session.exec(select(Embedding).where(Embedding.owner_id == sid)).all()) == 1
+
+
+def test_items_of_a_missing_owner_are_encoded_but_not_stored(session, project, counting_encoder):
+    vectors = ensure_items(session, "dataset", [(999, "no such dataset")], project.id)
+    assert vectors[999].shape == (384,) and session.exec(select(Embedding)).all() == []
 
 
 def test_metadata_priors():

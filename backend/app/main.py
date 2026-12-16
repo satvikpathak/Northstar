@@ -16,6 +16,7 @@ from app.api.agents_routes import router as agents_router
 from app.api.insights import router as ml_router
 from app.config import get_settings
 from app.db import engine, init_db
+from app.ml.schema import upgrade_ml_tables
 from app.seeds.loader import seed_checklists, seed_demo
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 
@@ -27,6 +28,7 @@ log = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     init_db()
     upgrade_agent_tables(engine)
+    upgrade_ml_tables(engine)
     with Session(engine) as session:
         fail_interrupted_runs(session)  # nothing survives a restart, so "running" rows are stale
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page

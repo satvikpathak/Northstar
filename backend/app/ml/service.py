@@ -13,7 +13,7 @@ from app.agents.tools.project import latest_scope
 from app.ml.encoder import Encoder, get_encoder
 from app.ml.models import MLScore
 from app.ml.rerank import Candidate, rank
-from app.ml.store import ensure_items
+from app.ml.store import ensure_items, lock_project
 from app.models import DatasetCandidate, Paper, Project, utcnow
 
 log = logging.getLogger(__name__)
@@ -75,6 +75,9 @@ def rescore_project(
     query = project_text(session, project)
     query_vec = project_vector(session, project, encoder)
     results = rank(query, candidates, query_vec, np.vstack(vectors), datetime.now(UTC).year)
+    if not lock_project(session, pid):  # erased while the model was encoding: write nothing
+        session.rollback()
+        return []
     _store_results(session, pid, results, stored, merged, {f"dataset:{d.id}": d for d in datasets})
     session.commit()
     return results
