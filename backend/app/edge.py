@@ -1,10 +1,10 @@
 """Origin lock, client IP and request id: the first thing every request passes through.
 
-In production the API runs on a public Cloud Run URL (https://projectpilot-api-....run.app). Anyone who finds
+In production the API runs on a public Render URL (https://northstar-api.onrender.com). Anyone who finds
 that URL could skip Cloudflare (its WAF, rate limiting and caching) and hit the API directly. So the
 Cloudflare Worker adds a long random secret header, ``x-pp-edge-secret``, and this middleware refuses every
 request without it with 403, before any route, database or model code runs. Only ``GET /api/health`` (exact
-path; it touches nothing) is exempt, so uptime checks still work.
+path; it touches nothing) is exempt, so Render's health check and the keep-warm cron still work.
 
 The same header decides what we trust: the Worker also sends the visitor's IP (``x-pp-client-ip``, from
 Cloudflare's ``cf-connecting-ip``) and a request id. A client could send those headers too, so they are read

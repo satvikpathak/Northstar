@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1.7
 #
-# ProjectPilot API image (FastAPI). Production runs it on Google Cloud Run (docs/DEPLOYMENT.md).
+# ProjectPilot API image (FastAPI). Production runs it on Render (render.yaml, docs/DEPLOYMENT.md).
 #
 #   docker build -t projectpilot-api backend                 # production image
 #   docker build --build-arg DEV=1 -t projectpilot-api:dev backend   # + pytest/ruff, for the test commands
 #
 # Two stages: "build" installs the Python packages into a virtualenv and downloads the embedding model; "runtime"
 # copies only those, so compilers, pip caches and build files never reach production. The runtime runs as an
-# unprivileged user, holds no secrets (they arrive as environment variables from Secret Manager at start-up) and
+# unprivileged user, holds no secrets (they arrive as environment variables from Render at start-up) and
 # never downloads anything at run time.
 
 ARG PYTHON_IMAGE=python:3.12-slim-bookworm
@@ -49,9 +49,9 @@ COPY app ./app
 RUN mkdir -p /app/data && chown app:app /app/data
 USER app
 EXPOSE 8080
-# Docker/compose use this; Cloud Run ignores HEALTHCHECK and uses its own startup probe on the port.
+# Docker/compose use this; Render ignores HEALTHCHECK and calls healthCheckPath (render.yaml) itself.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
   CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8080') + '/api/health', timeout=2)"]
-# One process: the embedding model is loaded once per process, and Cloud Run scales with instances, not workers.
+# One process: the embedding model is loaded once per process, and 512 MB has room for one copy.
 # No "server: uvicorn" banner, no uvicorn access log (app/edge.py logs requests without IPs), no proxy headers trusted.
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port \"$PORT\" --no-server-header --no-access-log --timeout-graceful-shutdown 10"]

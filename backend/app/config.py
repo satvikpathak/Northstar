@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     edge_secret: str = ""
     cron_secret: str = ""
     log_json: bool | None = None  # JSON log lines (Cloud Logging); default on in production
-    keep_upload_files: bool = True  # False on Cloud Run: its disk is RAM, and the extracted text is in the DB
+    keep_upload_files: bool = True  # False on Render: its disk is lost on restart; the text is in the DB
     # Startup closes 'running' runs only if older than this (0 = all); production: above the request timeout
     interrupted_run_grace_s: int = 0
 
@@ -77,8 +77,8 @@ def production_problems(settings: Settings, env: Mapping[str, str] | None = None
     env = os.environ if env is None else env
     problems: list[str] = []
     if not settings.is_production:
-        if env.get("K_SERVICE"):  # Cloud Run sets K_SERVICE: a deploy that forgot ENVIRONMENT=production
-            problems.append("running on Cloud Run but ENVIRONMENT is not production")
+        if env.get("RENDER"):  # Render sets RENDER=true: a deploy that forgot ENVIRONMENT=production
+            problems.append("running on Render but ENVIRONMENT is not production")
         return problems
     if settings.jwt_secret in DEFAULT_JWT_SECRETS or len(settings.jwt_secret) < MIN_SECRET_LEN:
         problems.append(f"JWT_SECRET is a default or shorter than {MIN_SECRET_LEN} characters")

@@ -50,9 +50,10 @@ def test_problems_never_contain_secret_values():
     assert secret not in text
 
 
-def test_cloud_run_without_production_environment_is_refused():
+def test_render_without_production_environment_is_refused():
+    """Render sets RENDER=true: a deploy that forgot ENVIRONMENT=production must not serve."""
     dev = Settings(_env_file=None, environment="development")
-    assert any("ENVIRONMENT" in p for p in production_problems(dev, env={"K_SERVICE": "projectpilot-api"}))
+    assert any("ENVIRONMENT" in p for p in production_problems(dev, env={"RENDER": "true"}))
     assert production_problems(dev, env={}) == []
 
 

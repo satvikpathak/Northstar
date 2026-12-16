@@ -84,7 +84,7 @@ def init_db() -> None:
 def startup_lock() -> Iterator[None]:
     """Hold a database-wide lock while one instance creates the schema and seeds.
 
-    Several Cloud Run instances can start at the same moment against an empty database; without a lock they
+    Several API instances can start at the same moment against an empty database; without a lock they
     all run CREATE TYPE/TABLE and INSERT the seed rows, and all but one crash. The lock is a transaction-
     scoped advisory lock on a connection of its own, kept open until the block ends: that also works through
     Neon's PgBouncer in transaction mode (an open transaction keeps its server connection), unlike a session

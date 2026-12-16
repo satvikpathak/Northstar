@@ -1,4 +1,4 @@
-"""The weekly check-in can be triggered by Cloud Scheduler with a bearer secret (scale-to-zero safe)."""
+"""The weekly check-in can be triggered by the edge Worker's cron with a bearer secret."""
 
 import pytest
 

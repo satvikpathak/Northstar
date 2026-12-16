@@ -21,11 +21,6 @@ def test_health_does_not_touch_the_database(client, monkeypatch):
     assert client.get("/api/health").status_code == 200
 
 
-def test_health_reports_the_revision(client, monkeypatch):
-    monkeypatch.setenv("K_REVISION", "projectpilot-api-00007-abc")
-    assert client.get("/api/health").json()["revision"] == "projectpilot-api-00007-abc"
-
-
 def test_ready_checks_the_database(client):
     res = client.get("/api/ready")
     assert res.status_code == 200 and res.json() == {"status": "ready", "db": True}
@@ -87,3 +82,8 @@ def test_access_log_has_no_ip_query_or_user_agent(client, caplog):
     text = " ".join(r.getMessage() for r in records)
     assert "alice" not in text and "secret-agent" not in text and "testclient" not in text
     assert "/api/health" in text
+
+
+def test_health_reports_the_render_commit(client, monkeypatch):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "0123456789abcdef0123456789abcdef01234567")
+    assert client.get("/api/health").json()["revision"] == "0123456789ab"

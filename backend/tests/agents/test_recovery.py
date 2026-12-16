@@ -42,10 +42,10 @@ def test_startup_fails_runs_and_reviews_left_running(session, project, submissio
 def test_a_starting_replica_leaves_recent_runs_of_other_replicas_alone(
     session, project, submission, checklist, monkeypatch
 ):
-    """With several Cloud Run instances, a new one must not fail a run another instance is still streaming.
+    """With two instances (zero-downtime deploy), a new one must not fail a run the old one still streams.
 
-    A run lives inside its HTTP request, which Cloud Run ends at the request timeout, so only runs older than
-    INTERRUPTED_RUN_GRACE_S (set just above that timeout in production) can be stale.
+    A run lives inside its HTTP request, so only runs older than INTERRUPTED_RUN_GRACE_S (longer than any
+    run in production) can be stale.
     """
     from datetime import timedelta
 

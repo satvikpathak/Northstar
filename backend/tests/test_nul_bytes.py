@@ -1,6 +1,9 @@
-"""Postgres refuses NUL (0x00) in text values. A NUL in any JSON or form field (or in text extracted from a PDF)
-made the write fail and the API answer 500. NULs carry no meaning in text, so they are dropped on the way to
-the database. The end-to-end part needs a real Postgres: set TEST_POSTGRES_URL (an empty database)."""
+"""Postgres refuses NUL (0x00) in text values.
+
+A NUL in any JSON or form field (or in text extracted from a PDF) made the write fail and the API answer
+500. NULs carry no meaning in text, so they are dropped on the way to the database. The end-to-end part
+needs a real Postgres: set TEST_POSTGRES_URL (an empty database).
+"""
 
 import os
 
