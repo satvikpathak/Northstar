@@ -76,9 +76,16 @@ export function ProjectTabs({ projectId, badges }: { projectId: string; badges?:
               active && "border-primary text-foreground",
             )}
           >
-            <Icon className="size-3.5" />
+            <span className="relative">
+              <Icon className="size-3.5" />
+              {/* Overlaid on the icon, so a count arriving later never widens the tab (no layout shift). */}
+              {!!count && (
+                <span className="absolute -top-1.5 -right-2 min-w-3.5 rounded-full bg-foreground px-1 text-center text-[9px] leading-3.5 font-semibold text-background tabular-nums">
+                  {count}
+                </span>
+              )}
+            </span>
             {t.label}
-            {!!count && <span className="rounded-full bg-foreground px-1.5 text-[10px] font-semibold text-background tabular-nums">{count}</span>}
           </Link>
         );
       })}
