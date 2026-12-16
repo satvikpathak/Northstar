@@ -40,7 +40,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HF_HUB_OFFLINE=1 \
     PORT=8080
 RUN groupadd --system --gid 10001 app \
- && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
+ && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
+ # No setuid/setgid programs (su, mount, passwd, ...): nothing in the image can gain privileges.
+ && find / -xdev -perm /6000 -type f -exec chmod a-s {} +
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /opt/models /opt/models
 WORKDIR /app
