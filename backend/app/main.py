@@ -122,8 +122,13 @@ def demo_available() -> bool:
     if not s.seed_demo or s.is_production:
         return False
     emails = [email for email, _, _ in DEMO_USERS]
-    with Session(engine) as session:
-        return len(session.exec(select(User.id).where(col(User.email).in_(emails))).all()) == len(emails)
+    try:
+        with Session(engine) as session:
+            found = session.exec(select(User.id).where(col(User.email).in_(emails))).all()
+    except Exception:  # liveness must not fail on a database hiccup; the flag only hides the demo button
+        log.warning("Could not check the demo accounts", exc_info=True)
+        return False
+    return len(found) == len(emails)
 
 
 def create_app() -> FastAPI:

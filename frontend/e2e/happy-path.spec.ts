@@ -21,6 +21,9 @@ function watchForProblems(page: Page): string[] {
   page.on("requestfailed", (r) => {
     // Next.js cancels router prefetches when the page navigates; those are not app failures.
     if (r.url().includes("_rsc=")) return;
+    // A request the page cancels itself (a query whose component unmounted on navigation, e.g. the trained-model
+    // predictions on the Scope page) is not a failure; HTTP errors are still caught above.
+    if (r.failure()?.errorText === "net::ERR_ABORTED") return;
     problems.push(`failed: ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ""}`);
   });
   return problems;
