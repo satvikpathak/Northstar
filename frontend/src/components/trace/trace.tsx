@@ -84,10 +84,21 @@ function ToolCard({ item }: { item: Extract<TraceItem, { kind: "tool" }> }) {
   );
 }
 
-function Delegation({ item, projectId, streaming }: { item: Extract<TraceItem, { kind: "delegate" }>; projectId?: string; streaming?: boolean }) {
+function Delegation({
+  item,
+  projectId,
+  streaming,
+  renderChild,
+}: {
+  item: Extract<TraceItem, { kind: "delegate" }>;
+  projectId?: string;
+  streaming?: boolean;
+  renderChild?: (runId: number) => React.ReactNode;
+}) {
   const m = agentMeta(item.toAgent);
-  const [open, setOpen] = React.useState(true);
   const child = item.child;
+  const lazy = !child && item.childRunId != null && !!renderChild;
+  const [open, setOpen] = React.useState(!lazy);
   const running = child && (child.status === "running" || child.status === "pending");
   return (
     <div className={cn("rounded-lg border-l-2 pl-3", m.border)}>
@@ -101,7 +112,7 @@ function Delegation({ item, projectId, streaming }: { item: Extract<TraceItem, {
               {item.task && <span className="text-muted-foreground"> · {item.task}</span>}
             </span>
             {running && <LoaderCircle className={cn("size-3.5 shrink-0 animate-spin", m.text)} />}
-            {child && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />}
+            {(child || lazy) && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />}
           </CollapsibleTrigger>
           {item.childRunId && (
             <Link href={`/runs/${item.childRunId}`} className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground" aria-label={`Open run ${item.childRunId}`}>
@@ -111,8 +122,11 @@ function Delegation({ item, projectId, streaming }: { item: Extract<TraceItem, {
         </div>
         {child && (
           <CollapsibleContent className={cn("mt-1 rounded-lg p-2.5", m.bg)}>
-            <Trace node={child} projectId={projectId} streaming={streaming && !!running} nested />
+            <Trace node={child} projectId={projectId} streaming={streaming && !!running} nested renderChild={renderChild} />
           </CollapsibleContent>
+        )}
+        {lazy && item.childRunId != null && (
+          <CollapsibleContent className={cn("mt-1 rounded-lg p-2.5", m.bg)}>{renderChild?.(item.childRunId)}</CollapsibleContent>
         )}
       </Collapsible>
     </div>
@@ -127,6 +141,7 @@ export function Trace({
   nested,
   hideText,
   thinkingOpen,
+  renderChild,
 }: {
   node: RunNode;
   projectId?: string;
@@ -134,6 +149,8 @@ export function Trace({
   nested?: boolean;
   hideText?: boolean;
   thinkingOpen?: boolean;
+  /** Render a delegated child run that was not streamed (e.g. lazily loaded from /runs/{id}). */
+  renderChild?: (runId: number) => React.ReactNode;
 }) {
   const lastTextId = [...node.items].reverse().find((i) => i.kind === "text")?.id;
   const items = hideText ? node.items.filter((i) => i.kind !== "text") : node.items;
@@ -152,7 +169,7 @@ export function Trace({
           case "tool":
             return <ToolCard key={item.id} item={item} />;
           case "delegate":
-            return <Delegation key={item.id} item={item} projectId={projectId} streaming={streaming} />;
+            return <Delegation key={item.id} item={item} projectId={projectId} streaming={streaming} renderChild={renderChild} />;
           case "proposal":
             return projectId ? (
               <ProposalCard key={item.id} projectId={projectId} proposalId={item.proposalId} kind={item.proposalKind} title={item.title} />
