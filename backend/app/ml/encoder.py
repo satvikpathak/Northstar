@@ -30,6 +30,16 @@ class Encoder(Protocol):
         ...
 
 
+def estimate_tokens(text: str) -> int:
+    """Upper-bound guess of WordPiece tokens when the encoder has no tokenizer: 1.6 per word + [CLS]/[SEP]."""
+    return 2 + math.ceil(1.6 * len(text.split()))
+
+
+def token_counter(encoder: object):
+    """The encoder's exact token counter when it has one, else the conservative estimate."""
+    return getattr(encoder, "count_tokens", None) or estimate_tokens
+
+
 def _normalise(matrix: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(matrix, axis=1, keepdims=True)
     norms[norms == 0] = 1.0
@@ -53,6 +63,7 @@ class FastEmbedEncoder:
         self._threads = threads
         self._batch_size = batch_size
         self._model = None
+        self._tokenizer = None
         self._lock = threading.Lock()
 
     def _load(self):
@@ -74,6 +85,22 @@ class FastEmbedEncoder:
                         self._model = TextEmbedding(self.name, **kwargs)
                     self.dim = int(self._model.embedding_size)
         return self._model
+
+    def count_tokens(self, text: str) -> int:
+        """Exact token count with the model's own tokenizer (special tokens included, no truncation)."""
+        if self._tokenizer is None:
+            from tokenizers import Tokenizer
+
+            inner = self._load().model
+            tokenizer = getattr(inner, "tokenizer", None)
+            if tokenizer is None:
+                inner.load_onnx_model()
+                tokenizer = inner.tokenizer
+            copy = Tokenizer.from_str(tokenizer.to_str())  # a copy: the model's own one must keep truncating
+            copy.no_truncation()
+            copy.no_padding()
+            self._tokenizer = copy
+        return len(self._tokenizer.encode(text).ids)
 
     def encode(self, texts: list[str]) -> np.ndarray:
         if not texts:
