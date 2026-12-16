@@ -93,7 +93,8 @@ A value of 0 or less turns a cap off. All three read the spend ledger (`model_ca
   to its template text).
 - After the call the row is settled to the real cost. A call cut off before it reports usage (client
   disconnect, cancel, an error after output began) keeps its reservation as its charge. A call the API
-  rejected before any output (HTTP error or network failure when opening the stream) is charged $0. A call a
+  rejected when the stream was opened (HTTP error or network failure) is charged $0; once the API accepted
+  it, a failure keeps the reservation. A call a
   refusal fallback re-ran can settle above its reservation, the one way a cap can be passed (by that call).
 - Spend is dated when each call is sent, so a run that crosses 00:00 UTC pays into the new day.
 - Ledger rows hold no content (time, kind, model, amounts, and plain user, project and run ids without
@@ -101,7 +102,10 @@ A value of 0 or less turns a cap off. All three read the spend ledger (`model_ca
   `user_id` (`services/spend_ledger.py: forget_user`); the rest is non-personal accounting of the API key.
 
 Because a reservation is the worst case, a cap admits a new call only while spend + that call's worst case
-fits: with the defaults, new agent calls stop once roughly $1.40 to $1.70 of the $3.00 global budget is spent
+fits. The 429 check before a run uses the least its first call can reserve (`max_tokens` output at the agent
+model's price), so a run that could not make even one call is refused up front instead of starting and
+failing. The first start after this ledger was added seeds it once from today's `agent_run` costs and the last
+hour's run starts. with the defaults, new agent calls stop once roughly $1.40 to $1.70 of the $3.00 global budget is spent
 (the reservation grows with the conversation). With the defaults the global cap is below the project cap,
 so the global cap is the one a single busy project meets first.
 

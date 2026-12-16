@@ -16,6 +16,7 @@ from app.api.agents_routes import router as agents_router
 from app.config import get_settings
 from app.db import engine, init_db
 from app.seeds.loader import seed_checklists, seed_demo
+from app.services import spend_ledger
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 
 settings = get_settings()
@@ -27,6 +28,7 @@ async def lifespan(app: FastAPI):
     init_db()
     upgrade_agent_tables(engine)
     with Session(engine) as session:
+        spend_ledger.backfill_from_runs(session)  # once, when the spend ledger is new
         fail_interrupted_runs(session)  # nothing survives a restart, so "running" rows are stale
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
         if get_settings().seed_demo:

@@ -15,14 +15,15 @@ from sse_starlette.sse import EventSourceResponse
 
 from app.agents import llm
 from app.agents.pricing import ALLOWED_MODELS
-from app.agents.runtime import AgentRuntime
+from app.agents.runtime import MAX_TOKENS, AgentRuntime
 from app.agents.seed import EFFORTS, load_seed_agents, reset_agent
 from app.agents.tools.project import resolve_checklist
 from app.agents.tools.registry import all_tools, list_tools
 from app.auth import can_access_project, get_current_user, get_project_for_user, require_role
 from app.db import engine, get_session
 from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
-from app.services.checkin import run_checkin
+from app.services import spend_ledger
+from app.services.checkin import NUDGE_MAX_TOKENS, run_checkin
 from app.services.usage_limits import run_limit_exceeded
 
 router = APIRouter(prefix="/api", tags=["agents"])
@@ -169,9 +170,14 @@ def failed_reply(reason: str | None) -> str:
     return f"Sorry, I could not answer this time ({reason or 'the run failed'}). Please try again."
 
 
-def enforce_run_limits(session: Session, project_id: int, user: User) -> None:
-    """429 (before any stream opens) when the project's daily budget or the user's hourly runs are used up."""
-    problem = run_limit_exceeded(session, project_id, user.id)
+def enforce_run_limits(
+    session: Session, project_id: int, user: User, agent: str = "mentor", max_tokens: int = MAX_TOKENS
+) -> None:
+    """429 (before any stream opens) when a daily budget has no room for the run's first model call, or the
+    user's hourly runs are used up."""
+    cfg = session.get(AgentConfig, agent)
+    first_call = spend_ledger.least_reservation(cfg.model if cfg else "", max_tokens)
+    problem = run_limit_exceeded(session, project_id, user.id, next_call=first_call)
     if problem is not None:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
@@ -210,7 +216,7 @@ async def chat(
     project = get_project_for_user(project_id, session, user)
     if body.agent not in CHAT_AGENTS:
         raise HTTPException(422, f"agent must be one of {', '.join(CHAT_AGENTS)}")
-    enforce_run_limits(session, project.id, user)
+    enforce_run_limits(session, project.id, user, body.agent)
     previous = session.exec(
         select(ChatMessage)
         .where(ChatMessage.project_id == project.id)
@@ -334,7 +340,7 @@ async def run_agent(
         )
     if agent not in RUN_AGENTS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown agent '{agent}'")
-    enforce_run_limits(session, project.id, user)
+    enforce_run_limits(session, project.id, user, agent)
     return _stream(
         runtime.run(agent, project_id=project.id, task=body.task.strip(), trigger="api", user_id=user.id)
     )
@@ -357,7 +363,7 @@ async def review_submission(
     checklist = resolve_checklist(session, project, requested)
     if checklist is None or (requested is not None and checklist.id != requested):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Checklist not found")
-    enforce_run_limits(session, project.id, user)
+    enforce_run_limits(session, project.id, user, "reviewer")
     review = Review(
         project_id=project.id, submission_id=submission.id, checklist_id=checklist.id, status="running"
     )
@@ -410,7 +416,7 @@ async def checkin_now(
 ) -> dict[str, Any]:
     project = get_project_for_user(project_id, session, user)
     if llm.llm_configured():  # the template-only check-in costs nothing, so it is never limited
-        enforce_run_limits(session, project.id, user)
+        enforce_run_limits(session, project.id, user, "mentor", NUDGE_MAX_TOKENS)
     nudge = await run_checkin(session, project, user_id=user.id)
     return {
         "id": nudge.id,
