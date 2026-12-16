@@ -203,7 +203,8 @@ function submissionForm(input: SubmissionInput): FormData {
 const p = (id: number | string) => `/projects/${id}`;
 
 export const api = {
-  health: () => request<{ status: string; demo?: boolean }>("GET", "/health"),
+  // Bounded, so a hanging API cannot hold back UI that waits for the demo flag.
+  health: () => request<{ status: string; demo?: boolean }>("GET", "/health", { signal: AbortSignal.timeout(4000) }),
   auth: {
     login: (email: string, password: string) => request<AuthResponse>("POST", "/auth/login", { body: { email, password } }),
     register: (input: RegisterInput) => request<AuthResponse>("POST", "/auth/register", { body: input }),

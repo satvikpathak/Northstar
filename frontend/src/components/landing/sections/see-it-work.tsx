@@ -2,6 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { motionAllowed } from "@/lib/motion/config";
 import { useDemoMode } from "@/lib/demo";
 import { TryDemo } from "../try-demo";
@@ -36,6 +39,11 @@ function facing(rot: number, i: number) {
 
 export function SeeItWork(props: SectionProps) {
   const demo = useDemoMode();
+  const { status } = useAuth();
+  const authed = status === "authenticated";
+  const router = useRouter();
+  const frontRef = React.useRef(0);
+  const [announce, setAnnounce] = React.useState("");
   const stageRef = React.useRef<HTMLDivElement>(null);
   const ringRef = React.useRef<HTMLDivElement>(null);
   const proxyRef = React.useRef<HTMLDivElement>(null);
@@ -94,7 +102,13 @@ export function SeeItWork(props: SectionProps) {
           p.style.setProperty("--shift", `${(50 + s * 45).toFixed(2)}%`);
           p.dataset.front = c > 0.97 ? "true" : "false";
         });
+        frontRef.current = best;
         setFront(best);
+      };
+      // Screen readers hear the panel once the ring settles, not every panel that passes during a throw.
+      const settled = () => {
+        const p = PANELS[frontRef.current];
+        setAnnounce(`${p.title}: ${p.note}.`);
       };
       const apply = () => {
         gsap.set(ring, { rotationY: rot });
@@ -116,19 +130,42 @@ export function SeeItWork(props: SectionProps) {
         snap: (x: number) => Math.round(x / pxPerStep) * pxPerStep,
         onDrag: fromProxy,
         onThrowUpdate: fromProxy,
+        onThrowComplete: settled,
         onDragEnd() {
           // Without inertia there is no throw to snap: settle on the nearest panel here.
           if (moving) return;
           gsap.set(proxy, { x: Math.round(Number(gsap.getProperty(proxy, "x")) / pxPerStep) * pxPerStep });
           fromProxy();
+          settled();
         },
-        onClick: () => openRef.current?.click(),
+        // A click (no drag) on the front screen opens it; a click on a side screen turns the ring to it.
+        onClick(e: PointerEvent) {
+          const target = e.target as Node;
+          const i = panels.findIndex((p) => p.contains(target));
+          if (i < 0) return;
+          if (i === frontRef.current) {
+            openRef.current?.click();
+            return;
+          }
+          const n = panels.length;
+          const d = ((i - frontRef.current + n + n / 2) % n) - n / 2;
+          turnRef.current(d > 0 ? 1 : -1);
+        },
         cursor: "grab",
         activeCursor: "grabbing",
       });
       turnRef.current = (dir) => {
         const x = Math.round(Number(gsap.getProperty(proxy, "x")) / pxPerStep) * pxPerStep + dir * pxPerStep;
-        gsap.to(proxy, { x, duration: moving ? 0.8 : 0, ease: "power3.out", onUpdate: fromProxy, onComplete: fromProxy });
+        gsap.to(proxy, {
+          x,
+          duration: moving ? 0.8 : 0,
+          ease: "power3.out",
+          onUpdate: fromProxy,
+          onComplete: () => {
+            fromProxy();
+            settled();
+          },
+        });
       };
       const ro = new ResizeObserver(() => {
         layout();
@@ -188,15 +225,46 @@ export function SeeItWork(props: SectionProps) {
         <button type="button" className={styles.ringButton} onClick={() => turnRef.current(1)} aria-label="Next screen">
           →
         </button>
-        <p className={styles.ringNow} aria-live="polite">
+        <p className={styles.ringNow}>
           {current.title}: {current.note}.
         </p>
-        {demo ? (
-          <TryDemo ref={openRef as React.Ref<HTMLButtonElement>} className={styles.link} role={current.role} to={current.to}>
+        <span className="sr-only" aria-live="polite">
+          {announce}
+        </span>
+        {authed ? (
+          <button
+            ref={openRef as React.Ref<HTMLButtonElement>}
+            type="button"
+            className={styles.link}
+            aria-label={`Open ${current.title}`}
+            onClick={async () => {
+              let to: string = current.to;
+              if (to.includes("{project}")) {
+                const first = await api.projects.list().then((l) => l[0], () => undefined);
+                to = first ? to.replace("{project}", String(first.id)) : "/dashboard";
+              }
+              router.push(to);
+            }}
+          >
+            Open it →
+          </button>
+        ) : demo ? (
+          <TryDemo
+            ref={openRef as React.Ref<HTMLButtonElement>}
+            className={styles.link}
+            role={current.role}
+            to={current.to}
+            aria-label={`Open ${current.title} in the demo`}
+          >
             Open it in the demo →
           </TryDemo>
         ) : (
-          <Link ref={openRef as React.Ref<HTMLAnchorElement>} href="/login" className={styles.link}>
+          <Link
+            ref={openRef as React.Ref<HTMLAnchorElement>}
+            href={current.to.includes("{project}") ? "/login" : `/login?next=${encodeURIComponent(current.to)}`}
+            className={styles.link}
+            aria-label={`Sign in to open ${current.title}`}
+          >
             Sign in to open it →
           </Link>
         )}

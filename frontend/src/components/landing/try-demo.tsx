@@ -43,7 +43,8 @@ export function TryDemo({
           const user = await login(email, password);
           let next = to ?? homeFor(user.role);
           if (next.includes("{project}")) {
-            const [first] = await api.projects.list();
+            // Signed in already: if the project list fails, land on the home page, not back on /login.
+            const first = await api.projects.list().then((l) => l[0], () => undefined);
             next = first ? next.replace("{project}", String(first.id)) : homeFor(user.role);
           }
           router.push(next);
