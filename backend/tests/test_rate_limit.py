@@ -1,0 +1,97 @@
+"""Login and register limits live in the database, so they hold across Cloud Run instances."""
+
+from sqlmodel import Session, select
+
+from app.config import get_settings
+from app.db import engine
+from app.models import RateLimitBucket
+from app.services.rate_limit import hit
+
+
+def test_hit_counts_per_window_and_resets():
+    with Session(engine) as s:
+        # Fixed 60 s windows: now=1000 and now=1001 both fall in the window that starts at 960.
+        assert [hit(s, "t", "k", limit=3, window=60, now=1000) for _ in range(3)] == [None, None, None]
+        assert hit(s, "t", "k", limit=3, window=60, now=1001) == 19  # seconds until the window ends at 1020
+        assert hit(s, "t", "other", limit=3, window=60, now=1001) is None
+        assert hit(s, "t", "k", limit=3, window=60, now=1080) is None  # new window
+
+
+def test_keys_are_hmacd_not_raw():
+    with Session(engine) as s:
+        hit(s, "login-email", "alice@uni.edu", limit=5, window=60, now=0)
+        keys = s.exec(select(RateLimitBucket.key)).all()
+    assert keys and all("alice" not in k for k in keys)
+
+
+def test_two_engines_share_the_count(tmp_path):
+    """Two separate engines on one database (two instances) see one counter."""
+    from sqlmodel import SQLModel, create_engine
+
+    url = f"sqlite:///{tmp_path}/shared.db"
+    a, b = create_engine(url), create_engine(url)
+    SQLModel.metadata.create_all(a)
+    with Session(a) as sa, Session(b) as sb:
+        assert hit(sa, "t", "ip", limit=2, window=60, now=0) is None
+        assert hit(sb, "t", "ip", limit=2, window=60, now=0) is None
+        assert hit(sa, "t", "ip", limit=2, window=60, now=0) is not None
+
+
+def test_login_is_limited_per_email(client, student, monkeypatch):
+    monkeypatch.setattr(get_settings(), "auth_rate_limit_email", 3)
+    body = {"email": student.user.email, "password": "wrong-password"}
+    codes = [client.post("/api/auth/login", json=body).status_code for _ in range(4)]
+    assert codes == [401, 401, 401, 429]
+    res = client.post("/api/auth/login", json=body)
+    assert res.status_code == 429 and int(res.headers["retry-after"]) > 0
+
+
+def test_login_is_limited_per_ip(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "auth_rate_limit_ip", 2)
+    codes = [
+        client.post("/api/auth/login", json={"email": f"u{i}@x.edu", "password": "nope-nope"}).status_code
+        for i in range(3)
+    ]
+    assert codes == [401, 401, 429]
+
+
+def test_register_is_limited_per_ip(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "register_rate_limit_ip", 1)
+    first = client.post(
+        "/api/auth/register", json={"email": "r1@x.edu", "name": "R", "password": "password123"}
+    )
+    second = client.post(
+        "/api/auth/register", json={"email": "r2@x.edu", "name": "R", "password": "password123"}
+    )
+    assert (first.status_code, second.status_code) == (201, 429)
+
+
+def test_register_has_a_daily_cap_per_ip(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "register_rate_limit_ip", 100)
+    monkeypatch.setattr(get_settings(), "register_rate_limit_ip_day", 2)
+    codes = [
+        client.post(
+            "/api/auth/register", json={"email": f"d{i}@x.edu", "name": "D", "password": "password123"}
+        ).status_code
+        for i in range(3)
+    ]
+    assert codes == [201, 201, 429]
+
+
+def test_agent_runs_are_limited_per_ip_across_accounts(client, make_user, make_project, monkeypatch):
+    """Many throwaway accounts from one address cannot multiply the per-user run cap (protects the API
+    key)."""
+    monkeypatch.setattr(get_settings(), "agent_run_rate_limit_ip", 2)
+    codes = []
+    for i in range(3):
+        actor = make_user(f"spam{i}@x.edu")
+        project = make_project(actor)
+        res = client.post(f"/api/projects/{project.id}/checkin", headers=actor.headers)
+        codes.append(res.status_code)
+    assert codes[:2] != [429, 429] and codes[2] == 429
+
+
+def test_agent_ip_limit_ignores_reads(client, student, project, monkeypatch):
+    monkeypatch.setattr(get_settings(), "agent_run_rate_limit_ip", 1)
+    for _ in range(3):
+        assert client.get(f"/api/projects/{project.id}/chat", headers=student.headers).status_code == 200

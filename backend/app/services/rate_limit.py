@@ -1,0 +1,113 @@
+"""A rate limiter shared by every API instance, backed by one database table.
+
+Cloud Run may run up to 3 copies of the API. An in-memory counter would give an attacker 3x the attempts (and
+reset on every cold start), so the counter lives in Postgres. One atomic statement per attempt:
+
+    INSERT ... ON CONFLICT (key) DO UPDATE
+        SET count = CASE WHEN window_start = <this window> THEN count + 1 ELSE 1 END,
+            window_start = <this window>
+    RETURNING count
+
+Two instances counting at the same moment both go through the row lock, so neither count is lost. Windows are
+fixed (aligned to multiples of ``window`` seconds), which is simple and good enough for brute-force and abuse
+limits.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import random
+import time
+
+from fastapi import HTTPException, Request, status
+from sqlalchemy import case, delete
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlmodel import Session
+
+from app.config import get_settings
+from app.edge import client_ip_from_scope
+from app.models import RateLimitBucket
+
+HOUR = 3600
+DAY = 86400
+_table = RateLimitBucket.__table__
+
+
+def _key(bucket: str, ident: str) -> str:
+    secret = get_settings().jwt_secret.encode()
+    return hmac.new(secret, f"{bucket}\x00{ident}".encode(), hashlib.sha256).hexdigest()
+
+
+def hit(
+    session: Session, bucket: str, ident: str, *, limit: int, window: int, now: float | None = None
+) -> int | None:
+    """Count one attempt. Returns None when it is allowed, else the seconds until the window ends."""
+    if limit <= 0:
+        return None
+    moment = int(time.time() if now is None else now)
+    start = moment - moment % window
+    insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
+    stmt = (
+        insert(_table)
+        .values(key=_key(bucket, ident), window_start=start, count=1)
+        .on_conflict_do_update(
+            index_elements=[_table.c.key],
+            set_={
+                "count": case((_table.c.window_start == start, _table.c.count + 1), else_=1),
+                "window_start": start,
+            },
+        )
+        .returning(_table.c.count)
+    )
+    count = session.execute(stmt).scalar_one()
+    if random.random() < 0.01:  # occasional cleanup of windows that ended over a day ago
+        session.execute(delete(_table).where(_table.c.window_start < moment - 2 * DAY))
+    session.commit()
+    if count <= limit:
+        return None
+    return max(1, start + window - moment)
+
+
+def too_many(retry_after: int) -> HTTPException:
+    return HTTPException(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "Too many attempts. Please wait and try again.",
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+def enforce(session: Session, checks: list[tuple[str, str, int, int]]) -> None:
+    """Count each (bucket, identifier, limit, window) in order; raise 429 on the first that is over its
+    limit."""
+    for bucket, ident, limit, window in checks:
+        retry = hit(session, bucket, ident, limit=limit, window=window)
+        if retry is not None:
+            raise too_many(retry)
+
+
+def client_ip(request: Request) -> str:
+    return client_ip_from_scope(request.scope)
+
+
+# Agent-run endpoints (they spend the Claude API key). Counted per IP across all accounts, so throwaway
+# accounts cannot multiply the per-user hourly cap. Matched on the route template, POST only.
+AGENT_RUN_ROUTES = frozenset(
+    {
+        "/api/projects/{project_id}/chat",
+        "/api/projects/{project_id}/agents/{agent}/run",
+        "/api/projects/{project_id}/submissions/{submission_id}/review",
+        "/api/projects/{project_id}/checkin",
+    }
+)
+
+
+def limit_agent_runs_by_ip(request: Request) -> None:
+    """Router-level dependency for the agents router (see app/main.py)."""
+    if request.method != "POST" or getattr(request.scope.get("route"), "path", "") not in AGENT_RUN_ROUTES:
+        return
+    from app.db import engine
+
+    with Session(engine) as session:
+        enforce(session, [("agent-run-ip", client_ip(request), get_settings().agent_run_rate_limit_ip, HOUR)])
