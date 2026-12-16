@@ -80,7 +80,7 @@ export function ProposalCard({
                 <Check /> Accept
               </Button>
               <Button size="xs" variant="outline" asChild>
-                <Link href={`/projects/${projectId}/${tab}?proposal=${proposalId}`}>
+                <Link prefetch={false} href={`/projects/${projectId}/${tab}?proposal=${proposalId}`}>
                   <PencilLine /> Review &amp; edit
                 </Link>
               </Button>

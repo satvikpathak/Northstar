@@ -26,7 +26,7 @@ export function ProjectTabs({ projectId, badges }: { projectId: string; badges?:
         const Icon = t.icon;
         const count = badges?.[t.seg || "overview"];
         return (
-          <Link
+          <Link prefetch={false}
             key={t.seg}
             href={href}
             aria-current={active ? "page" : undefined}

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
+import { Suspense } from "react";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { Providers } from "@/components/providers";
+import { RouteProgress } from "@/components/route-progress";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,6 +27,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="min-h-dvh font-sans">
+        <Suspense fallback={null}>
+          <RouteProgress />
+        </Suspense>
         <Providers nonce={nonce}>{children}</Providers>
       </body>
     </html>
