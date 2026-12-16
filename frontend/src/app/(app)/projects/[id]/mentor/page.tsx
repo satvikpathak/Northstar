@@ -188,7 +188,7 @@ export default function MentorPage() {
   const panel = <TracePanel selected={selected} turns={turns} projectId={id} live={{ root: stream.root, streaming: stream.isStreaming, turnId: liveTurnId }} />;
 
   return (
-    <div className="-my-6 flex h-[calc(100dvh-12.5rem)] min-h-[520px] gap-4 py-4 lg:h-[calc(100dvh-11rem)]">
+    <div className="-my-6 flex h-[calc(100dvh-12.5rem)] min-h-[520px] gap-4 py-4 lg:h-[calc(100dvh-15rem)]">
       <section className="flex min-w-0 flex-1 flex-col" aria-label="Mentor chat">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
