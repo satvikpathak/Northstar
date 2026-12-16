@@ -10,29 +10,18 @@ Example:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import numpy as np
 
 from common import sha256_file
 
-
-def save_hashed_vocabulary(terms: list[str], out: Path) -> None:
-    """vocabulary_hash.npy (sorted 64-bit BLAKE2b hashes of the terms) + vocabulary_ids.npy (column of each):
-    the server looks terms up by binary search instead of holding a 200,000-string dict in RAM. Same hash as
-    term_hash in backend/app/trained_models/tfidf.py."""
-    hashes = np.array(
-        [int.from_bytes(hashlib.blake2b(t.encode("utf-8"), digest_size=8).digest(), "little") for t in terms],
-        dtype=np.uint64,
-    )
-    if len(np.unique(hashes)) != len(hashes):
-        raise ValueError("two vocabulary terms share a hash")
-    order = np.argsort(hashes)
-    np.save(out / "vocabulary_hash.npy", hashes[order])
-    np.save(out / "vocabulary_ids.npy", order.astype(np.int32))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+# the server's own hashing, so export and serving can never disagree
+from app.trained_models.tfidf import save_hashed_vocabulary  # noqa: E402
 
 
 def export_wide_deep(run: Path, out: Path, head: dict) -> None:
@@ -132,6 +121,7 @@ def main() -> None:
     head = json.loads((run / "head.json").read_text())
     head["run_dir"] = run.as_posix()
     for stale in (
+        "export_check.json",  # rewritten by verify_export.py after the export
         "model.onnx",
         "wide_int8.npy",
         "wide_scale.npy",

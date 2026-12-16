@@ -303,6 +303,7 @@ TFIDF_SETTINGS = {
     "ngram_range": [1, 2],
     "sublinear_tf": True,
     "norm": "l2",
+    "smooth_idf": True,
 }
 
 
@@ -343,6 +344,29 @@ def test_tfidf_matches_the_definition(tmp_path):
     assert got == pytest.approx({k: v / norm for k, v in raw.items()})
     ids, values = words.vector("nothing known here")
     assert len(ids) == 0 and len(values) == 0
+
+
+def test_tfidf_refuses_settings_and_files_it_does_not_implement(tmp_path):
+    folder = tmp_path / "m"
+    make_head(folder, ["a", "b"])
+    add_wide(folder, 2)
+    (folder / "settings.json").write_text(json.dumps({**TFIDF_SETTINGS, "norm": "l1"}))
+    with pytest.raises(ValueError, match="norm"):
+        TfidfWords(folder)
+    (folder / "settings.json").write_text(json.dumps(TFIDF_SETTINGS))
+    hashes = np.load(folder / "vocabulary_hash.npy")
+    np.save(folder / "vocabulary_hash.npy", hashes[::-1].copy())
+    with pytest.raises(ValueError, match="sorted"):
+        TfidfWords(folder)
+
+
+def test_wide_weights_must_fit_the_vocabulary(tmp_path):
+    folder = tmp_path / "m"
+    make_head(folder, ["a", "b"])
+    add_wide(folder, 2)
+    np.save(folder / "wide_int8.npy", np.zeros((len(VOCAB) + 1, 2), dtype=np.int8))
+    with pytest.raises(ValueError, match="do not fit"):
+        TrainedHead(folder)
 
 
 def test_wide_deep_adds_word_weights_to_the_mlp(tmp_path):
