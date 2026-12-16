@@ -24,6 +24,9 @@ Tests: `docker compose run --rm api pytest -q`
   particle engine in `frontend/src/features/particles/` is our own WebGL2 implementation.
 - The direction-aware cube cards in the How it works section follow Noel Delgado's "Direction Aware 3D Cube Animation"
   technique (CodePen, MIT), written from scratch for React in `frontend/src/components/landing/sections/cube-card.tsx`.
+- The screenshot ring in the See it work section follows the GSAP 3D carousel pattern (drag with inertia,
+  snapping to a panel), built on [GSAP](https://gsap.com) with Draggable and InertiaPlugin, installed from npm under the GSAP
+  standard licence and bundled with the app (no CDN). The screenshots are our own, taken from the app on demo data.
 - Wordmark type: [Unbounded](https://github.com/googlefonts/unbounded) ExtraBold by The Unbounded Project Authors, SIL Open Font License 1.1, self-hosted
   from `frontend/src/fonts/` as a Latin subset of the 800 instance (licence text in `frontend/src/fonts/OFL-Unbounded.txt`).
 - Interface and heading type: [Funnel Display](https://github.com/Dicotype/Funnel) by Dicotype (NORD ID, Kristian Möller),

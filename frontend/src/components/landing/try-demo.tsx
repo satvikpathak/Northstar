@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { api } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
 import { demoCredentials, useDemoMode } from "@/lib/demo";
 
@@ -9,7 +10,20 @@ import { demoCredentials, useDemoMode } from "@/lib/demo";
  * One-click sign-in to the seeded student demo account. Rendered only while the API reports demo mode
  * (SEED_DEMO on, not production); the credentials are never shown on the page.
  */
-export function TryDemo({ className, children = "Try the demo" }: { className?: string; children?: React.ReactNode }) {
+export function TryDemo({
+  className,
+  children = "Try the demo",
+  role = "student",
+  to,
+  ...rest
+}: {
+  className?: string;
+  children?: React.ReactNode;
+  role?: "student" | "faculty";
+  /** Page to open after signing in; "{project}" stands for the demo team's first project. Default: the role's home. */
+  to?: string;
+  ref?: React.Ref<HTMLButtonElement>;
+} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "type" | "className" | "children" | "role">) {
   const demo = useDemoMode();
   const { login } = useAuth();
   const router = useRouter();
@@ -17,6 +31,7 @@ export function TryDemo({ className, children = "Try the demo" }: { className?: 
   if (!demo) return null;
   return (
     <button
+      {...rest}
       type="button"
       className={className}
       disabled={pending}
@@ -24,9 +39,14 @@ export function TryDemo({ className, children = "Try the demo" }: { className?: 
       onClick={async () => {
         setPending(true);
         try {
-          const { email, password } = demoCredentials("student");
+          const { email, password } = demoCredentials(role);
           const user = await login(email, password);
-          router.push(homeFor(user.role));
+          let next = to ?? homeFor(user.role);
+          if (next.includes("{project}")) {
+            const [first] = await api.projects.list();
+            next = first ? next.replace("{project}", String(first.id)) : homeFor(user.role);
+          }
+          router.push(next);
         } catch {
           setPending(false);
           router.push("/login");

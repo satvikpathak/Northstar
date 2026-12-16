@@ -21,7 +21,7 @@ function edgeOf(el: HTMLElement, x: number, y: number): Dir {
   return DIRS[Math.round(Math.atan2(dy, dx) / (Math.PI / 2) + 5) % 4];
 }
 
-export function CubeCard({ front, back, ink = false }: { front: React.ReactNode; back: React.ReactNode; ink?: boolean }) {
+export function CubeCard({ label, front, back, ink = false }: { label: string; front: React.ReactNode; back: React.ReactNode; ink?: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [state, setState] = React.useState<{ s: "in" | "out"; d: Dir } | null>(null);
 
@@ -42,6 +42,8 @@ export function CubeCard({ front, back, ink = false }: { front: React.ReactNode;
       data-state={state?.s}
       data-dir={state?.d}
       tabIndex={0}
+      role="group"
+      aria-label={label}
       onPointerEnter={(e) => e.pointerType === "mouse" && roll("in", edgeOf(e.currentTarget, e.clientX, e.clientY))}
       onPointerLeave={(e) => e.pointerType === "mouse" && roll("out", edgeOf(e.currentTarget, e.clientX, e.clientY))}
       onPointerUp={(e) => e.pointerType !== "mouse" && roll(state?.s === "in" ? "out" : "in", "bottom")}
