@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from pathlib import Path
 
+from sqlalchemy import text
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -43,10 +44,24 @@ def _make_engine(url: str):
 engine = _make_engine(_settings.database_url)
 
 
+# Any fixed number: every instance asks Postgres for the same lock while it creates the schema.
+_SCHEMA_LOCK_KEY = 7_201_812_026
+
+
 def init_db() -> None:
     from app import models  # noqa: F401  (register tables)
 
-    SQLModel.metadata.create_all(engine)
+    if engine.dialect.name != "postgresql":
+        SQLModel.metadata.create_all(engine)
+        return
+    # Several Cloud Run instances can start at the same moment against an empty database; without a lock
+    # they all run CREATE TYPE/TABLE and all but one crash. A transaction-scoped advisory lock serialises
+    # them (and works through Neon's PgBouncer in transaction mode, unlike a session lock). Postgres DDL is
+    # transactional, so the schema appears all at once when the first instance commits; the others then find
+    # it and create nothing.
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _SCHEMA_LOCK_KEY})
+        SQLModel.metadata.create_all(conn)
 
 
 def get_session() -> Iterator[Session]:
