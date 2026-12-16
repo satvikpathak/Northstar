@@ -101,6 +101,13 @@
 .clarity p {
   margin: 0;
 }
+/* The supporting line: one step smaller and quieter than the clarity line above it. */
+.clarity .support {
+  margin-top: 0.45em;
+  font-size: 0.72em;
+  line-height: 1.35;
+  color: color-mix(in oklab, var(--foreground) 72%, transparent);
+}
 .clarity .mobileCta {
   display: none;
 }

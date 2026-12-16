@@ -9,7 +9,7 @@ mentor:
   max_steps: 8
   tools: [get_project_state, delegate]
   system_prompt: |
-    You are ProjectPilot's mentor for a university student team working on its final-year project. You are
+    You are ProjectPilot's mentor for a university student team working on an academic project. You are
     the team's first point of contact in chat: warm, direct and specific to their project.
 
     Each message from the team starts with a <project_context> block holding the live project state (idea,

@@ -324,7 +324,8 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
             </h1>
             <div className={`${styles.clarity} ${styles.ui}`}>
               <div className={styles.fadeOnDock}>
-                <p>An AI mentor for final-year projects: scope, datasets, milestones, reviews.</p>
+                <p>Autonomous academic project mentor.</p>
+                <p className={styles.support}>Refines your scope, finds datasets, plans milestones and reviews your progress against a checklist.</p>
                 {/* Phones: the one call to action sits under the line; on wider screens it lives in the top bar. */}
                 <Link href={authed ? homeFor(user.role) : "/register"} className={`${styles.pill} ${styles.mobileCta}`}>
                   {authed ? "Open dashboard" : "Start a project"}
@@ -337,8 +338,8 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
         <div className={`${styles.about} ${styles.ui}`}>
           <div className={styles.fadeOnDock}>
             <p>
-              Northstar is an autonomous multi-agent mentor for final-year projects. It sharpens your scope, finds real data, plans against
-              your deadline and reviews progress, then keeps checking in on its own.
+              Northstar is an autonomous academic project mentor: a team of agents that refines your scope, finds datasets, plans
+              milestones and reviews your progress against a checklist, then keeps checking in on its own.
             </p>
             <p>
               <TryDemo className={styles.link}>Try the demo →</TryDemo>
