@@ -47,7 +47,8 @@ request the safety classifiers decline is re-run on the recommended fallback mod
 has no server-side fallback and uses `client.messages.stream`. If the API rejects the fallback parameter with
 a 400, the request is sent once more without it and a warning is logged.
 
-1. Build the request from the agent's config: system prompt (cached), tools (strict schemas), project context.
+1. Build the request from the agent's config: system prompt and tools (strict schemas) with a cache breakpoint, plus
+   top-level automatic caching so each turn of the tool loop reads the earlier turns from the cache; project context.
 2. Stream the response. Thinking summaries, text deltas and tool calls are emitted as SSE events and stored as
    `agent_step` rows.
 3. Run each tool call. Tools marked `requires_approval` (`propose_scope`, `propose_plan`) do not write final
@@ -64,20 +65,21 @@ heartbeat instead.
 
 ### SSE event contract (`GET /api/runs/{run_id}/events`, also streamed from `POST /api/projects/{id}/chat`)
 
-Each event is `event: <type>` + `data: <json>`.
+Each event is `event: <type>` + `data: <json>`. Every `data` also carries `agent` and `run_id`, so a delegated
+specialist's events can be told apart from the mentor's in the same stream.
 
 | type | data |
 |---|---|
-| `run_started` | `{run_id, agent, model}` |
+| `run_started` | `{run_id, agent, model, parent_run_id}` (+ `review_id` on a review stream) |
 | `thinking` | `{text}` (summarised reasoning) |
 | `text` | `{delta}` |
 | `tool_call` | `{step_id, tool, input}` |
 | `tool_result` | `{step_id, tool, ok, summary, output}` |
 | `delegate` | `{to_agent, task, child_run_id}` |
 | `proposal` | `{proposal_id, kind, title}` |
-| `usage` | `{input_tokens, output_tokens, cost_usd}` |
+| `usage` | `{input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd}` (run totals so far; `input_tokens` counts only uncached input) |
 | `fallback` | `{from_model, to_model, category, sticky}` (a refusal moved the turn to a fallback model; `sticky` when the API routed it there directly because an earlier turn fell back) |
-| `run_finished` | `{run_id, status, final_text}` |
+| `run_finished` | `{run_id, status, final_text, error}` |
 | `error` | `{message}` |
 
 ## Data model (`backend/app/models.py`)
