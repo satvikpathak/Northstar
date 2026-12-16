@@ -1,0 +1,5 @@
+# Weights live in training/artifacts/ (committed when small) or on a release; per-run copies stay local.
+*.pt
+*.safetensors
+*.onnx
+*.npy

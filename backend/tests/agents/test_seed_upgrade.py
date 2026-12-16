@@ -63,3 +63,29 @@ def test_current_defaults_are_not_touched(session):
     before = {c.key: c.updated_at for c in session.exec(select(AgentConfig))}
     ensure_agent_configs(session)
     assert {c.key: c.updated_at for c in session.exec(select(AgentConfig))} == before
+
+
+def test_main_2d9a6aa_defaults_get_classify_project(session):
+    """A database seeded with main 2d9a6aa (ML layer, before the trained models) gets classify_project."""
+    old = yaml.safe_load(
+        (Path(__file__).parent / "seed_fixtures" / "agents_main_2d9a6aa.yaml").read_text(encoding="utf-8")
+    )
+    for key, seed in old.items():
+        session.add(_apply(AgentConfig(key=key, name=seed["name"], system_prompt=""), seed))
+    session.commit()
+    ensure_agent_configs(session)
+    for key in ("scope", "datasets"):
+        config = session.get(AgentConfig, key)
+        session.refresh(config)
+        assert "classify_project" in config.tools
+        assert config.system_prompt == load_seed_agents()[key]["system_prompt"].strip()
+    reviewer = session.get(AgentConfig, "reviewer")
+    assert "find_evidence" in reviewer.tools
+
+
+def test_every_seeded_tool_is_registered():
+    from app.agents.tools.registry import all_tools
+
+    names = set(all_tools())
+    for key, seed in load_seed_agents().items():
+        assert set(seed["tools"]) <= names, key

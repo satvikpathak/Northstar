@@ -2,8 +2,11 @@
 #
 # ProjectPilot API image (FastAPI). Production runs it on Render (render.yaml, docs/DEPLOYMENT.md).
 #
-#   docker build -t projectpilot-api backend                 # production image
-#   docker build --build-arg DEV=1 -t projectpilot-api:dev backend   # + pytest/ruff, for the test commands
+# The build context is the repository root (the image also needs training/artifacts); .dockerignore at the root
+# lets only backend/ and the trained models' small weight files in.
+#
+#   docker build -f backend/Dockerfile -t projectpilot-api .                            # production image
+#   docker build -f backend/Dockerfile --build-arg DEV=1 -t projectpilot-api:dev .      # + pytest/ruff
 #
 # Two stages: "build" installs the Python packages into a virtualenv and downloads the embedding model; "runtime"
 # copies only those, so compilers, pip caches and build files never reach production. The runtime runs as an
@@ -17,16 +20,14 @@ FROM ${PYTHON_IMAGE} AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1 PATH=/opt/venv/bin:$PATH
 RUN python -m venv /opt/venv
 WORKDIR /src
-COPY requirements.txt requirements-dev.txt ./
+COPY backend/requirements.txt backend/requirements-dev.txt ./
 ARG DEV=0
 RUN pip install -r "$( [ "$DEV" = "1" ] && echo requirements-dev.txt || echo requirements.txt )"
 # Bake the open-source embedding model (backend/app/ml, BAAI/bge-small-en-v1.5, MIT) into the image, so a cold
-# start never downloads ~190 MB from Hugging Face. Skipped when fastembed is not in requirements.txt.
+# start never downloads ~190 MB from Hugging Face. A failed download fails the build (no silent fallback).
 ARG ML_EMBED_MODEL=BAAI/bge-small-en-v1.5
 RUN mkdir -p /opt/models \
- && if python -c "import fastembed" 2>/dev/null; then \
-      python -c "import sys; from fastembed import TextEmbedding; TextEmbedding(sys.argv[1], cache_dir='/opt/models')" "$ML_EMBED_MODEL"; \
-    fi \
+ && python -c "import sys; from fastembed import TextEmbedding; TextEmbedding(sys.argv[1], cache_dir='/opt/models')" "$ML_EMBED_MODEL" \
  && chmod -R a+rX /opt/models
 
 # ---- runtime ---------------------------------------------------------------------------------------------------
@@ -38,6 +39,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     ML_EMBED_MODEL=${ML_EMBED_MODEL} \
     ML_EMBED_CACHE_DIR=/opt/models \
     HF_HUB_OFFLINE=1 \
+    TRAINED_MODELS_DIR=/opt/trained \
+    TRAINED_MODELS_EMBED_CACHE_DIR=/opt/models \
     PORT=8080
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
@@ -47,7 +50,10 @@ COPY --from=build /opt/venv /opt/venv
 COPY --from=build /opt/models /opt/models
 WORKDIR /app
 # Code is owned by root and read-only for the app user; only ./data (local uploads, SQLite in development) is writable.
-COPY app ./app
+COPY backend/app ./app
+# ProjectPilot's own trained models (research-area classifier, dataset task-type predictor): head.json,
+# model.safetensors and summary.json per model, about 5.4 MB together (the ONNX copies are left out by .dockerignore).
+COPY training/artifacts/ /opt/trained/
 RUN mkdir -p /app/data && chown app:app /app/data
 USER app
 EXPOSE 8080

@@ -59,7 +59,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           </NavLink>
         )}
         <NavLink href="/evals" icon={FlaskConical} active={pathname.startsWith("/evals")} onNavigate={onNavigate}>
-          ML evaluation
+          ML evaluation and trained models
         </NavLink>
         {isStaff && (
           <NavLink href="/admin/agents" icon={Settings2} active={pathname.startsWith("/admin")} onNavigate={onNavigate}>

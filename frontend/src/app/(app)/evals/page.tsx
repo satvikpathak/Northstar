@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, PageHeader } from "@/components/states";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ModelsSection } from "@/components/trained/models-section";
 import { useEvals, type EvalResults, type EvidenceConfig, type MlParameter } from "@/lib/ml";
 
 const METHOD_LABELS: Record<string, string> = {
@@ -286,6 +287,10 @@ export default function EvalsPage() {
           <ParametersCard params={q.data.parameters} />
         </div>
       )}
+      <section id="models" className="mt-10 grid gap-4 scroll-mt-20">
+        <h2 className="text-lg font-semibold tracking-tight">Models we trained</h2>
+        <ModelsSection />
+      </section>
     </div>
   );
 }
