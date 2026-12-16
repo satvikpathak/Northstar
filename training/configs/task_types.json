@@ -2,10 +2,12 @@
   "name": "task_types",
   "data_dir": "/data/processed/hf_tasks",
   "embeddings_dir": "/data/emb/hf_tasks",
-  "hidden_sizes": [512, 256],
-  "dropout": 0.3,
+  "hidden_sizes": [
+    2048
+  ],
+  "dropout": 0.5,
   "learning_rate": 0.002,
-  "weight_decay": 0.0001,
+  "weight_decay": 0.05,
   "batch_size": 256,
   "epochs": 60,
   "warmup_epochs": 1.0,
