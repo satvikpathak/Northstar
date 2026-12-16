@@ -1,6 +1,6 @@
 services:
   api:
-    build: { context: ./backend, args: { DEV: "1" } }
+    build: { context: ., dockerfile: backend/Dockerfile, args: { DEV: "1" } }
     env_file: [.env]
     environment:
       DATABASE_URL: postgresql://pilot:pilot@db:5432/projectpilot

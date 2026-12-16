@@ -1,0 +1,10 @@
+# Build context of backend/Dockerfile is the repository root: let in only what the API image needs.
+*
+!backend/requirements.txt
+!backend/requirements-dev.txt
+!backend/app/
+!training/artifacts/*/head.json
+!training/artifacts/*/model.safetensors
+!training/artifacts/*/summary.json
+**/__pycache__/
+**/*.pyc

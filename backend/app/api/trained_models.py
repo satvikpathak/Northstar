@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from app.api.deps import CurrentUser
+from app.schemas import StrictModel
 from app.trained_models.service import get_trained_models
 
 router = APIRouter(prefix="/api/ml", tags=["trained-models"])
@@ -14,7 +15,7 @@ READABLE = {"research_area": "research-area", "task_types": "task-type"}
 MAX_CHARS = 8000  # far more than the 512 tokens the encoder reads
 
 
-class ClassifyIn(BaseModel):
+class ClassifyIn(StrictModel):
     text: str = Field(min_length=3, max_length=50_000)  # cut to MAX_CHARS before encoding
     top_k: int = Field(default=5, ge=1, le=20)
 

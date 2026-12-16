@@ -158,7 +158,7 @@ A refused start fails the Render deploy, and the previous version keeps serving.
 10. **First admin account** (self-registration can never create one). On your machine, with Docker and the
     repository checked out:
     ```sh
-    docker build -t northstar-api backend
+    docker build -f backend/Dockerfile -t northstar-api .
     docker run -it --rm -e DATABASE_URL='<the Neon pooled URL>' northstar-api \
       python -m app.cli create-user --email you@example.edu --name "Your Name" --role admin
     ```
@@ -205,10 +205,15 @@ A refused start fails the Render deploy, and the previous version keeps serving.
 5. Then the zone's free WAF settings apply (docs/SECURITY.md, "Cloudflare settings"); they do not apply to
    `workers.dev`.
 
+**Trained models in the API image.** `render.yaml` builds `backend/Dockerfile` with the repository root as the
+Docker context, so the image copies the trained models (`training/artifacts/*/head.json`, `model.safetensors`,
+`summary.json`, about 5.4 MB) to `/opt/trained` (`TRAINED_MODELS_DIR`). The root `.dockerignore` keeps everything
+else (frontend, edge, training data and notebooks) out of the context. No download or extra secret is needed.
+
 ## 10. Local stack (as production)
 
 ```sh
-docker build -t projectpilot-api backend          # the production API image
+docker build -f backend/Dockerfile -t projectpilot-api .   # the production API image (context: repo root)
 cd frontend && npm ci && npm run cf:build         # the web Worker (OpenNext)
 cd ../edge && npm ci && bash scripts/collect-assets.sh ../frontend
 ```
