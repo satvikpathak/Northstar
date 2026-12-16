@@ -1,5 +1,7 @@
 "use client";
 
+/** Admin section layout: faculty and admin only (RoleGate), with the Admin heading and the tabs between pages. */
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, Bot, ListChecks } from "lucide-react";

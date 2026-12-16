@@ -1,5 +1,7 @@
 "use client";
 
+/** Card for a scope or plan proposal shown in a trace, with accept and reject (useProposalDecision). */
+
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarRange, Check, PencilLine, Target, X } from "lucide-react";

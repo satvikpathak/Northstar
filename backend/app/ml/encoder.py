@@ -2,6 +2,10 @@
 
 ``get_encoder()`` returns a process-wide singleton; the model loads on first use. Vectors are float32 and
 L2-normalised, so cosine similarity is a dot product.
+
+Called by: every app.ml module that embeds text, app.agents.tools.evidence, app.trained_models.service (shared
+    encoder), app.api.insights.
+Calls: fastembed (ONNX), app.ml.settings.
 """
 
 from __future__ import annotations

@@ -1,5 +1,7 @@
 "use client";
 
+/** Scope tab: current scope document, editor, version history, Scope Refiner proposals and the novelty card. */
+
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

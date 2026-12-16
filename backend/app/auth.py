@@ -1,4 +1,9 @@
-"""Password hashing, JWT tokens and the request dependencies every router uses."""
+"""Password hashing, JWT tokens and the request dependencies every router uses.
+
+Called by: app.api.deps (current user), app.api.auth, app.api.account, app.api.agents_routes,
+    app.api.submissions, app.cli, app.seeds.demo.
+Calls: app.config (JWT secret, expiry), app.db, app.models.
+"""
 
 from datetime import UTC, datetime, timedelta
 

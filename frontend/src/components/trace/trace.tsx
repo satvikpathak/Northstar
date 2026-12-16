@@ -1,5 +1,7 @@
 "use client";
 
+/** Renders an agent run's trace tree: thinking, tool calls, nested delegations, proposals and text. */
+
 import * as React from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRightLeft, Brain, Check, ChevronRight, CornerDownRight, ExternalLink, LoaderCircle, Wrench, X } from "lucide-react";

@@ -2,6 +2,9 @@
 
 Uses the non-negative IDF variant log(1 + (N - n + 0.5) / (n + 0.5)) so a term that appears in most
 documents of a small candidate set still scores >= 0.
+
+Called by: app.ml.evidence and app.ml.rerank.
+Calls: nothing in the app (pure Python).
 """
 
 from __future__ import annotations

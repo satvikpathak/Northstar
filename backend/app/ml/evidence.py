@@ -1,4 +1,8 @@
-"""Semantic evidence retrieval over a submission's chunks (hybrid: embeddings + BM25)."""
+"""Semantic evidence retrieval over a submission's chunks (hybrid: embeddings + BM25).
+
+Called by: app.agents.tools.evidence (find_evidence), app.ml.refresh (indexing), app.ml.prior.
+Calls: app.ml.chunking, app.ml.encoder, app.ml.bm25, app.ml.store, app.ml.settings.
+"""
 
 from __future__ import annotations
 
@@ -25,7 +29,9 @@ class IndexedChunks:
 
 
 def build_index(chunks: list[Chunk], matrix: np.ndarray) -> IndexedChunks:
-    return IndexedChunks(chunks, matrix, BM25([tokenize(c.text) for c in chunks]))
+    settings = get_ml_settings()
+    bm25 = BM25([tokenize(c.text) for c in chunks], k1=settings.bm25_k1, b=settings.bm25_b)
+    return IndexedChunks(chunks, matrix, bm25)
 
 
 def index_submission(
@@ -88,6 +94,7 @@ def search(
     encoder = encoder or get_encoder()
     w = settings.evidence_w_semantic if w_semantic is None else w_semantic
     sims = index.matrix @ encoder.encode([query])[0] if w > 0 else np.zeros(len(index.chunks))
+    # BM25 is unbounded; dividing by the best score puts it in [0, 1] so it can be mixed with the cosine.
     lexical = normalise(index.bm25.scores(tokenize(query))) if w < 1 else [0.0] * len(index.chunks)
     scores = [w * float(sims[i]) + (1 - w) * lexical[i] for i in range(len(index.chunks))]
     ranked = sorted(range(len(scores)), key=lambda i: (-scores[i], i))

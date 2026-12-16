@@ -1,3 +1,5 @@
+/** Server-sent events: raw text chunks -> events -> typed AgentEvents (used by api.stream). */
+
 import type { AgentEvent } from "./types";
 
 export interface RawSSEEvent {

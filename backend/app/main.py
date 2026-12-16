@@ -1,4 +1,9 @@
-"""FastAPI application entry point."""
+"""FastAPI application entry point.
+
+Called by: uvicorn (app.main:app) and the Dockerfile CMD; tests through TestClient.
+Calls: app.config, app.db, every router in app.api, app.agents (tool registry, seeds), app.ml.warmup,
+    app.services.scheduler.
+"""
 
 import asyncio
 import logging

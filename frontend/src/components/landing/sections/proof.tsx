@@ -1,5 +1,7 @@
 "use client";
 
+/** Landing Proof section: live numbers from GET /api/public/stats over the dot field. */
+
 import { usePublicStats } from "@/lib/public";
 import type { PublicStats } from "@/lib/api";
 import { DotField } from "./dot-field";

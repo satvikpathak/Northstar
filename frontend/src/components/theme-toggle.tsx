@@ -1,5 +1,7 @@
 "use client";
 
+/** Light / dark theme switch button (next-themes). */
+
 import * as React from "react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";

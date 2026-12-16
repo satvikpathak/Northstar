@@ -1,5 +1,7 @@
 "use client";
 
+/** Faculty panel: pairs of projects that look alike (useSimilarProjects). */
+
 import Link from "next/link";
 import { Copy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

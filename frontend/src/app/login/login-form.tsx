@@ -1,5 +1,7 @@
 "use client";
 
+/** Login form: signs in with useAuth().login, then opens ?next= or the role's home; lists the demo accounts when the API runs in demo mode. */
+
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";

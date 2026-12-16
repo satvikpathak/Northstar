@@ -1,5 +1,9 @@
 """Reviewer tool backed by the local ML layer: semantic evidence retrieval over the submission, and the
-checklist pre-classifier priors that get_checklist and assess_item attach to each item."""
+checklist pre-classifier priors that get_checklist and assess_item attach to each item.
+
+Called by: the reviewer agent (tool find_evidence); app.agents.tools.review and .project (checklist priors).
+Calls: app.ml.evidence (search), app.ml.prior, app.ml.encoder, app.ml.settings.
+"""
 
 from __future__ import annotations
 
@@ -24,8 +28,8 @@ MODEL_LOADING = "The embedding model is still loading"
 
 log = logging.getLogger(__name__)
 
-MAX_TOP_K = 8
-MAX_CHUNK_CHARS = 2400
+# The passage cap and the characters shown per passage are ml_evidence_max_top_k / ml_evidence_max_chunk_chars
+# in app/config.py.
 
 
 def _submission(ctx: ToolContext) -> Submission:
@@ -121,7 +125,10 @@ async def priors_for(ctx: ToolContext, checklist: Checklist) -> dict[str, dict[s
     obj(
         {
             "query": string("What to look for, e.g. 'baseline model results compared with the main model'."),
-            "top_k": integer(f"How many passages (1-{MAX_TOP_K}); leave it out for the configured default."),
+            "top_k": integer(
+                f"How many passages (1-{get_ml_settings().evidence_max_top_k}); leave it out for the "
+                "configured default."
+            ),
         },
         required=["query"],
     ),
@@ -130,7 +137,8 @@ async def find_evidence(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     query = args["query"].strip()
     if not query:
         raise ToolError("query must not be empty")
-    top_k = min(max(int(args.get("top_k") or get_ml_settings().evidence_top_k), 1), MAX_TOP_K)
+    settings = get_ml_settings()
+    top_k = min(max(int(args.get("top_k") or settings.evidence_top_k), 1), settings.evidence_max_top_k)
     submission = _submission(ctx)
     if not (submission.text or "").strip():
         raise ToolError(
@@ -152,8 +160,8 @@ async def find_evidence(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
         retrieval = "bm25_only"
         note = f"{MODEL_LOADING}, so passages are ranked by keyword match (BM25) only."
     for hit in hits:
-        if len(hit["text"]) > MAX_CHUNK_CHARS:
-            hit["text"] = hit["text"][:MAX_CHUNK_CHARS] + " …"
+        if len(hit["text"]) > settings.evidence_max_chunk_chars:
+            hit["text"] = hit["text"][: settings.evidence_max_chunk_chars] + " …"
     output = {
         "submission_id": submission.id,
         "query": query,

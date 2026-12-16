@@ -1,5 +1,7 @@
 "use client";
 
+/** One agent run: its saved trace (runFromSteps), with delegated child runs loaded on demand. */
+
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";

@@ -1,5 +1,7 @@
 "use client";
 
+/** Auth context: AuthProvider loads the user from the stored token; useAuth gives login, register and logout. */
+
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";

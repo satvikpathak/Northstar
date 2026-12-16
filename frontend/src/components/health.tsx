@@ -1,3 +1,5 @@
+/** Health, project status and run status badges, plus the shared health colours. */
+
 import { CircleAlert, CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { Health, ProjectStatus, RunStatus } from "@/lib/types";

@@ -1,3 +1,5 @@
+/** Small LCS diff helpers and the text and list diff views used to compare scopes. */
+
 import { cn } from "@/lib/utils";
 
 export type DiffOp<T> = { type: "same" | "add" | "del"; value: T };

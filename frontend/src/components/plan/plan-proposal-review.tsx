@@ -1,5 +1,7 @@
 "use client";
 
+/** Review of a Planner proposal: the proposed milestones on a Gantt chart, then accept or reject. */
+
 import * as React from "react";
 import Link from "next/link";
 import { CalendarRange, Check, CircleAlert, CircleCheck, ExternalLink, X } from "lucide-react";
