@@ -14,7 +14,10 @@
   --ui-size: clamp(11px, 0.886vw, 15px);
   --ui: 1;
   --curtain: 0;
-  --header-dx: 0px;
+  /* Height of the SiteNav bar (h-14, md:h-16): the docked spacer leaves exactly this much above the first section. */
+  --bar: 64px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   color: var(--foreground);
   font-size: var(--ui-size);
   line-height: 1.25;
@@ -69,14 +72,37 @@
 /* Two stacked lines, left aligned, heavy and tight (reference: leading 0.75, tracking about -0.05em). */
 .word {
   margin: 0;
-  font-family: var(--font-figtree), var(--font-geist-sans), ui-sans-serif, sans-serif;
-  font-weight: 900;
+  font-family: var(--font-wordmark);
+  font-weight: var(--font-wordmark-weight);
   font-size: min(18vh, 25vw);
   line-height: 0.76;
   letter-spacing: -0.045em;
   color: var(--foreground);
   white-space: nowrap;
   transition: opacity 0.4s ease;
+}
+.wordBlock {
+  position: relative;
+}
+/* One plain line under the wordmark saying what this is: left-aligned to the wordmark, no wider than it. */
+.clarity {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 1.1em;
+  font-family: var(--font-funnel), ui-sans-serif, sans-serif;
+  font-weight: 400;
+  font-size: clamp(16px, 1.6vw, 24px);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+.clarity p {
+  margin: 0;
+}
+.clarity .mobileCta {
+  display: none;
 }
 .word > span,
 .logoText > span {
@@ -91,7 +117,7 @@
 
 .about {
   position: absolute;
-  top: calc(var(--edge) + 2.4em + 1.2em);
+  top: calc(var(--bar) + var(--edge));
   left: 76vw;
   width: min(17.7vw, 22em);
   min-width: 15em;
@@ -104,6 +130,7 @@
 
 .stats {
   position: absolute;
+  font-weight: 500;
   right: var(--edge);
   bottom: var(--edge);
   margin: 0;
@@ -150,27 +177,14 @@
   }
 }
 
+/* Above the SiteNav bar (z-40), so the ribbons stay visible all the way into the logo; below its menu (z-50). */
 .canvas {
   position: fixed;
   inset: 0;
   width: 100vw;
   height: 100vh;
-  z-index: 3;
+  z-index: 45;
   pointer-events: none;
-}
-
-.header {
-  position: fixed;
-  z-index: 4;
-  top: var(--edge);
-  left: 76vw;
-  display: flex;
-  align-items: center;
-  gap: 1.1em;
-  transition: transform 0.55s cubic-bezier(0.65, 0, 0.35, 1);
-}
-.root[data-docked="true"] .header {
-  transform: translateX(var(--header-dx));
 }
 
 .link {
@@ -183,8 +197,7 @@
 }
 .link:focus-visible,
 .pill:focus-visible,
-.logo:focus-visible,
-.dockButton:focus-visible {
+.logo:focus-visible {
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
@@ -205,11 +218,9 @@
   opacity: 0.85;
 }
 
+/* The small wordmark in the top bar (SiteNav logo slot); the particles dock into it, then it takes over. */
 .logo {
-  position: fixed;
-  z-index: 4;
-  top: calc(var(--edge) * 0.82);
-  left: var(--edge);
+  display: inline-block;
   border-radius: 2px;
   opacity: 0;
   visibility: hidden;
@@ -224,93 +235,25 @@
 }
 .logoText {
   display: block;
-  font-family: var(--font-figtree), var(--font-geist-sans), ui-sans-serif, sans-serif;
-  font-weight: 900;
-  font-size: clamp(18px, 1.85vw, 34px);
+  font-family: var(--font-wordmark);
+  font-weight: var(--font-wordmark-weight);
+  font-size: clamp(17px, 1.5vw, 24px);
   line-height: 0.76;
   letter-spacing: -0.045em;
   white-space: nowrap;
 }
 
-.nav {
-  position: fixed;
-  z-index: 4;
-  left: var(--edge);
-  bottom: var(--edge);
-}
-.nav ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nav a {
-  display: inline-block;
-}
-
-.counter {
-  position: fixed;
-  z-index: 4;
-  right: var(--edge);
-  top: 50%;
-  transform: translateY(-50%);
-  font-variant-numeric: tabular-nums;
-  color: var(--muted-foreground);
-}
-
-/* Bottom-centre dock: peeks 12 px above the fold like the reference; lifts on hover or keyboard focus. */
-.dock {
-  position: fixed;
-  z-index: 5;
-  left: 50%;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 48px;
-  padding: 14px 8px 6px;
-  border-radius: 12px 12px 0 0;
-  background: #161616;
-  color: #e8e8e8;
-  transform: translate(-50%, 36px);
-  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-:global(.dark) .dock {
-  background: #1d1d1d;
-  box-shadow: 0 0 0 1px #2a2a2a;
-}
-.dock:hover,
-.dock:focus-within,
-.dock[data-open="true"] {
-  transform: translate(-50%, 0);
-}
-.dockButton {
-  display: inline-grid;
-  place-items: center;
-  height: 28px;
-  min-width: 28px;
-  padding: 0 6px;
-  border-radius: 8px;
-  color: inherit;
-  font-size: 11px;
-  outline: none;
-}
-.dockButton:hover {
-  background: #2a2a2a;
-}
-.dockButton svg {
-  width: 15px;
-  height: 15px;
-}
-.dockSwitch {
-  border-color: #e8e8e8 !important;
-}
-.dockSwitch > span {
-  background: #e8e8e8 !important;
-}
-
-/* Space the fixed hero occupies in the scroll flow. */
+/* Space the fixed hero occupies in the scroll flow. When the wordmark docks it collapses to the top strip, so the
+   first section rises into view once the ribbons have left (0.32 s delay) instead of leaving an empty screen. */
 .spacer {
   height: 100svh;
+  transition: height 0.95s var(--ease-out) 0.32s;
+}
+.root[data-docked="true"] .spacer {
+  height: var(--bar);
+}
+.root[data-instant="true"] .spacer {
+  transition: none;
 }
 
 /* ---- phones ---------------------------------------------------------------------------------------------------- */
@@ -318,24 +261,35 @@
   .root {
     --edge: 16px;
     --ui-size: 12px;
+    --bar: 56px;
   }
-  .header {
-    left: auto;
-    right: var(--edge);
-  }
-  .root[data-docked="true"] .header {
-    transform: none;
-  }
-  .about {
-    left: var(--edge);
-    right: var(--edge);
-    width: auto;
-    min-width: 0;
-    max-width: 30em;
-    top: calc(var(--edge) + 3.2em);
-  }
-  .counter {
+  /* A phone gets its own composition, not a shrunken desktop: the wordmark as wide as the screen, the line that
+     says what this is, one call to action, and nothing else above the fold. Stats live in the Proof section, links
+     in the menu. */
+  .about,
+  .stats {
     display: none;
+  }
+  .wordWrap {
+    padding-bottom: 22vh;
+  }
+  .word {
+    /* Unbounded is wide: sized so "north" spans about 86% of the screen (measured at 360 and 390). */
+    font-size: 25.2vw;
+    letter-spacing: -0.03em;
+  }
+  .clarity {
+    margin-top: 1.4em;
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  .clarity .mobileCta {
+    display: inline-flex;
+    min-height: 48px;
+    margin-top: 1.4em;
+    padding: 0 1.25em;
+    font-size: 15px;
+    font-weight: 500;
   }
 }
 
@@ -347,8 +301,7 @@
   .root[data-mode="boot"] .ui {
     animation-delay: 0s;
   }
-  .header,
-  .dock {
+  .spacer {
     transition: none;
   }
 }

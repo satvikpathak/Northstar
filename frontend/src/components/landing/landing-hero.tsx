@@ -2,9 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Code, RotateCcw } from "lucide-react";
 import { TryDemo } from "@/components/landing/try-demo";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SiteNav } from "@/components/site-nav";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { ParticleEngine } from "@/features/particles/engine";
 import { PARTICLE_CONFIG } from "@/features/particles/config";
@@ -20,6 +19,9 @@ export interface HeroStat {
 export interface HeroNavItem {
   label: string;
   href: string;
+  /** Section id that marks this link active while it is being read. */
+  match?: string;
+  external?: boolean;
 }
 
 /** Ink of the wordmark while it pours in on black (sampled from the reference: ~#dcdcdc). */
@@ -43,11 +45,15 @@ function supportsWebGL2(): boolean {
   }
 }
 
+function reducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 function formatStat(s: HeroStat, p: number): string {
   return `${Math.round(s.value * p)}${s.suffix ?? ""}`;
 }
 
-export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav: HeroNavItem[]; githubUrl: string }) {
+export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavItem[] }) {
   const { status, user } = useAuth();
   const authed = status === "authenticated" && !!user;
 
@@ -55,20 +61,18 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const wordRef = React.useRef<HTMLHeadingElement>(null);
   const logoRef = React.useRef<HTMLSpanElement>(null);
-  const headerRef = React.useRef<HTMLElement>(null);
-  const counterRef = React.useRef<HTMLDivElement>(null);
+  const [active, setActive] = React.useState<string | undefined>(undefined);
+  const sectionIdsRef = React.useRef(nav.filter((n) => n.match).map((n) => n.match as string));
   const statRefs = React.useRef<(HTMLElement | null)[]>([]);
   const statsRef = React.useRef(stats);
-  const [run, setRun] = React.useState(0);
-  const [dockOpen, setDockOpen] = React.useState(false);
+
 
   React.useEffect(() => {
     const root = rootRef.current;
     const canvas = canvasRef.current;
     const wordmark = wordRef.current;
     const logo = logoRef.current;
-    const header = headerRef.current;
-    if (!root || !canvas || !wordmark || !logo || !header) return;
+    if (!root || !canvas || !wordmark || !logo) return;
 
     let engine: ParticleEngine | null = null;
     let cancelled = false;
@@ -76,6 +80,10 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
     let scrollLocked = false;
     let fadeMarked = false;
     const html = document.documentElement;
+    // The spacer under the hero collapses when the wordmark docks, so the first section rises into view behind the
+    // ribbons. Scroll anchoring would cancel that rise by scrolling along with it.
+    const prevAnchor = html.style.overflowAnchor;
+    html.style.overflowAnchor = "none";
 
     const setVar = (k: string, v: string) => root.style.setProperty(k, v);
     const stats = statsRef.current;
@@ -101,7 +109,33 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
       unlockScroll();
     };
 
-    // --- scroll: dock the wordmark into the top-left logo, and the section counter --------------------------------
+    // --- scroll: dock the wordmark into the top-left logo -----------------------------------------------------------
+    // Flying dock grains must never cross page content: hide them below the top of the first section.
+    const firstSection = () => document.querySelector("main");
+    const updateClip = () => {
+      const top = firstSection()?.getBoundingClientRect().top ?? Infinity;
+      engine?.setClip(top >= window.innerHeight ? Infinity : top);
+    };
+    let clipRaf = 0;
+    let clipUntil = 0;
+    const followClip = () => {
+      // The section rises by a CSS transition, without scroll events: follow it every frame while it moves.
+      clipUntil = performance.now() + 1600;
+      if (clipRaf) return;
+      const tick = () => {
+        updateClip();
+        clipRaf = performance.now() < clipUntil ? requestAnimationFrame(tick) : 0;
+      };
+      clipRaf = requestAnimationFrame(tick);
+    };
+    const applyDock = (next: boolean) => {
+      if (next === docked) return;
+      docked = next;
+      root.dataset.docked = String(docked);
+      if (engine) engine.setDocked(docked);
+      else root.dataset.logo = docked ? "on" : "off";
+      followClip();
+    };
     let ticking = false;
     const onScroll = () => {
       if (ticking) return;
@@ -109,23 +143,49 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
       requestAnimationFrame(() => {
         ticking = false;
         const y = window.scrollY;
-        const max = Math.max(1, html.scrollHeight - window.innerHeight);
-        if (counterRef.current) counterRef.current.textContent = String(Math.round((y / max) * 100));
-        const next = docked ? y > PARTICLE_CONFIG.dock.leaveAt : y > PARTICLE_CONFIG.dock.enterAt;
-        if (next === docked) return;
-        docked = next;
-        if (docked) {
-          // Slide the header from the about column to the right edge.
-          const edge = parseFloat(getComputedStyle(root).getPropertyValue("--edge")) || 22;
-          const right = header.offsetLeft + header.offsetWidth;
-          setVar("--header-dx", `${Math.max(0, window.innerWidth - edge - right)}px`);
-        }
-        root.dataset.docked = String(docked);
-        if (engine) engine.setDocked(docked);
-        else root.dataset.logo = docked ? "on" : "off";
+        applyDock(docked ? y > PARTICLE_CONFIG.dock.leaveAt : y > PARTICLE_CONFIG.dock.enterAt);
+        updateClip();
+        // The nav underlines the section whose top has passed the middle of the screen.
+        let current: string | undefined;
+        if (docked)
+          for (const id of sectionIdsRef.current) {
+            const el = document.getElementById(id);
+            if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.5) current = id;
+          }
+        setActive(current);
       });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", updateClip);
+
+    // In-page links (#how, #faculty...) and deep links: dock first, without the rise animation, so the browser
+    // scrolls to where the section really is once the spacer has collapsed.
+    const jumpTo = (hash: string, smooth: boolean) => {
+      const target = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+      if (!target) return false;
+      if (engine && !engine.introDone) engine.skipIntro();
+      unlockScroll();
+      root.dataset.instant = "true";
+      applyDock(true);
+      void root.offsetHeight;
+      requestAnimationFrame(() => {
+        delete root.dataset.instant;
+        target.scrollIntoView({ behavior: smooth && !reducedMotion() ? "smooth" : "auto", block: "start" });
+      });
+      return true;
+    };
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest("a[href^='#']") : null;
+      const hash = a?.getAttribute("href");
+      if (!hash || hash === "#") return;
+      if (jumpTo(hash, true)) {
+        e.preventDefault();
+        history.replaceState(null, "", hash);
+      }
+    };
+    // Capture phase: runs before next/link's own handler, which then sees defaultPrevented and stands aside.
+    document.addEventListener("click", onClick, true);
 
     // --- theme: the particle ink follows the foreground colour ----------------------------------------------------
     const themeObserver = new MutationObserver(() => {
@@ -145,20 +205,39 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
     window.addEventListener("keydown", skipKey);
     window.addEventListener("pointerdown", skip);
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = reducedMotion();
     if (reduced || !supportsWebGL2()) {
       root.dataset.mode = "static";
       showFinal();
+      if (window.location.hash) jumpTo(window.location.hash, false);
     } else {
       (async () => {
         // Load only the display face: the generated "Fallback" faces point at local() fonts that may not exist
         // (e.g. Arial on Linux), and one failed face would reject the whole load.
-        const family = getComputedStyle(wordmark).fontFamily.split(",")[0].trim();
-        await Promise.race([document.fonts.load(`900 100px ${family}`).catch(() => undefined), new Promise((r) => setTimeout(r, 2000))]);
+        const cs = getComputedStyle(wordmark);
+        const face = `${cs.fontWeight} 100px ${cs.fontFamily.split(",")[0].trim()}`;
+        await Promise.race([
+          document.fonts
+            .load(face)
+            .then(() => document.fonts.ready)
+            .catch(() => undefined),
+          new Promise((r) => setTimeout(r, 2000)),
+        ]);
+        // Never let the sampler trace a fallback face: if the wordmark face is not ready, give it one more chance.
+        if (!document.fonts.check(face)) await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1000))]);
+        if (cancelled) return;
+        if (!document.fonts.check(face)) {
+          // Still no face (blocked font, very slow network): show the plain wordmark rather than particles of the wrong shape.
+          root.dataset.mode = "static";
+          showFinal();
+          if (window.location.hash) jumpTo(window.location.hash, false);
+          return;
+        }
         const { createParticleEngine } = await import("@/features/particles/engine");
         if (cancelled) return;
-        // The CSS fallback intro starts at 1.6 s; if we are later than that (slow device), start settled.
-        const intro = run > 0 || performance.now() < 1400;
+        // The CSS fallback intro starts at 1.6 s; if we are later than that (slow device), or the URL points at a
+        // section, start settled.
+        const intro = performance.now() < 1400 && !window.location.hash;
         root.dataset.mode = "engine";
         if (intro) {
           setVar("--curtain", "1");
@@ -191,7 +270,9 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
           },
         });
         engine.setColor(intro ? INTRO_INK : ink);
+        updateClip();
         if (docked) engine.setDocked(true);
+        else if (window.location.hash) jumpTo(window.location.hash, false);
       })().catch((err: unknown) => {
         console.warn("Particle engine unavailable, showing the static wordmark.", err);
         if (cancelled) return;
@@ -205,24 +286,18 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
       engine?.destroy();
       engine = null;
       unlockScroll();
+      html.style.overflowAnchor = prevAnchor;
       themeObserver.disconnect();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", updateClip);
+      if (clipRaf) cancelAnimationFrame(clipRaf);
+      document.removeEventListener("click", onClick, true);
       window.removeEventListener("wheel", skip);
       window.removeEventListener("touchstart", skip);
       window.removeEventListener("keydown", skipKey);
       window.removeEventListener("pointerdown", skip);
     };
-  }, [run]);
-
-  const replay = () => {
-    const root = rootRef.current;
-    if (root) {
-      root.dataset.docked = "false";
-      root.dataset.logo = "off";
-    }
-    window.scrollTo(0, 0);
-    setRun((r) => r + 1);
-  };
+  }, []);
 
   return (
     <div ref={rootRef} className={styles.root} data-mode="boot" data-docked="false" data-logo="off">
@@ -230,16 +305,28 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
 
       <div className={styles.hero}>
         <div className={styles.wordWrap}>
-          <h1 ref={wordRef} className={styles.word} aria-label="Tessa">
-            <span>tessa</span>
-            <span>mentor</span>
-          </h1>
+          {/* The clarity line hangs under the wordmark without moving it: the h1 stays centred like the reference. */}
+          <div className={styles.wordBlock}>
+            <h1 ref={wordRef} className={styles.word} aria-label="Northstar">
+              <span>north</span>
+              <span>star</span>
+            </h1>
+            <div className={`${styles.clarity} ${styles.ui}`}>
+              <div className={styles.fadeOnDock}>
+                <p>An AI mentor for final-year projects: scope, datasets, milestones, reviews.</p>
+                {/* Phones: the one call to action sits under the line; on wider screens it lives in the top bar. */}
+                <Link href={authed ? homeFor(user.role) : "/register"} className={`${styles.pill} ${styles.mobileCta}`}>
+                  {authed ? "Open dashboard" : "Start a project"}
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className={`${styles.about} ${styles.ui}`}>
           <div className={styles.fadeOnDock}>
             <p>
-              Tessa is an autonomous multi-agent mentor for final-year projects. It sharpens your scope, finds real data, plans against
+              Northstar is an autonomous multi-agent mentor for final-year projects. It sharpens your scope, finds real data, plans against
               your deadline and reviews progress, then keeps checking in on its own.
             </p>
             <p>
@@ -249,7 +336,7 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
         </div>
 
         <div className={styles.ui}>
-          <dl className={`${styles.stats} ${styles.fadeOnDock}`} aria-label="Tessa in numbers (counted from the codebase)">
+          <dl className={`${styles.stats} ${styles.fadeOnDock}`} aria-label="Northstar in numbers (counted from the codebase)">
             {stats.map((s, i) => (
               <React.Fragment key={s.label}>
                 <dt>{s.label}</dt>
@@ -268,57 +355,23 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
 
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden />
 
-      <Link href="/" className={styles.logo} aria-label="Tessa, back to top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
-        <span ref={logoRef} className={styles.logoText} aria-hidden>
-          <span>tessa</span>
-          <span>mentor</span>
-        </span>
-      </Link>
-
-      <header ref={headerRef} className={`${styles.header} ${styles.ui}`}>
-        <a href="#about" className={styles.link}>
-          About
-        </a>
-        <Link href={authed ? homeFor(user.role) : "/register"} className={styles.pill}>
-          {authed ? "Open dashboard" : "Start a project"}
-        </Link>
-      </header>
-
-      <nav className={`${styles.nav} ${styles.ui}`} aria-label="Sections">
-        <ul>
-          {nav.map((n) => (
-            <li key={n.label}>
-              {n.href.startsWith("http") ? (
-                <a href={n.href} className={styles.link} target="_blank" rel="noreferrer">
-                  {n.label}
-                </a>
-              ) : n.href.startsWith("#") ? (
-                <a href={n.href} className={styles.link}>
-                  {n.label}
-                </a>
-              ) : (
-                <Link href={n.href} className={styles.link}>
-                  {n.label}
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      <div ref={counterRef} className={`${styles.counter} ${styles.ui}`} aria-hidden>
-        0
-      </div>
-
-      <div className={styles.dock} data-open={dockOpen} onClick={() => setDockOpen(true)} onMouseLeave={() => setDockOpen(false)}>
-        <ThemeToggle className={styles.dockSwitch} />
-        <button type="button" className={styles.dockButton} onClick={replay} aria-label="Replay intro" title="Replay intro">
-          <RotateCcw aria-hidden />
-        </button>
-        <a href={githubUrl} className={styles.dockButton} target="_blank" rel="noreferrer" aria-label="Source on GitHub" title="Source on GitHub">
-          <Code aria-hidden />
-        </a>
-      </div>
+      <SiteNav
+        transparentAtTop
+        style={{ opacity: "var(--ui)" }}
+        logo={
+          <Link href="/" className={styles.logo} aria-label="Northstar, back to top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+            {/* The particles dock into this element: the engine measures it. */}
+            <span ref={logoRef} className={styles.logoText} aria-hidden>
+              <span>north</span>
+              <span>star</span>
+            </span>
+          </Link>
+        }
+        links={nav}
+        active={active}
+        signIn={!authed}
+        cta={authed ? { href: homeFor(user.role), label: "Open dashboard" } : { href: "/register", label: "Start a project" }}
+      />
 
       <div className={styles.spacer} aria-hidden />
     </div>
