@@ -12,7 +12,7 @@ from app.models import AgentConfig
 
 # agents.yaml as released on main (commit ed627a7), before the reviewer got find_evidence.
 OLD = yaml.safe_load(
-    (Path(__file__).parent / "data" / "agents_main_ed627a7.yaml").read_text(encoding="utf-8")
+    (Path(__file__).parent / "seed_fixtures" / "agents_main_ed627a7.yaml").read_text(encoding="utf-8")
 )
 
 
