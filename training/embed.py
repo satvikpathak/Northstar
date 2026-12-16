@@ -12,6 +12,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -52,6 +53,14 @@ def main() -> None:
     model = TextEmbedding(MODEL, cache_dir=args.cache_dir, threads=args.threads, local_files_only=True)
     log_path = args.out / "embed_log.jsonl"
     n_shards = (len(texts) + args.shard_size - 1) // args.shard_size
+    # Resuming is only safe for the exact same texts in the same order: fingerprint them and refuse otherwise.
+    digest = hashlib.sha256("\x00".join(texts).encode()).hexdigest()
+    fingerprint = {"model": MODEL, "rows": len(texts), "shard_size": args.shard_size, "texts_sha256": digest}
+    fp_path = args.out / "inputs.json"
+    has_shards = any(args.out.glob("shard_*.npy"))
+    if has_shards and (not fp_path.exists() or json.loads(fp_path.read_text()) != fingerprint):
+        raise SystemExit(f"{args.out} holds shards from different input; delete it and run again")
+    fp_path.write_text(json.dumps(fingerprint, indent=1))
     total_t, total_n = 0.0, 0
     for s in range(n_shards):
         path = args.out / f"shard_{s:04d}.npy"
@@ -99,6 +108,7 @@ def main() -> None:
         "shard_size": args.shard_size,
         "input": str(args.input),
         "column": args.column,
+        "texts_sha256": digest,
     }
     (args.out / "meta.json").write_text(json.dumps(meta, indent=1))
     if total_n:

@@ -1,21 +1,24 @@
-"""Export a compact summary.json of a training run for the app's Evaluation page (copied from run files).
+"""Export a finished run into training/artifacts/<model>/ for the app: the weights (model.safetensors,
+model.onnx), head.json (labels, threshold, temperature, run_dir) and a compact summary.json with the training
+curves and test metrics for the "Models we trained" page. Everything is copied from the run's own files.
 
 Example:
     python training/export_summary.py --run-dir training/runs/research_area/<ts> \
-        --out training/artifacts/research_area/summary.json --title "Research-area classifier"
+        --out-dir training/artifacts/research_area --title "Research-area classifier"
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 from pathlib import Path
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run-dir", type=Path, required=True)
-    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--out-dir", type=Path, required=True)
     ap.add_argument("--title", required=True)
     ap.add_argument("--notebook", default="")
     args = ap.parse_args()
@@ -79,8 +82,15 @@ def main() -> None:
         "best_labels": per[:8],
         "worst_labels": per[-8:][::-1],
     }
-    args.out.write_text(json.dumps(summary, indent=1))
-    print(f"wrote {args.out} ({args.out.stat().st_size} bytes)")
+    out = args.out_dir
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ("model.safetensors", "model.onnx"):
+        shutil.copyfile(run / name, out / name)
+    head = json.loads((run / "head.json").read_text())
+    head["run_dir"] = run.as_posix()
+    (out / "head.json").write_text(json.dumps(head, indent=1))
+    (out / "summary.json").write_text(json.dumps(summary, indent=1))
+    print(f"exported {run} -> {out}: {sorted(f.name for f in out.iterdir())}")
 
 
 if __name__ == "__main__":
