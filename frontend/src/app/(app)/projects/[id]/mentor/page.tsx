@@ -83,7 +83,7 @@ function HistoryRunTrace({ runId, projectId }: { runId: number; projectId: strin
         <RunStatusBadge status={run.data.status} />
         <span className="font-mono text-muted-foreground">{run.data.model}</span>
         <Link href={`/runs/${runId}`} className="ml-auto text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-          Open run #{runId}
+          See every step
         </Link>
       </div>
       <Trace node={node} projectId={projectId} thinkingOpen hideText />
@@ -108,7 +108,7 @@ function TracePanel({ selected, turns, projectId, live }: { selected: Selected; 
         {root.model && <span className="font-mono text-muted-foreground">{root.model}</span>}
         {root.runId && (
           <Link href={`/runs/${root.runId}`} className="ml-auto text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-            Open run #{root.runId}
+            See every step
           </Link>
         )}
       </div>
