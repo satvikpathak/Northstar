@@ -734,3 +734,21 @@
     animation: none;
   }
 }
+
+/* ---- Agent cards from the API: loading boxes and the recent-example line ------------------------------------- */
+.agentPlaceholder {
+  height: clamp(210px, 26vh, 280px);
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-radius: 18px;
+}
+.backExample {
+  display: block;
+  margin-top: 0.8em;
+  font-size: var(--t-small);
+  opacity: 0.75;
+}
+@media (max-width: 767px) {
+  .agentPlaceholder {
+    height: 168px;
+  }
+}

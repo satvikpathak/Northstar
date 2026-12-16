@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth";
+import { SimulatedBanner } from "@/components/simulated-banner";
 import { ApiError } from "@/lib/api";
 
 function makeClient() {
@@ -30,6 +31,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={client}>
         <AuthProvider>
           <TooltipProvider>{children}</TooltipProvider>
+          <SimulatedBanner />
         </AuthProvider>
         <ThemedToaster />
       </QueryClientProvider>

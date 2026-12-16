@@ -402,7 +402,7 @@ export default function AdminAgentsPage() {
     );
   }
   if (agents.isError) return <ErrorState error={agents.error} onRetry={() => agents.refetch()} title="Couldn't load agent settings" />;
-  if (!list.length || !current) return <EmptyState icon={Bot} title="No agents configured" description="Agents are seeded from backend/app/seeds/agents.yaml when the API starts." />;
+  if (!list.length || !current) return <EmptyState icon={Bot} title="No agents configured" description="The default agents are created when the server starts." />;
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[16rem_1fr]">
