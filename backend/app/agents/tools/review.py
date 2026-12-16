@@ -187,6 +187,13 @@ async def assess_item(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     prior = (await priors_for(ctx, checklist)).get(item["id"])
     if prior is not None:
         record["prior"] = {k: prior[k] for k in ("label", "signal", "similarity", "coverage", "best_marker")}
+    from app.ml.settings import get_ml_settings
+
+    # The stored record keeps the prior for the report and the evals; the agent sees it only when the prior
+    # is shown in the checklist, so the "prior hidden" condition is not anchored through this reply either.
+    shown = (
+        record if get_ml_settings().prior_in_checklist else {k: v for k, v in record.items() if k != "prior"}
+    )
     review.items = [i for i in review.items if i.get("item_id") != item["id"]] + [record]
     ctx.session.add(review)
     ctx.session.commit()
@@ -198,7 +205,7 @@ async def assess_item(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     elif evidence_verified is False:
         note = "The evidence was not found verbatim in the submission text; quote it exactly."
     return ToolOutput(
-        {"recorded": record, "remaining_items": remaining, "note": note},
+        {"recorded": shown, "remaining_items": remaining, "note": note},
         f"{item['id']}: {status} ({score:.2f})",
     )
 
