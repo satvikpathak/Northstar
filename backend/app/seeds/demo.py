@@ -33,6 +33,7 @@ DEMO_USERS = [
     ("faculty@demo.edu", "Dr. Anil Mehta", Role.faculty),
     ("admin@demo.edu", "Admin", Role.admin),
 ]
+DEMO_STUDENT_EMAIL = DEMO_USERS[0][0]
 
 SCOPE = {
     "problem_statement": (
