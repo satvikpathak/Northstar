@@ -113,7 +113,7 @@
 }
 @keyframes head-rise {
   from {
-    opacity: 0;
+    opacity: 0.15;
     transform: translateY(18%);
   }
   to {
@@ -131,7 +131,7 @@
 }
 @keyframes body-rise {
   from {
-    opacity: 0;
+    opacity: 0.15;
     transform: translateY(48px);
   }
   to {
