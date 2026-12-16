@@ -37,6 +37,7 @@ from app.agents.pricing import TokenUsage, call_usage
 from app.agents.tools.github import commits_since
 from app.agents.tools.project import today as project_today
 from app.agents.tools.registry import ToolError
+from app.config import get_settings
 from app.models import AgentConfig, AgentRun, Health, Milestone, Nudge, Project, ProjectStatus, Review, utcnow
 from app.services import spend_ledger
 from app.services.usage_limits import budget_exceeded
@@ -256,7 +257,8 @@ async def llm_message(
 ) -> str:
     """Ask the mentor's model for the nudge text; the call is recorded as an agent run (trigger=checkin)."""
     cfg = session.get(AgentConfig, "mentor")
-    model = cfg.model if cfg else "claude-opus-5-5"
+    model = cfg.model if cfg else get_settings().default_model
+    scripted = llm.is_scripted(client)  # LLM_FAKE: no model is called, so nothing is billed
     prompt = json.dumps(
         {
             "project": project.title,
@@ -295,7 +297,7 @@ async def llm_message(
         entry_id, problem = spend_ledger.reserve(
             bind,
             model=model,
-            amount=await spend_ledger.reservation(client, model, request),
+            amount=0.0 if scripted else await spend_ledger.reservation(client, model, request),
             project_id=project.id,
             user_id=user_id,
             run_id=run.id,
@@ -311,7 +313,7 @@ async def llm_message(
             if not opened and llm.rejected_unprocessed(exc):
                 charge = 0.0  # refused outright (a 4xx) before the stream opened: nothing is billed
             raise
-        usage, cost = call_usage(model, message.usage)
+        usage, cost = call_usage(model, None if scripted else message.usage)
         charge = cost
         text = " ".join(b.text for b in message.content if b.type == "text").strip()
         if message.stop_reason not in ("end_turn", "stop_sequence") or not text:

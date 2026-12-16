@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 from sqlalchemy import delete, func, or_, update
 from sqlmodel import Session, col, select
 
+from app.api.datasets import dataset_outs, paper_outs
 from app.api.deps import CurrentUser, ProjectDep, SessionDep, get_child_or_404
 from app.config import get_settings
 from app.ml.models import Embedding, MLScore
@@ -153,8 +154,8 @@ def build_detail(session: Session, project: Project) -> ProjectDetail:
             "checklist": checklist,
             "scope": current_scope(session, pid),
             "milestones": milestones,
-            "datasets": list(datasets),
-            "papers": list(papers),
+            "datasets": dataset_outs(session, pid, list(datasets)),
+            "papers": paper_outs(session, pid, list(papers)),
             "latest_review": latest_review(session, pid),
             "nudges": list(nudges),
             "pending_proposals": list(proposals),

@@ -69,6 +69,46 @@ async def test_checklist_and_assessments_carry_the_ml_prior(session, project, ch
     assert review.items[0]["prior"]["label"] == priors["data"]["label"]
 
 
+@pytest.mark.parametrize(
+    ("variant", "weights"),
+    [
+        ("coverage", {"similarity": 0.0, "coverage": 1.0}),
+        ("similarity", {"similarity": 1.0, "coverage": 0.0}),
+        ("combined", {"similarity": 0.5, "coverage": 0.5}),
+    ],
+)
+async def test_the_stored_prior_states_its_configured_formula(
+    session, project, checklist, long_submission, monkeypatch, variant, weights
+):
+    """The UI renders the formula from the payload, so it must carry the configured variant and weights."""
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ml_prior_signal", variant)
+    review = Review(project_id=project.id, submission_id=long_submission.id, checklist_id=checklist.id)
+    session.add(review)
+    session.commit()
+    ctx = ctx_for(
+        session,
+        project,
+        "reviewer",
+        review_id=review.id,
+        submission_id=long_submission.id,
+        checklist_id=checklist.id,
+    )
+    await get_tool("assess_item").handler(
+        ctx,
+        {"item_id": "data", "status": "met", "score": 1, "evidence": "IMDB", "feedback": "Good."},
+    )
+    session.refresh(review)
+    prior = review.items[0]["prior"]
+    assert prior["variant"] == variant and prior["weights"] == weights
+    settings = get_settings()
+    assert prior["met_at"] == settings.ml_prior_met_at
+    assert prior["missing_below"] == settings.ml_prior_missing_below
+    expected = weights["similarity"] * prior["similarity"] + weights["coverage"] * prior["coverage"]
+    assert abs(prior["signal"] - expected) < 1e-3
+
+
 async def test_checklist_outside_a_review_has_no_prior(session, project, checklist):
     out = await get_tool("get_checklist").handler(ctx_for(session, project, "planner"), {})
     assert all("ml_prior" not in i for i in out.output["items"])

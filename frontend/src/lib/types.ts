@@ -121,6 +121,8 @@ export interface DatasetCandidate {
   modality: string;
   description: string;
   fit_score: number;
+  /** "ml": the hybrid reranker's score; "agent_estimate": no ML score yet, so the number is the agent's guess. */
+  score_source?: "ml" | "agent_estimate";
   rationale: string;
   link_ok: boolean | null;
   verified_at: string | null;
@@ -139,6 +141,8 @@ export interface Paper {
   cited_by: number | null;
   summary: string;
   relevance: string;
+  /** "ml" once the reranker scored the paper; papers carry no agent score. */
+  score_source?: "ml" | null;
   created_at: string;
 }
 
