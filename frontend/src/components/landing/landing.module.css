@@ -142,7 +142,7 @@
    middle, where the word was, and fades while section 01 comes up over it; the bottom row fades in the first third. */
 .copy,
 .bottomInner {
-  opacity: calc(1 - clamp(0, var(--pin, 0) / 0.4, 1));
+  opacity: calc(1 - clamp(0, var(--pin, 0) / 0.14, 1));
   transform: translateY(calc(var(--scroll, 0) * -1px));
 }
 .root[data-hero-out="true"] .copy,

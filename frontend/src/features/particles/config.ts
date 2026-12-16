@@ -130,7 +130,7 @@ export const PARTICLE_CONFIG = {
       /** Seconds a pointer sample keeps pushing. Short, so the push stays under the cursor instead of trailing it. */
       life: 0.05,
       /** Below minSpeed (px/s) a cursor pushes nothing; at fullSpeed it pushes fully (an ordinary hand movement). */
-      minSpeed: 20,
+      minSpeed: 60,
       fullSpeed: 600,
       /** Strength cap for fast flicks, x full. */
       maxWeight: 1.5,
@@ -143,8 +143,9 @@ export const PARTICLE_CONFIG = {
   dock: {
     /** The dock is scrubbed by the scroll position: progress 0 = the big word, 1 = the small logo (the page decides
      *  how many px of scroll that is). Grains move as one word (scale + translate of their homes, no shear). */
-    /** Per-grain lead, as a fraction of the progress: the word lifts off from its left edge a touch earlier. */
-    stagger: 0.04,
+    /** Per-grain lead by horizontal position, fraction of the progress. 0: one uniform scale + translate (any lead
+     *  shears the word). */
+    stagger: 0,
     /** Small per-grain jitter mid-way, px at the reference width (zero at both ends), so it reads as dust. */
     jitter: 1.5,
     /** Grains per device pixel of logo area kept in the small logo (the rest fade on the way): dense enough to read
