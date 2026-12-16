@@ -1,7 +1,9 @@
 from datetime import date
 
+from sqlalchemy import event
 from sqlmodel import select
 
+from app.db import engine
 from app.models import (
     AgentRun,
     AgentStep,
@@ -228,3 +230,30 @@ def test_members(client, student, other_student, make_user, project):
     assert client.delete(f"{url}/{other_student.id}", headers=other_student.headers).status_code == 204
     assert client.get(f"/api/projects/{project.id}", headers=other_student.headers).status_code == 404
     assert client.delete(f"{url}/{other_student.id}", headers=student.headers).status_code == 404
+
+
+def test_project_list_query_count_does_not_grow_with_projects(
+    client, session, faculty, student, make_project
+):
+    def count_queries() -> int:
+        statements = []
+
+        def on_execute(*_args):
+            statements.append(1)
+
+        event.listen(engine, "before_cursor_execute", on_execute)
+        try:
+            assert client.get("/api/projects", headers=faculty.headers).status_code == 200
+        finally:
+            event.remove(engine, "before_cursor_execute", on_execute)
+        return len(statements)
+
+    make_project(student, "One")
+    session.add(_milestone(1, "M1"))
+    session.commit()
+    few = count_queries()
+    for i in range(5):
+        project = make_project(student, f"More {i}")
+        session.add_all([_milestone(project.id, "M1"), Nudge(project_id=project.id, title="n")])
+    session.commit()
+    assert count_queries() == few
