@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     github_token: str | None = None  # optional, raises GitHub API rate limits
     hf_token: str | None = None  # optional, Hugging Face Hub search works without it
 
+    # Cost and abuse guard (0 or less turns a cap off); exceeding one returns 429 before a run starts.
+    max_daily_cost_usd_per_project: float = 5.0  # model spend per project per UTC day
+    max_runs_per_hour_per_user: int = 30  # agent runs a user may start in any rolling hour
+
     checkin_cron: str = "0 9 * * MON"  # weekly autonomous check-in
     scheduler_enabled: bool = True
     seed_demo: bool = True

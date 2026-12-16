@@ -239,6 +239,7 @@ class AgentRun(SQLModel, table=True):
     project_id: int | None = Field(default=None, foreign_key="project.id", index=True)
     agent: str
     parent_run_id: int | None = Field(default=None, foreign_key="agentrun.id")
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)  # who started it
     trigger: str = "chat"  # chat | review | checkin | delegate | api
     model: str = ""
     task: str = Field(default="", sa_column=Column(Text))

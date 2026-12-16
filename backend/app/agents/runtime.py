@@ -17,10 +17,11 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
 from typing import Any
 
+from sqlalchemy import update
 from sqlmodel import Session, col, select
 
 from app.agents import llm
-from app.agents.pricing import TokenUsage, cost_usd
+from app.agents.pricing import TokenUsage, call_usage
 from app.agents.seed import ensure_agent_configs
 from app.agents.tools.project import project_state, resolve_checklist
 from app.agents.tools.registry import ToolContext, ToolError, get_tool, tool_definitions, validate_input
@@ -34,8 +35,36 @@ MAX_DELEGATION_DEPTH = 2  # mentor (0) -> specialist (1) -> specialist (2), neve
 TOOL_RESULT_CHARS = 30000  # what the model sees per tool result
 TRACE_OUTPUT_CHARS = 20000  # what the SSE stream / trace stores per tool result
 HISTORY_LIMIT = 12
+# Blocks from a model that declined mid-output: not echoed back when they come before the final fallback
+# block (the docs' "Continuing the conversation" rules); the fallback block itself stays where it was.
+DROPPED_BEFORE_FALLBACK = frozenset({"thinking", "redacted_thinking", "connector_text", "tool_use"})
 
 Event = dict[str, Any]
+
+INTERRUPTED_MESSAGE = "Interrupted by a server restart"
+
+
+def fail_interrupted_runs(session: Session) -> tuple[int, int]:
+    """Close runs and reviews still marked ``running`` from before this process started.
+
+    Runs execute inside the API process (SSE), so after a restart nothing can still be working on them.
+    The deployment runs a single API process; with several replicas this must move to a heartbeat check,
+    or a starting replica would fail runs that another replica is still streaming.
+    Returns (runs, reviews) closed.
+    """
+    now = utcnow()
+    runs = session.exec(
+        update(AgentRun)
+        .where(col(AgentRun.status) == "running")
+        .values(status="failed", error=INTERRUPTED_MESSAGE, finished_at=now)
+    ).rowcount
+    reviews = session.exec(
+        update(Review).where(col(Review.status) == "running").values(status="failed")
+    ).rowcount
+    session.commit()
+    if runs or reviews:
+        log.warning("Marked %s interrupted run(s) and %s review(s) as failed", runs, reviews)
+    return runs or 0, reviews or 0
 
 
 def _json(value: Any) -> str:
@@ -47,6 +76,58 @@ def _trace_output(output: Any) -> Any:
     if len(text) <= TRACE_OUTPUT_CHARS:
         return output
     return {"truncated": True, "preview": text[:TRACE_OUTPUT_CHARS]}
+
+
+def _fallback_boundary(content: list[Any]) -> int:
+    """Index of the last ``fallback`` block in a response, or -1."""
+    for i in range(len(content) - 1, -1, -1):
+        if getattr(content[i], "type", None) == "fallback":
+            return i
+    return -1
+
+
+def echo_content(content: list[Any]) -> list[Any]:
+    """The assistant content to send back next turn: unchanged, minus a declined model's internal blocks."""
+    boundary = _fallback_boundary(content)
+    if boundary < 0:
+        return list(content)
+    return [
+        block
+        for i, block in enumerate(content)
+        if i >= boundary or getattr(block, "type", None) not in DROPPED_BEFORE_FALLBACK
+    ]
+
+
+def fallback_records(requested_model: str, response: Any) -> list[dict[str, Any]]:
+    """One trace record per model hand-over in this response (none when the requested model served it)."""
+    records = []
+    for block in response.content:
+        if getattr(block, "type", None) != "fallback":
+            continue
+        source = getattr(block, "from_", None)
+        target = getattr(block, "to", None)
+        trigger = getattr(block, "trigger", None)
+        records.append(
+            {
+                "from_model": getattr(source, "model", None),
+                "to_model": getattr(target, "model", None),
+                "category": getattr(trigger, "category", None),
+                "sticky": False,
+            }
+        )
+    iterations = getattr(getattr(response, "usage", None), "iterations", None) or []
+    served_by_fallback = any(getattr(entry, "type", None) == "fallback_message" for entry in iterations)
+    if not records and served_by_fallback:
+        # Sticky routing: an earlier turn fell back, so the API sent this one straight to the fallback model.
+        records.append(
+            {
+                "from_model": requested_model,
+                "to_model": getattr(response, "model", None),
+                "category": None,
+                "sticky": True,
+            }
+        )
+    return records
 
 
 def normalise_history(history: list[dict[str, str]]) -> list[dict[str, Any]]:
@@ -90,6 +171,7 @@ class AgentRuntime:
         depth: int = 0,
         ancestry: tuple[str, ...] = (),
         session: Session | None = None,
+        user_id: int | None = None,
     ) -> AsyncIterator[Event]:
         """Run one agent to completion, yielding SSE events. Never raises for model or tool failures."""
         own_session = session is None
@@ -105,6 +187,7 @@ class AgentRuntime:
             parent_run_id,
             depth,
             ancestry,
+            user_id,
         )
         try:
             async for event in inner:
@@ -128,6 +211,7 @@ class AgentRuntime:
         parent_run_id: int | None,
         depth: int,
         ancestry: tuple[str, ...],
+        user_id: int | None = None,
     ) -> AsyncIterator[Event]:
         cfg = db.get(AgentConfig, agent_key)
         if cfg is None:
@@ -139,6 +223,7 @@ class AgentRuntime:
             project_id=project_id,
             agent=agent_key,
             parent_run_id=parent_run_id,
+            user_id=user_id,
             trigger=trigger,
             model=cfg.model if cfg else "",
             task=task,
@@ -216,6 +301,13 @@ class AgentRuntime:
         if ctx.depth >= MAX_DELEGATION_DEPTH and "delegate" in allowed:
             allowed.remove("delegate")
         tools = tool_definitions(allowed)
+        # One cache breakpoint on the system prompt caches the tools + system prefix (tools render first).
+        # Measured 2026-12-16 on the seeded agents, estimated as characters / 4 (not a tokenizer count):
+        # mentor ~860, scope ~1,320, planner ~1,380, reviewer ~1,480, datasets ~1,930 tokens. The minimum
+        # cacheable prefix is 512 tokens on Opus 5.5, Sonnet 5.5 and Haiku 5.5, so every seeded prefix
+        # caches; the 4,096 minimum applies only to Opus 4.6/4.5 and Haiku 4.5. A turn served by the Opus
+        # 4.8 fallback (minimum 1,024) does not cache the mentor's prefix. Prompts are not padded to reach
+        # a minimum; check usage.cache_read_input_tokens if a prompt is shortened on the Admin page.
         system = [{"type": "text", "text": cfg.system_prompt, "cache_control": {"type": "ephemeral"}}]
         messages = self._initial_messages(ctx, task, history)
         all_text: list[str] = []
@@ -234,7 +326,7 @@ class AgentRuntime:
             thinking_parts: list[str] = []
             text_parts: list[str] = []
             started = time.monotonic()
-            async with client.messages.stream(**request) as stream:
+            async with llm.message_stream(client, request) as stream:
                 async for event in stream:
                     if event.type == "text":
                         text_parts.append(event.text)
@@ -256,10 +348,15 @@ class AgentRuntime:
                 all_text.append(turn_text)
                 state.step("text", {"text": turn_text, "turn": turn}, latency_ms=latency)
             yield state.usage_event()
+            for record in fallback_records(cfg.model, response):
+                state.step("fallback", record)
+                yield state.event("fallback", record)
 
-            # Keep the assistant turn exactly as returned (thinking blocks included).
-            messages.append({"role": "assistant", "content": response.content})
-            tool_uses = [b for b in response.content if b.type == "tool_use"]
+            # Keep the assistant turn as returned (thinking and fallback blocks included); after a mid-output
+            # fallback, the declining model's thinking and tool calls are dropped and never run.
+            content = list(response.content)
+            messages.append({"role": "assistant", "content": echo_content(content)})
+            tool_uses = [b for b in content[_fallback_boundary(content) + 1 :] if b.type == "tool_use"]
             stop = response.stop_reason
             last_turn = turn + 1 >= cfg.max_steps
 
@@ -478,6 +575,7 @@ class AgentRuntime:
             depth=ctx.depth + 1,
             ancestry=chain,
             session=ctx.session,
+            user_id=state.run.user_id,
         )
         try:
             async with aclosing(child):
@@ -546,6 +644,7 @@ class _RunState:
         self.run = run
         self.agent = agent
         self.usage = TokenUsage()
+        self.cost = 0.0
         self.idx = 0
 
     def event(self, event_type: str, data: dict[str, Any]) -> Event:
@@ -586,12 +685,14 @@ class _RunState:
         return row
 
     def add_usage(self, usage: Any) -> None:
-        self.usage.add(usage)
+        tokens, cost = call_usage(self.run.model, usage)
+        self.usage.add(tokens)
+        self.cost += cost
         self.run.input_tokens = self.usage.input_tokens
         self.run.output_tokens = self.usage.output_tokens
         self.run.cache_read_tokens = self.usage.cache_read_input_tokens
         self.run.cache_write_tokens = self.usage.cache_creation_input_tokens
-        self.run.cost_usd = cost_usd(self.run.model, self.usage)
+        self.run.cost_usd = round(self.cost, 6)
         self.db.add(self.run)
         self.db.commit()
 

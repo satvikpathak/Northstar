@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
 from app.agents import fake_llm, llm
+from app.agents.runtime import fail_interrupted_runs
 from app.agents.schema import upgrade_agent_tables
 from app.agents.seed import ensure_agent_configs
 from app.api import auth, checklists, datasets, faculty, plan, projects, proposals, scope, submissions
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI):
     init_db()
     upgrade_agent_tables(engine)
     with Session(engine) as session:
+        fail_interrupted_runs(session)  # nothing survives a restart, so "running" rows are stale
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
         if get_settings().seed_demo:
             if get_settings().is_production:
