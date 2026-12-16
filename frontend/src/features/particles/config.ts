@@ -31,17 +31,6 @@ export const PARTICLE_CONFIG = {
     alpha: [0.55, 1] as const,
   },
 
-  /** Grain on the letters at rest: a sparse speckle of lighter pixels that re-rolls a few times a second, so the
-   *  solid word keeps the reference's printed, slightly alive texture. Drawn by the GPU only, no simulation. */
-  shimmer: {
-    /** Share of letter pixels that are a speck at any moment. */
-    density: 0.03,
-    /** How much a speck lightens its pixel (0..1). */
-    strength: 0.5,
-    /** Re-rolls per second (the redraw rate while the engine otherwise sleeps). */
-    fps: 10,
-  },
-
   /** The intro streams (the "tendrils" that pour into the wordmark). */
   streams: {
     /** Travel speed of the first grains along a path, ref px per second (heads reach the letters at ~1.4 s). */

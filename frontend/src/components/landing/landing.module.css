@@ -74,7 +74,8 @@
   margin: 0;
   font-family: var(--font-wordmark);
   font-weight: var(--font-wordmark-weight);
-  font-size: min(18vh, 25vw);
+  /* Footprint of the reference block: about 31% of the viewport width on desktop (vh cap for very wide screens). */
+  font-size: min(7.2vw, 17vh);
   line-height: 0.76;
   letter-spacing: -0.045em;
   color: var(--foreground);
@@ -281,8 +282,8 @@
     padding-bottom: 22vh;
   }
   .word {
-    /* Unbounded is wide: sized so "north" spans about 86% of the screen (measured at 360 and 390). */
-    font-size: 25.2vw;
+    /* Unbounded is wide: sized so "north" spans about 80% of the screen (measured at 360 and 390). */
+    font-size: 23.25vw;
     letter-spacing: -0.03em;
   }
   .clarity {

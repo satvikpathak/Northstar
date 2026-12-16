@@ -432,9 +432,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     render();
   }
 
-  /** Draw what is uploaded. While the engine sleeps, a slow timer calls this alone to re-roll the rest grain. */
   function render() {
-    const rest = introDone && !docked;
     renderer.draw({
       viewW,
       viewH,
@@ -443,15 +441,10 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       color,
       quadOpacity: docked && dockedReached ? 0 : 1,
       pointOpacity: docked && dockedReached ? dockFade : 1,
-      grainTick: Math.floor((performance.now() / 1000) * C.shimmer.fps) % 997,
-      grainDensity: rest ? C.shimmer.density : 0,
-      grainStrength: C.shimmer.strength,
     });
     needsDraw = false;
   }
-  const shimmerTimer = window.setInterval(() => {
-    if (sleeping && !raf && !destroyed && !docked && introDone && !document.hidden) render();
-  }, 1000 / C.shimmer.fps);
+
 
   function frame(now: number) {
     raf = 0;
@@ -574,7 +567,6 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     destroyed = true;
     if (raf) cancelAnimationFrame(raf);
     if (drawRaf) cancelAnimationFrame(drawRaf);
-    window.clearInterval(shimmerTimer);
     window.clearTimeout(resizeTimer);
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerdown", onPointerMove);
