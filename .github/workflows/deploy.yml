@@ -98,26 +98,41 @@ jobs:
           bash scripts/collect-assets.sh ../frontend
           npx wrangler deploy
 
-      - name: Smoke test
+      # Only the Workers' own checks gate this workflow. Render deploys the API after this check passes
+      # (autoDeployTrigger: checksPass), so a failing check of the API it still serves (the OLD commit) would block
+      # the very commit that fixes it. The API checks run next as a warning only; smoke.yml checks the new API.
+      - name: Smoke test (Workers)
         id: smoke
         env:
           EDGE_SECRET: ${{ secrets.EDGE_SECRET }}
+          SMOKE_SCOPE: web
         run: deploy/smoke.sh "${{ vars.PUBLIC_URL }}" "${{ vars.API_ORIGIN_URL }}"
 
-      # A failed smoke test puts both Workers back on their previous versions (the API is Render's; roll it back in
-      # the Render dashboard if needed: docs/DEPLOYMENT.md, "Rollback").
-      - name: Roll back the Workers
-        if: failure() && (steps.web.outcome == 'success' || steps.edge.outcome == 'success')
-        run: |
-          (cd edge && npx wrangler rollback --name northstar-edge -m "smoke test failed for ${GITHUB_SHA}" -y) || true
-          (cd frontend && npx wrangler rollback --name northstar-web -m "smoke test failed for ${GITHUB_SHA}" -y) || true
+      - name: Smoke test (API, warning only)
+        id: smoke_api
+        continue-on-error: true
+        env:
+          EDGE_SECRET: ${{ secrets.EDGE_SECRET }}
+        run: deploy/smoke.sh "${{ vars.PUBLIC_URL }}" "${{ vars.API_ORIGIN_URL }}" || { echo "::warning::API smoke checks failed (see the log); the API on Render may still be the previous commit"; exit 1; }
+
+      # On a failure, put back only the Workers this run actually deployed (rolling back one it never touched
+      # would move a healthy Worker to an older version). The API is Render's: docs/DEPLOYMENT.md, "Rollback".
+      - name: Roll back the edge Worker
+        if: failure() && steps.edge.outcome == 'success'
+        working-directory: edge
+        run: npx wrangler rollback --name northstar-edge -m "deploy failed for ${GITHUB_SHA}" -y
+
+      - name: Roll back the web Worker
+        if: failure() && steps.web.outcome == 'success'
+        working-directory: frontend
+        run: npx wrangler rollback --name northstar-web -m "deploy failed for ${GITHUB_SHA}" -y
 
       - name: Summary
         if: always()
         run: |
           {
             echo "### Deploy ${GITHUB_SHA::12}"
-            echo "- web Worker: ${{ steps.web.outcome }}, edge Worker: ${{ steps.edge.outcome }}, smoke: ${{ steps.smoke.outcome }}"
+            echo "- web Worker: ${{ steps.web.outcome }}, edge Worker: ${{ steps.edge.outcome }}, smoke: ${{ steps.smoke.outcome }}, API smoke (warning only): ${{ steps.smoke_api.outcome }}"
             echo "- public URL: ${{ vars.PUBLIC_URL }}"
             echo "- the API deploys on Render after the checks; run the Smoke workflow with this commit when it is live"
           } >> "$GITHUB_STEP_SUMMARY"

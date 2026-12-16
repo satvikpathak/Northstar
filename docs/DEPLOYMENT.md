@@ -147,13 +147,14 @@ A refused start fails the Render deploy, and the previous version keeps serving.
    - Variables: `PUBLIC_URL` = `https://northstar-edge.<subdomain>.workers.dev`,
      `API_ORIGIN_URL` = `https://northstar-api.onrender.com`, `DEPLOY_ENABLED` = `true`
 7. **First Worker deploy:** Actions > Deploy > Run workflow. It deploys `northstar-web`, then `northstar-edge`.
-   This first smoke test fails with "Edge is not configured" because the Workers have no secrets yet; that is
-   expected.
+   This first smoke test fails with "Edge is not configured" because the Workers have no secrets yet, and the
+   rollback step after it fails too (there is no earlier version to go back to); both are expected.
 8. **Worker secrets** (Cloudflare dashboard > Workers & Pages > the Worker > Settings > Variables and Secrets >
    Add, type Secret): on `northstar-edge` add `EDGE_SECRET` and `CRON_SECRET`; on `northstar-web` add
    `EDGE_SECRET`. Secrets stay across later deploys.
-9. **Run the Deploy workflow again.** It must end green: the smoke test checks the edge secret, the database
-   (`db_ms`), the origin lock on the Render URL, the security headers and the nonce CSP.
+9. **Run the Deploy workflow again.** It must end green, and its "Smoke test (API, warning only)" step must be
+   green too: the first checks pages, security headers and the nonce CSP; the second the edge secret, the
+   database (`db_ms`) and the origin lock on the Render URL.
 10. **First admin account** (self-registration can never create one). On your machine, with Docker and the
     repository checked out:
     ```sh
@@ -169,14 +170,17 @@ A refused start fails the Render deploy, and the previous version keeps serving.
 
 - **A push to `main`** runs CI. When the checks pass, Render builds and deploys the API by itself
   (`autoDeployTrigger: checksPass`, only when `backend/` changed). The Deploy workflow builds the web app with
-  OpenNext, deploys `northstar-web` then `northstar-edge`, and runs `deploy/smoke.sh` against the live site.
+  OpenNext, deploys `northstar-web` then `northstar-edge`, and runs `deploy/smoke.sh` against the live site:
+  the Workers' checks decide the result, the API's checks only warn (they test the API Render still serves, the
+  previous commit, and a failing check would stop Render from deploying the commit that fixes it).
 - The Deploy workflow never waits for Render (Render waits for the workflow's checks, so waiting would deadlock).
   After Render shows the new deploy as live, run **Actions > Smoke** with the commit: it checks that
   `/api/health` reports that commit (`revision`).
 - **Zero downtime:** Render deploys without downtime and uses the health check path (`/api/health`) to decide the
   new API is up. A start that fails (for example the production guards refusing a setting) fails the deploy. While two API
   copies overlap, a new copy never marks the old copy's running agent runs as failed (`INTERRUPTED_RUN_GRACE_S`).
-- **Rollback, Workers:** automatic when the smoke test fails (`wrangler rollback` of both Workers). By hand:
+- **Rollback, Workers:** automatic when the Workers' smoke test fails (`wrangler rollback` of each Worker this
+  run deployed, to the version before it). By hand:
   `npx wrangler rollback --name northstar-edge` (and `northstar-web`), or the dashboard's Deployments tab.
 - **Rollback, API:** revert the commit on `main` (Render redeploys the previous code), or roll back to an earlier
   deploy from the service's deploy history in the Render dashboard.
