@@ -100,7 +100,7 @@ function errorMessage(status: number, body: unknown): string {
         })
         .join("; ");
   }
-  if (status === 0) return "Cannot reach the ProjectPilot API. Is the backend running?";
+  if (status === 0) return "Cannot reach the Tessa API. Is the backend running?";
   return `Request failed (${status})`;
 }
 
@@ -203,6 +203,7 @@ function submissionForm(input: SubmissionInput): FormData {
 const p = (id: number | string) => `/projects/${id}`;
 
 export const api = {
+  health: () => request<{ status: string; demo?: boolean }>("GET", "/health"),
   auth: {
     login: (email: string, password: string) => request<AuthResponse>("POST", "/auth/login", { body: { email, password } }),
     register: (input: RegisterInput) => request<AuthResponse>("POST", "/auth/register", { body: input }),

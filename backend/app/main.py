@@ -75,4 +75,6 @@ def health() -> dict:
         "app": settings.app_name,
         "llm_configured": llm.llm_configured(),
         "llm_fake": fake_llm.fake_enabled() and not get_settings().is_production,
+        # The landing and login pages offer one-click demo sign-in only while the seeded demo accounts exist.
+        "demo": get_settings().seed_demo and not get_settings().is_production,
     }
