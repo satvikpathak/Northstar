@@ -107,7 +107,8 @@ export class TraceBuilder {
       }
       case "thinking": {
         const last = cur.items[cur.items.length - 1];
-        if (last?.kind === "thinking") last.text += (last.text ? "\n\n" : "") + ev.data.text;
+        // Thinking streams as deltas (fragments of one summary), so join them as they come.
+        if (last?.kind === "thinking") last.text += ev.data.text;
         else cur.items.push({ kind: "thinking", id: nid(), text: ev.data.text });
         break;
       }
@@ -322,4 +323,10 @@ export function snapshot(node: RunNode): RunNode {
       return { ...i };
     }),
   };
+}
+
+/** True when this message is already shown as an error item somewhere in the trace (avoids a duplicate banner). */
+export function traceShowsError(node: RunNode | null, message: string | null): boolean {
+  if (!node || !message) return false;
+  return node.items.some((i) => (i.kind === "error" && i.message === message) || (i.kind === "delegate" && traceShowsError(i.child, message)));
 }

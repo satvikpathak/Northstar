@@ -17,7 +17,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { qk } from "@/lib/queries";
-import { runFromSteps, type RunNode, type Usage } from "@/lib/trace";
+import { runFromSteps, traceShowsError, type RunNode, type Usage } from "@/lib/trace";
 import type { ChatMessage } from "@/lib/types";
 import { useAgentStream } from "@/lib/use-agent-stream";
 import { cn, timeAgo } from "@/lib/utils";
@@ -270,7 +270,7 @@ export default function MentorPage() {
                       footer={<UsageMeter usage={isLive ? stream.usage : t.usage} />}
                     >
                       {root ? <Trace node={root} projectId={id} streaming={isLive && status === "streaming"} /> : null}
-                      {(isLive ? stream.error : t.error) && (
+                      {(isLive ? stream.error : t.error) && !traceShowsError(root, isLive ? stream.error : t.error) && (
                         <p role="alert" className="mt-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
                           {isLive ? stream.error : t.error}
                         </p>
