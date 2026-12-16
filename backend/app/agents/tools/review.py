@@ -38,9 +38,18 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
-def weighted_score(assessed: list[dict[str, Any]], checklist_items: list[dict[str, Any]]) -> float:
-    """Weighted mean of item scores on a 0-100 scale; 'na' items and unknown ids are left out."""
-    weights = {i["id"]: float(i.get("weight", 1) or 0) for i in checklist_items}
+def weighted_score(
+    assessed: list[dict[str, Any]],
+    checklist_items: list[dict[str, Any]],
+    applicable_ids: set[str] | None = None,
+) -> float:
+    """Weighted mean of item scores on a 0-100 scale. 'na' items, unknown ids and items that do not apply
+    to the submission's stage are left out."""
+    weights = {
+        i["id"]: float(i.get("weight", 1) or 0)
+        for i in checklist_items
+        if applicable_ids is None or i["id"] in applicable_ids
+    }
     total_weight = 0.0
     total = 0.0
     for item in assessed:
@@ -76,6 +85,8 @@ def _active_review(ctx: ToolContext) -> tuple[Review, Checklist]:
     checklist = ctx.session.get(Checklist, review.checklist_id)
     if checklist is None:
         raise ToolError("The review's checklist no longer exists.")
+    if review.status != "running":
+        raise ToolError(f"This review is already {review.status}; it can no longer be changed.")
     return review, checklist
 
 
@@ -150,12 +161,16 @@ async def assess_item(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     if not 0 <= score <= 1:
         raise ToolError("score must be between 0 and 1")
     evidence = args["evidence"].strip()
+    submission = ctx.session.get(Submission, review.submission_id)
+    stage = submission.stage if submission else None
+    applicable = item["id"] in {i["id"] for i in applicable_items(checklist, stage)}
+    if not applicable:
+        status = "na"  # the item belongs to another stage; it must not lower (or raise) the score
     if status in ("met", "partial") and not evidence:
         raise ToolError("evidence is required for met and partial: quote the submission or cite a repo fact")
     if status in ("missing", "na"):
         score = 0.0
     evidence_verified = None
-    submission = ctx.session.get(Submission, review.submission_id)
     if evidence and submission is not None and submission.text:
         evidence_verified = _norm(evidence.strip("\"'“”")) in _norm(submission.text)
     record = {
@@ -173,7 +188,9 @@ async def assess_item(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     assessed = {i["item_id"] for i in review.items}
     remaining = [i["id"] for i in checklist.items if i["id"] not in assessed]
     note = None
-    if evidence_verified is False:
+    if not applicable:
+        note = f"Item {item['id']} does not apply to the {stage} stage, so it was recorded as na."
+    elif evidence_verified is False:
         note = "The evidence was not found verbatim in the submission text; quote it exactly."
     return ToolOutput(
         {"recorded": record, "remaining_items": remaining, "note": note},
@@ -207,7 +224,7 @@ async def finalize_review(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
         raise ToolError(f"Assess these applicable items first with assess_item: {', '.join(missing)}")
     if not args["summary"].strip():
         raise ToolError("summary must not be empty")
-    review.overall_score = weighted_score(review.items, checklist.items)
+    review.overall_score = weighted_score(review.items, checklist.items, set(needed))
     review.summary = args["summary"].strip()
     review.verdict = args["verdict"]
     review.strengths = [s.strip() for s in args["strengths"] if s.strip()]
