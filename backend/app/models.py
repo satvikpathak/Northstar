@@ -318,3 +318,17 @@ class Nudge(SQLModel, table=True):
     data: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     read: bool = False
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+
+
+class RateLimitBucket(SQLModel, table=True):
+    """One fixed-window counter of the shared rate limiter (app/services/rate_limit.py).
+
+    Kept in the database, not in memory, so a limit holds across instances and restarts. ``key`` is an
+    HMAC of the bucket name and the identifier (an IP or an email), so the table never stores either in
+    clear."""
+
+    __tablename__ = "rate_limit_bucket"
+
+    key: str = Field(primary_key=True, max_length=64)
+    window_start: int  # unix seconds at which the window began
+    count: int = 0

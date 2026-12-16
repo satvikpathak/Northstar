@@ -2,6 +2,7 @@ anthropic>=1.0
 fastapi>=0.115
 uvicorn[standard]>=0.32
 sqlmodel>=0.0.22
+pydantic>=2.14  # model_validate(..., extra=...) in app/services/proposals.py
 pydantic-settings>=2.6
 psycopg[binary]>=3.2
 httpx>=0.28

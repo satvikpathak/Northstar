@@ -1,0 +1,23 @@
+// northstar-web: the Next.js app as a Cloudflare Worker, built by OpenNext (`npm run cf:build`).
+//
+// It has NO public URL (workers_dev and preview_urls are off, no routes). The only way in is the northstar-edge Worker's
+// service binding (edge/wrangler.toml), which adds the edge secret. The middleware here still refuses any request
+// without that secret (src/lib/edge-gate.ts): defence in depth if a route or URL is ever switched on by mistake.
+//
+// Secret (never in this file): `npx wrangler secret put EDGE_SECRET` - the same value northstar-edge and the API get.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "northstar-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: Next's server code needs Node APIs. global_fetch_strictly_public: OpenNext's documented setting.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    // Read at request time by the edge gate: production without a 32+ character EDGE_SECRET answers 503.
+    "DEPLOY_ENV": "production"
+  },
+  "observability": { "enabled": true }
+}
