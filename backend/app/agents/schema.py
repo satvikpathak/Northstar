@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 
 from sqlalchemy import Engine, inspect, text
+from sqlalchemy.exc import DBAPIError
 
 log = logging.getLogger(__name__)
 
@@ -30,8 +31,15 @@ def upgrade_agent_tables(engine: Engine) -> list[str]:
         for name, ddl in columns:
             if name in present:
                 continue
-            with engine.begin() as conn:
-                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+            try:
+                with engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+            except DBAPIError:
+                # another replica starting at the same moment may have added it first
+                refreshed = {c["name"] for c in inspect(engine).get_columns(table)}
+                if name not in refreshed:
+                    raise
+                continue
             added.append(f"{table}.{name}")
             log.info("Added column %s.%s", table, name)
     return added

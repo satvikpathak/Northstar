@@ -7,7 +7,7 @@ from app.agents import llm
 from app.agents.seed import ensure_agent_configs
 from app.agents.tools.registry import ToolError
 from app.config import Settings
-from app.models import AgentRun, Health, Milestone, Nudge, Review
+from app.models import AgentRun, Health, Milestone, Nudge, Project, Review
 from app.services import scheduler as scheduler_mod
 from app.services.checkin import CheckinFacts, assess_health, gather_facts, run_checkin
 
@@ -238,3 +238,13 @@ def test_commit_window_is_at_least_a_week_and_never_before_the_start(project):
     project.start_date = date(2027, 2, 26)
     project.last_checkin_at = None
     assert commit_window_start(project, TODAY) == datetime(2027, 2, 26, tzinfo=UTC)
+
+
+async def test_failed_checkin_releases_the_claim(session, project, monkeypatch):
+    async def broken(s, p, **kw):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(scheduler_mod, "run_checkin", broken)
+    assert await scheduler_mod.run_all_checkins() == 0
+    session.expire_all()
+    assert session.get(Project, project.id).last_checkin_at is None  # the next run will retry
