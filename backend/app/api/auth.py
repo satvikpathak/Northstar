@@ -3,7 +3,7 @@
 import hmac
 from functools import lru_cache
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlmodel import select
 
 from app.api.deps import CurrentUser, SessionDep
@@ -11,6 +11,7 @@ from app.auth import create_token, hash_password, verify_password
 from app.config import get_settings
 from app.models import Role, User
 from app.schemas import LoginIn, RegisterIn, TokenOut, UserOut
+from app.services.rate_limit import DAY, HOUR, client_ip, enforce
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 DEMO_INVITE_CODE = "faculty-demo"
@@ -23,7 +24,18 @@ def _dummy_hash() -> str:
 
 
 @router.post("/register", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
-def register(body: RegisterIn, session: SessionDep) -> TokenOut:
+def register(body: RegisterIn, request: Request, session: SessionDep) -> TokenOut:
+    settings = get_settings()
+    ip = client_ip(request)
+    # Caps account creation per address (shared across instances), so nobody scripts thousands of accounts
+    # to multiply the per-user agent-run limits.
+    enforce(
+        session,
+        [
+            ("register-ip-hour", ip, settings.register_rate_limit_ip, HOUR),
+            ("register-ip-day", ip, settings.register_rate_limit_ip_day, DAY),
+        ],
+    )
     if body.role == Role.admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Admin accounts cannot be self-registered")
     if body.role == Role.faculty:
@@ -45,7 +57,17 @@ def register(body: RegisterIn, session: SessionDep) -> TokenOut:
 
 
 @router.post("/login", response_model=TokenOut)
-def login(body: LoginIn, session: SessionDep) -> TokenOut:
+def login(body: LoginIn, request: Request, session: SessionDep) -> TokenOut:
+    settings = get_settings()
+    # Every attempt counts, before the password is checked: per address (spraying many accounts) and per
+    # account (guessing one password from many addresses). The counters live in the database (all instances).
+    enforce(
+        session,
+        [
+            ("login-ip", client_ip(request), settings.auth_rate_limit_ip, settings.auth_rate_window_s),
+            ("login-email", body.email, settings.auth_rate_limit_email, settings.auth_rate_window_s),
+        ],
+    )
     user = session.exec(select(User).where(User.email == body.email)).first()
     if user is None:
         verify_password(body.password, _dummy_hash())
