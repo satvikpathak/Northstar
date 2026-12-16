@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import numpy as np
+from sqlalchemy import update
 from sqlmodel import Session, col, select
 
 from app.agents.tools.project import latest_scope
@@ -16,7 +17,7 @@ from app.ml.encoder import Encoder, get_encoder
 from app.ml.models import MLScore
 from app.ml.rerank import Candidate, rank
 from app.ml.settings import get_ml_settings
-from app.ml.store import ensure_items, lock_project, text_hash
+from app.ml.store import ensure_items, text_hash
 from app.models import DatasetCandidate, Paper, Project, utcnow
 
 log = logging.getLogger(__name__)
@@ -84,14 +85,71 @@ def rescore_project(
     query = project_text(session, project)
     query_vec = project_vector(session, project, encoder)
     results = rank(query, candidates, query_vec, np.vstack(vectors), datetime.now(UTC).year)
-    if not lock_project(session, pid):  # erased while the model was encoding: write nothing
+    if not lock_scores(session, pid):  # erased while the model was encoding: write nothing
         session.rollback()
         return []
+    # Another rescore may have committed since ``stored`` was read (an agent save with Hub downloads, say):
+    # merge onto the rows as they are now, so its inputs are kept. If they differ from what this score used,
+    # the fingerprint no longer matches and the next refresh recomputes with them.
+    fresh = _stored_scores(session, pid)
+    alive = _alive_owners(session, pid)
+    results = [r for r in results if _key(r["id"]) in alive]
     _store_results(
-        session, pid, results, stored, merged, {f"dataset:{d.id}": d for d in datasets}, fingerprint
+        session,
+        pid,
+        results,
+        fresh,
+        _merge_inputs(fresh, inputs or {}),
+        {f"dataset:{d.id}": d for d in datasets},
+        fingerprint,
     )
+    _drop_orphan_scores(session, pid)
     session.commit()
     return results
+
+
+def lock_scores(session: Session, project_id: int) -> bool:
+    """Serialize score writes of one project until this transaction ends; False if the project is gone.
+
+    Postgres: ``FOR NO KEY UPDATE`` on the project row (a second rescore and a project DELETE wait; the
+    embedding writers' ``FOR KEY SHARE`` does not). SQLite: a no-op UPDATE takes the database write lock.
+    """
+    if session.get_bind().dialect.name == "postgresql":
+        # key_share without read renders FOR NO KEY UPDATE
+        query = select(Project.id).where(Project.id == project_id).with_for_update(key_share=True)
+        return session.exec(query).first() is not None
+    result = session.exec(update(Project).where(col(Project.id) == project_id).values(id=Project.id))
+    return result.rowcount > 0
+
+
+def _key(result_id: str) -> Key:
+    owner_type, raw_id = str(result_id).split(":", 1)
+    return owner_type, int(raw_id)
+
+
+def _stored_scores(session: Session, project_id: int) -> dict[Key, MLScore]:
+    query = select(MLScore).where(MLScore.project_id == project_id).execution_options(populate_existing=True)
+    return {(s.owner_type, s.owner_id): s for s in session.exec(query)}
+
+
+def _alive_owners(session: Session, project_id: int) -> set[Key]:
+    """Datasets and papers that still exist, locked against deletion until commit (Postgres)."""
+    alive: set[Key] = set()
+    for owner_type, model in (("dataset", DatasetCandidate), ("paper", Paper)):
+        query = (
+            select(model.id).where(model.project_id == project_id).with_for_update(read=True, key_share=True)
+        )
+        alive |= {(owner_type, i) for i in session.exec(query)}
+    return alive
+
+
+def _drop_orphan_scores(session: Session, project_id: int) -> None:
+    """Remove score rows whose dataset or paper is gone (SQLite has no row locks to prevent the race)."""
+    session.flush()
+    alive = _alive_owners(session, project_id)
+    for (owner_type, owner_id), row in _stored_scores(session, project_id).items():
+        if (owner_type, owner_id) not in alive:
+            session.delete(row)
 
 
 Key = tuple[str, int]
@@ -193,8 +251,8 @@ def _store_results(
     """Save each score with its breakdown; a dataset's visible fit_score becomes the hybrid score."""
     now = utcnow()
     for result in results:
-        owner_type, raw_id = str(result["id"]).split(":", 1)
-        key = (owner_type, int(raw_id))
+        key = _key(result["id"])
+        owner_type = key[0]
         row = stored.get(key) or MLScore(owner_type=owner_type, owner_id=key[1], project_id=project_id)
         row.score = result["score"]
         row.components = {k: v for k, v in result.items() if k != "id"}

@@ -40,6 +40,21 @@ def token_counter(encoder: object):
     return getattr(encoder, "count_tokens", None) or estimate_tokens
 
 
+_slots: threading.BoundedSemaphore | None = None
+_slots_lock = threading.Lock()
+
+
+def model_slot() -> threading.BoundedSemaphore:
+    """Process-wide cap on concurrent model calls (ML_WORKERS), whichever thread makes them: the ML pool,
+    a request thread or a background task."""
+    global _slots
+    if _slots is None:
+        with _slots_lock:
+            if _slots is None:
+                _slots = threading.BoundedSemaphore(max(1, int(get_ml_settings().workers)))
+    return _slots
+
+
 def _normalise(matrix: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(matrix, axis=1, keepdims=True)
     norms[norms == 0] = 1.0
@@ -105,8 +120,9 @@ class FastEmbedEncoder:
     def encode(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.zeros((0, self.dim), dtype=np.float32)
-        model = self._load()
-        vectors = np.array(list(model.embed(texts, batch_size=self._batch_size)), dtype=np.float32)
+        with model_slot():
+            model = self._load()
+            vectors = np.array(list(model.embed(texts, batch_size=self._batch_size)), dtype=np.float32)
         return _normalise(vectors)
 
 

@@ -54,7 +54,9 @@ class Settings(BaseSettings):
     ml_embed_threads: int | None = Field(None, description="ONNX Runtime CPU threads (empty = automatic)")
     ml_embed_batch_size: int = Field(32, description="Texts embedded per batch")
     ml_workers: int = Field(
-        2, description="Threads that run ML work off the event loop (caps concurrent model use)"
+        2,
+        description="Concurrent embedding-model calls in the process, and the threads that run agent ML work "
+        "off the event loop",
     )
 
     # Evidence retrieval for the reviewer (the RAG part): chunk the submission, embed, search.

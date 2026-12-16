@@ -6,9 +6,11 @@ limit and the pgvector path.
 
 Writes are safe against two races:
 - erasure: encoding takes time, and the project or the owner row may be deleted meanwhile. Before writing,
-  the store locks the project row (``FOR KEY SHARE`` on Postgres, so a concurrent project delete waits for
-  this transaction and its ON DELETE CASCADE then removes what was written) and re-checks in the same
-  transaction that the project and the owner still exist; if not, nothing is written.
+  the store locks the project row and the owner row (``FOR KEY SHARE`` on Postgres: a concurrent DELETE of
+  either waits for this transaction, and its ON DELETE CASCADE or delete hook then removes what was written)
+  and checks that both still exist; if not, nothing is written. SQLite has no row locks, so after writing
+  (which takes SQLite's single write lock, so no delete can commit until this transaction ends) the store
+  checks again and removes its own rows if the owner is gone.
 - concurrent indexing of the same owner: rows are upserted on the unique key
   (owner_type, owner_id, chunk_idx, model), so two writers never leave duplicate rows.
 """
@@ -81,7 +83,7 @@ def lock_project(session: Session, project_id: int | None) -> bool:
     """Lock the project row against deletion until this transaction ends; False if it no longer exists.
 
     ``FOR KEY SHARE`` on Postgres (other readers and updates go on; only a DELETE waits). SQLite ignores the
-    lock; there the caller's existence check plus SQLite's single writer give the same guarantee.
+    lock; there callers re-check after writing (see ``_write_owner``).
     """
     if project_id is None:
         return True
@@ -90,13 +92,17 @@ def lock_project(session: Session, project_id: int | None) -> bool:
 
 
 def owner_alive(session: Session, owner_type: str, owner_id: int, project_id: int | None) -> bool:
-    """Lock the project, then check (in the same transaction) that the owner row still exists."""
+    """Lock the project and the owner row against deletion (Postgres), then check both still exist.
+
+    Locks are taken project first, then owner, before any embedding row is written: the same order as the
+    deletes (owner row, then its embeddings), so the two never wait on each other in a cycle.
+    """
     if not lock_project(session, project_id):
         return False
     model = OWNER_MODELS.get(owner_type)
     if model is None:
         return True
-    query = select(model.id).where(model.id == owner_id)
+    query = select(model.id).where(model.id == owner_id).with_for_update(read=True, key_share=True)
     if project_id is not None and model is not Project:
         query = query.where(model.project_id == project_id)
     return session.exec(query).first() is not None
@@ -138,6 +144,13 @@ def _write_owner(
             )
         )
     _upsert(session, values)
+    if session.get_bind().dialect.name != "postgresql" and not owner_alive(
+        session, owner_type, owner_id, project_id
+    ):
+        # SQLite: a delete committed between the check and the write; this transaction now holds the write
+        # lock, so removing the rows here cannot race with it.
+        delete_for_owner(session, owner_type, owner_id)
+        return False
     return True
 
 
