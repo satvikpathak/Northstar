@@ -25,7 +25,7 @@ function ProjectCard({ p }: { p: ProjectSummary }) {
   const next = nextMilestone(p.next_milestone);
   const days = daysUntil(p.deadline);
   return (
-    <Link href={`/projects/${p.id}`} className="group rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+    <Link prefetch={false} href={`/projects/${p.id}`} className="group rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
       <Card className="flex h-full flex-col gap-4 p-5 transition-[border-color,box-shadow] group-hover:border-primary/30 group-hover:shadow-md">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

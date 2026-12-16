@@ -8,7 +8,8 @@ flags teams that are falling behind.
 > Final-year project, Neural Networks & Deep Learning (P29: Agentic AI Applications - Autonomous Academic
 > Project Mentor). Satvik Pathak (CO23358) and Shivam Vats (CO23361).
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for hosting
+and [docs/SECURITY.md](docs/SECURITY.md) for the security model.
 
 ## Models we trained
 

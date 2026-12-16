@@ -15,6 +15,7 @@ import logging
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import update
@@ -45,27 +46,60 @@ Event = dict[str, Any]
 INTERRUPTED_MESSAGE = "Interrupted by a server restart"
 
 
-def fail_interrupted_runs(session: Session) -> tuple[int, int]:
+# Runs and reviews this process is streaming right now. A periodic sweep closes rows left "running" by a
+# crash once they pass the grace; these are still alive here, so it skips them however old they are.
+LIVE_RUNS: set[int] = set()
+LIVE_REVIEWS: set[int] = set()
+
+
+def fail_interrupted_runs(
+    session: Session,
+    grace_s: int = 0,
+    live_runs: frozenset[int] = frozenset(),
+    live_reviews: frozenset[int] = frozenset(),
+) -> tuple[int, int]:
     """Close runs and reviews still marked ``running`` from before this process started.
 
     Runs execute inside the API process (SSE), so after a restart nothing can still be working on them.
-    The deployment runs a single API process; with several replicas this must move to a heartbeat check,
-    or a starting replica would fail runs that another replica is still streaming.
+    During a zero-downtime deploy the old instance may still be streaming a recent run: only rows
+    older than ``grace_s`` are closed. A run lives inside its request, so a grace above the longest run is
+    safe (INTERRUPTED_RUN_GRACE_S).
     Returns (runs, reviews) closed.
     """
     now = utcnow()
+    cutoff = now - timedelta(seconds=grace_s)
     runs = session.exec(
         update(AgentRun)
-        .where(col(AgentRun.status) == "running")
+        .where(
+            col(AgentRun.status) == "running",
+            col(AgentRun.started_at) <= cutoff,
+            col(AgentRun.id).not_in(live_runs),
+        )
         .values(status="failed", error=INTERRUPTED_MESSAGE, finished_at=now)
     ).rowcount
     reviews = session.exec(
-        update(Review).where(col(Review.status) == "running").values(status="failed")
+        update(Review)
+        .where(
+            col(Review.status) == "running",
+            col(Review.created_at) <= cutoff,
+            col(Review.id).not_in(live_reviews),
+        )
+        .values(status="failed")
     ).rowcount
     session.commit()
     if runs or reviews:
         log.warning("Marked %s interrupted run(s) and %s review(s) as failed", runs, reviews)
     return runs or 0, reviews or 0
+
+
+def sweep_interrupted(grace_s: int) -> tuple[int, int]:
+    """Close runs/reviews a crashed instance left running (older than the grace, not streaming here).
+
+    The restart after a crash skips rows younger than the grace (they might belong to the other instance of a
+    zero-downtime deploy), so without this sweep they would stay "running" and the UI would poll them forever.
+    """
+    with Session(engine) as session:
+        return fail_interrupted_runs(session, grace_s, frozenset(LIVE_RUNS), frozenset(LIVE_REVIEWS))
 
 
 def _json(value: Any) -> str:
@@ -234,6 +268,7 @@ class AgentRuntime:
         db.refresh(run)
         assert run.id is not None
         state = _RunState(db=db, run=run, agent=agent_key)
+        LIVE_RUNS.add(run.id)
 
         loop = None
         try:
@@ -277,6 +312,7 @@ class AgentRuntime:
             state.finish("failed", error="Cancelled: the client disconnected before the run finished.")
             raise
         finally:
+            LIVE_RUNS.discard(run.id)
             if loop is not None:
                 await loop.aclose()
 

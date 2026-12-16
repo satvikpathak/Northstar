@@ -1,0 +1,56 @@
+# Northstar edge proxy (Worker "northstar-edge"). Deploy: `npm run deploy` (CI runs it, see docs/DEPLOYMENT.md).
+# Secrets (never in this file), each set once with `npx wrangler secret put <NAME>`:
+#   EDGE_SECRET  - the same value as the API's EDGE_SECRET on Render and the web Worker's EDGE_SECRET
+#   CRON_SECRET  - the same value as the API's CRON_SECRET (only used when WEEKLY_CHECKIN = "on")
+name = "northstar-edge"
+main = "src/index.ts"
+# >= 2024-11-11 so fetch() honours `cache: "no-store"` (src/proxy.ts uses it for pages and /api).
+compatibility_date = "2026-12-01"
+
+# Start on the free https://northstar-edge.<account>.workers.dev URL: no domain needed.
+workers_dev = true
+# Version/preview URLs would run this Worker on other hostnames; it is still safe (same code, same secret), but off is tidier.
+preview_urls = false
+
+# Moving to a custom domain later (the zone must be on Cloudflare, DNS records Proxied): uncomment, set the zone,
+# and in the dashboard set the route's failure mode to "Fail closed" so a used-up free quota shows an error page
+# instead of letting requests fall through. Then set workers_dev = false.
+# routes = [
+#   { pattern = "northstar.example.com/*", zone_name = "example.com" },
+# ]
+
+# Build assets and public files (scripts/collect-assets.sh copies them from the OpenNext build). Cloudflare serves a
+# request that matches a file here directly, for free and without counting against the Worker quota; only the rest
+# runs the Worker. dist-assets/_headers adds the immutable cache and security headers to those files.
+[assets]
+directory = "./dist-assets"
+binding = "ASSETS"
+not_found_handling = "none"
+
+# Pages go to the Next.js Worker through a service binding: northstar-web has no public URL at all (workers_dev =
+# false in frontend/wrangler.jsonc), and its middleware still requires the edge secret.
+[[services]]
+binding = "WEB"
+service = "northstar-web"
+
+[vars]
+# The API on Render (render.yaml). Not a secret: it refuses every request without EDGE_SECRET except /api/health.
+API_ORIGIN = "https://northstar-api.onrender.com"
+# "on" runs the weekly agent check-in for every project (it spends Claude API credit). Off by default.
+WEEKLY_CHECKIN = "off"
+
+# Cron Triggers (free plan: 5 per account). The strings must match KEEP_WARM_CRON / WEEKLY_CHECKIN_CRON in src/proxy.ts.
+#   */14 * * * *  keep-warm: GET /api/health so the free Render service never reaches its 15-minute idle sleep
+#   0 9 * * MON   weekly check-in at 09:00 UTC Monday (does nothing unless WEEKLY_CHECKIN = "on")
+[triggers]
+crons = ["*/14 * * * *", "0 9 * * MON"]
+
+[observability]
+enabled = true
+
+# Optional per-IP limit on login/register at the edge (the API has its own database-backed limit too).
+# Uncomment if your plan offers the Workers rate-limit binding; the Worker works without it.
+# [[ratelimits]]
+# name = "RATE_LIMITER"
+# namespace_id = "1001"
+# simple = { limit = 20, period = 10 }

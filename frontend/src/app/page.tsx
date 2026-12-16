@@ -359,7 +359,7 @@ export default function LandingPage() {
           <Logo className="text-sm text-foreground" />
           <p className="text-center sm:text-right">
             Final-year project · Neural Networks &amp; Deep Learning, P29: Agentic AI Applications - Autonomous Academic Project Mentor.{" "}
-            <Link href="/login" className="underline-offset-4 hover:text-foreground hover:underline">
+            <Link prefetch={false} href="/login" className="underline-offset-4 hover:text-foreground hover:underline">
               Log in
             </Link>
           </p>
