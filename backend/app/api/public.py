@@ -99,8 +99,8 @@ def _names(items: list[str]) -> str:
 
 
 def _project_phrase(project: Project | None) -> str:
-    title = (project.title if project else "").strip()
-    return f" for a project on {title[:80]}" if title else ""
+    # Never the project's own title: anyone signed in to the demo can type it, and this text is public.
+    return ""
 
 
 def _seeded_script(session: Session, run: AgentRun) -> bool:
@@ -197,7 +197,10 @@ def public_agents() -> dict[str, Any]:
                 if cfg is not None and not cfg.enabled:
                     continue
                 example = None
-                if demo_projects and not _scripted_model():
+                # Examples only on a demo stack (demo seeding on, never in production): the demo accounts are
+                # real seeded accounts there, and nobody can register one of their emails to plant text here.
+                demo_stack = get_settings().seed_demo and not get_settings().is_production
+                if demo_projects and demo_stack and not _scripted_model():
                     runs = session.exec(
                         select(AgentRun)
                         .where(

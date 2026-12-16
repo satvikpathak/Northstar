@@ -356,7 +356,9 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
           parked++;
           continue;
         }
-        const e = mode === MODE.DOCK ? grainProgress(i, flightT) : 1 - grainProgress(i, FLIGHT - flightT);
+        // Undock plays the dock backwards (starts in the logo, ends at home); a reversal mid-flight is continuous
+        // because startFlight mirrors the clock.
+        const e = mode === MODE.DOCK ? grainProgress(i, flightT) : grainProgress(i, FLIGHT - flightT);
         const hx = s.tx[i];
         const hy = s.ty[i];
         const dx = s.lx[i] - hx;
