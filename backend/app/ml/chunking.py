@@ -38,8 +38,9 @@ def _is_heading(line: str) -> bool:
     return 0 < len(words) <= 10 and bool(HEADING.match(line)) and not line.endswith((",", ";"))
 
 
-def chunk_text(text: str, chunk_words: int = 300, overlap_words: int = 50) -> list[Chunk]:
-    words: list[tuple[str, int, str]] = []  # (word, page, section)
+def document_words(text: str) -> list[tuple[str, int, str]]:
+    """Every word of the document with its page and the section heading above it (markers removed)."""
+    words: list[tuple[str, int, str]] = []
     page, section = 1, ""
     for raw in (text or "").splitlines():
         line = raw.strip()
@@ -52,6 +53,11 @@ def chunk_text(text: str, chunk_words: int = 300, overlap_words: int = 50) -> li
         if _is_heading(line):
             section = line.lstrip("#").strip().rstrip(":")[:80]
         words.extend((w, page, section) for w in line.split())
+    return words
+
+
+def chunk_text(text: str, chunk_words: int = 300, overlap_words: int = 50) -> list[Chunk]:
+    words = document_words(text)
     if not words:
         return []
     step = max(chunk_words - overlap_words, 1)
