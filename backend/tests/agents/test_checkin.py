@@ -194,6 +194,25 @@ async def test_run_checkin_falls_back_when_the_model_fails(session, project):
     assert nudge.data["source"] == "template"
 
 
+@pytest.mark.parametrize("kind,charged", [("connection", True), (429, False)])
+async def test_checkin_model_failure_charges_only_ambiguous_errors(session, project, kind, charged):
+    from app.models import ModelCallLedger
+
+    from .test_ledger import _api_error
+
+    ensure_agent_configs(session)
+    llm.set_client_factory(lambda: FakeAnthropic(_api_error(kind)))
+
+    async def counter(url, since):
+        return 2
+
+    nudge = await run_checkin(session, project, commit_counter=counter)
+    assert nudge.data["source"] == "template"
+    (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert row.status == "settled"
+    assert (row.actual_usd == row.reserved_usd > 0) if charged else row.actual_usd == 0.0
+
+
 async def test_run_all_checkins_claims_each_project_once(session, project, monkeypatch):
     calls = []
 

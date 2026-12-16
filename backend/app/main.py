@@ -36,6 +36,7 @@ from app.db import engine, init_db, startup_lock
 from app.edge import EdgeMiddleware
 from app.logging_setup import configure_logging
 from app.seeds.loader import seed_checklists, seed_demo
+from app.services import spend_ledger
 from app.services.rate_limit import limit_agent_runs_by_ip
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 
@@ -48,6 +49,7 @@ def bootstrap_database(current: Settings) -> None:
     with startup_lock():
         init_db()
         upgrade_agent_tables(engine)
+        spend_ledger.backfill_from_runs(engine)  # once, when the spend ledger is new; under the ledger lock
         with Session(engine) as session:
             # Runs older than the grace cannot still be streaming anywhere (see fail_interrupted_runs).
             fail_interrupted_runs(session, grace_s=current.interrupted_run_grace_s)
