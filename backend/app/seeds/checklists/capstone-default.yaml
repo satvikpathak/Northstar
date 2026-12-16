@@ -1,0 +1,100 @@
+# Generic university capstone / final-year project checklist.
+# Item ids are stable: reviews and milestones refer to them, so rename titles freely but never reuse an id.
+slug: capstone-default
+name: Capstone project (default)
+description: >-
+  A general checklist for a university capstone or final-year project, covering the proposal,
+  the mid-term review and the final submission. Weights express how much each item counts
+  towards the overall review score.
+is_default: true
+items:
+  - id: cap-problem-statement
+    title: Clear problem statement
+    stage: proposal
+    weight: 3
+    description: The problem, who it affects and why it matters are stated in one or two precise paragraphs.
+    evidence: A problem statement section that names the users or stakeholders, the gap, and a measurable goal.
+  - id: cap-literature-review
+    title: Literature review
+    stage: proposal
+    weight: 2
+    description: Related work is surveyed and the project's contribution is positioned against it.
+    evidence: At least 5 relevant, cited sources with a short comparison table or discussion of how this project differs.
+  - id: cap-dataset-ethics
+    title: Data sources, ethics and licensing
+    stage: proposal
+    weight: 2
+    description: The data (or other inputs) are identified, legally usable and handled ethically.
+    evidence: Named datasets with links, licence terms, size, and a note on consent, privacy or ethics approval where needed.
+  - id: cap-methodology
+    title: Methodology
+    stage: proposal
+    weight: 3
+    description: The approach is described in enough detail that another team could follow it.
+    evidence: A methodology section with the system design or pipeline, the techniques chosen and why.
+  - id: cap-plan
+    title: Realistic project plan
+    stage: proposal
+    weight: 1
+    description: Milestones, dependencies and effort fit the time available before the deadline.
+    evidence: A timeline or Gantt chart with milestones, owners and dates, including buffer before the deadline.
+  - id: cap-baseline
+    title: Baseline implemented
+    stage: midterm
+    weight: 2
+    description: A simple working baseline exists to compare the main approach against.
+    evidence: Baseline code in the repository and its measured results on the agreed metrics.
+  - id: cap-experiments-metrics
+    title: Experiments and evaluation metrics
+    stage: midterm
+    weight: 3
+    description: Experiments are designed with appropriate metrics and a fair evaluation protocol.
+    evidence: An experiment log or table listing setups, metrics, and how the test data was kept separate.
+  - id: cap-version-control
+    title: Version control hygiene
+    stage: midterm
+    weight: 1
+    description: The team uses Git properly throughout the project.
+    evidence: A repository with regular, meaningful commits from every member, a .gitignore, and no secrets or large data files committed.
+  - id: cap-results-analysis
+    title: Results and analysis
+    stage: final
+    weight: 3
+    description: Results are reported honestly and analysed, not just listed.
+    evidence: Result tables or plots compared with the baseline, with discussion of why the method works or fails.
+  - id: cap-reproducibility
+    title: Code quality and reproducibility
+    stage: final
+    weight: 2
+    description: Someone outside the team can install, run and test the project.
+    evidence: A README with setup and run steps, pinned requirements, automated tests, and scripts that reproduce the main results.
+  - id: cap-report-structure
+    title: Report structure and writing
+    stage: final
+    weight: 2
+    description: The report follows the department template and reads clearly.
+    evidence: Abstract, introduction, related work, method, results, discussion and conclusion sections, with figures captioned.
+  - id: cap-citations
+    title: Citations and academic integrity
+    stage: final
+    weight: 1
+    description: All sources, datasets, code and AI tools used are credited consistently.
+    evidence: A reference list in one citation style, in-text citations, and acknowledgement of reused code and tools.
+  - id: cap-demo
+    title: Working demo
+    stage: final
+    weight: 2
+    description: The system can be demonstrated live or through a recorded walkthrough.
+    evidence: A demo script or video and a deployed or locally runnable build that matches the report.
+  - id: cap-limitations
+    title: Limitations and future work
+    stage: final
+    weight: 1
+    description: The team states what does not work, threats to validity, and sensible next steps.
+    evidence: A limitations section and a future-work list grounded in the results.
+  - id: cap-team-contribution
+    title: Team contribution
+    stage: any
+    weight: 1
+    description: Each member's contribution is clear and roughly balanced.
+    evidence: A contribution table in the report, matched by commit history and meeting notes.

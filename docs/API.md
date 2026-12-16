@@ -1,31 +1,32 @@
 # ProjectPilot - REST API contract
 
 Base path `/api`. JSON everywhere. Auth: `Authorization: Bearer <jwt>` (from `/api/auth/login` or `/register`).
-Errors: `{"detail": "..."}` with 400/401/403/404/409/422. Dates are ISO `YYYY-MM-DD`, timestamps ISO 8601 UTC.
+Errors: `{"detail": "..."}` with 400/401/403/404/409/413/415/422 (422 from body validation carries FastAPI's list of errors). Dates are ISO `YYYY-MM-DD`, timestamps ISO 8601 UTC.
 A user sees a project if they own it, are a member, or are faculty/admin; otherwise 404.
 
 ## Auth  (lane A)
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | /auth/register | `{email, name, password, role?}` (role student by default; faculty needs `FACULTY_INVITE_CODE`) | `{token, user}` |
+| POST | /auth/register | `{email, name, password, role?, invite_code?}` (role student by default; faculty needs `invite_code` = `FACULTY_INVITE_CODE`; admin cannot self-register: 403) | 201 `{token, user}` |
 | POST | /auth/login | `{email, password}` | `{token, user}` |
 | GET | /auth/me | - | `user` (`{id, email, name, role}`) |
 
 ## Projects  (lane A)
-| GET | /projects | - | list of project summaries `{id,title,course,status,health,deadline,progress_pct,next_milestone,open_nudges}` |
-| POST | /projects | `{title, idea, course?, domain?, team_size?, weekly_hours?, start_date, deadline, github_url?, checklist_id?}` | project |
-| GET | /projects/{id} | - | full project + `scope` (latest accepted or latest), `milestones`, `datasets`, `papers`, `latest_review`, `nudges`, `pending_proposals` |
+| GET | /projects | - | list of project summaries `{id,owner_id,title,course,status,health,start_date,deadline,progress_pct,next_milestone{id,key,title,due_date,status},open_nudges}`, ordered by deadline |
+| POST | /projects | `{title, idea, course?, domain?, team_size?, weekly_hours?, start_date, deadline, github_url?, checklist_id?}` (checklist defaults to the default checklist) | 201 project |
+| GET | /projects/{id} | - | full project + `progress_pct`, `next_milestone`, `owner`, `members`, `checklist{id,slug,name}`, `scope` (latest accepted or latest), `milestones`, `datasets`, `papers`, `latest_review` (newest finished review, else the newest of any status), `nudges` (latest 20), `pending_proposals` |
 | PATCH | /projects/{id} | any editable field | project |
-| DELETE | /projects/{id} | - | 204 |
-| POST | /projects/{id}/members | `{email}` | 201 |
+| DELETE | /projects/{id} | - (owner or admin) | 204, deletes everything under the project |
+| POST | /projects/{id}/members | `{email}` (owner or staff; user must exist) | 201 user |
+| DELETE | /projects/{id}/members/{user_id} | - (owner/staff, or yourself to leave) | 204 |
 
 ## Scope  (lane A)
 | GET | /projects/{id}/scope | - | list of scope versions (newest first) |
-| POST | /projects/{id}/scope | scope fields (user edit) | new version, `created_by="user"`, accepted |
+| POST | /projects/{id}/scope | scope fields (user edit) | 201 new version, `created_by="user"`, accepted |
 | POST | /projects/{id}/scope/{version_id}/accept | - | version |
 
 ## Datasets and papers  (lane A)
-| GET | /projects/{id}/datasets | - | list |
+| GET | /projects/{id}/datasets | `?status=` | list, best fit first |
 | PATCH | /projects/{id}/datasets/{did} | `{status}` (suggested/shortlisted/rejected) | dataset |
 | DELETE | /projects/{id}/datasets/{did} | - | 204 |
 | GET | /projects/{id}/papers | - | list |
@@ -38,7 +39,7 @@ A user sees a project if they own it, are a member, or are faculty/admin; otherw
 
 ## Proposals (human approval of agent output)  (lane A)
 | GET | /projects/{id}/proposals | `?status=draft` | list |
-| POST | /projects/{id}/proposals/{pid}/accept | optional edited `payload` | applied result |
+| POST | /projects/{id}/proposals/{pid}/accept | optional `{payload}` (edited) | `{proposal, scope}` or `{proposal, milestones}`; 409 if not draft, 422 if invalid |
 | POST | /projects/{id}/proposals/{pid}/reject | - | proposal |
 
 Payloads (written by lane B tools, applied by lane A `app/services/proposals.py: apply_proposal`):
@@ -48,15 +49,16 @@ Payloads (written by lane B tools, applied by lane A `app/services/proposals.py:
 ## Checklists  (lane A)
 | GET | /checklists | - | list |
 | GET | /checklists/{id} | - | checklist |
-| POST | /checklists | `{slug,name,description,items[]}` (faculty/admin) | checklist |
+| POST | /checklists | `{slug,name,description,items[],is_default?}` (faculty/admin) | 201 checklist |
 | PUT | /checklists/{id} | same (faculty/admin) | checklist |
 | DELETE | /checklists/{id} | (admin) | 204 |
 Item: `{id, title, description, stage: proposal|midterm|final|any, weight: number, evidence: string}`.
 
 ## Submissions and reviews  (lane A stores; lane B runs the reviewer)
-| POST | /projects/{id}/submissions | multipart: `kind` (pdf/github/text/url), `title?`, `stage?`, `milestone_id?`, `file?`, `url?`, `text?` | submission (PDF text extracted with pypdf) |
-| GET | /projects/{id}/submissions | - | list |
-| GET | /projects/{id}/reviews | - | list (newest first) |
+| POST | /projects/{id}/submissions | multipart: `kind` (pdf/github/text/url), `title?`, `stage?`, `milestone_id?`, `file?`, `url?`, `text?` | 201 submission with `text` (PDF text extracted with pypdf); 413 too large, 415 not a PDF; a form field over 1 MB is rejected with 400 by the multipart parser |
+| GET | /projects/{id}/submissions | - | list (newest first, `text_preview` instead of `text`) |
+| GET | /projects/{id}/submissions/{sid} | - | submission with full `text` |
+| GET | /projects/{id}/reviews | `?submission_id=` | list (newest first) |
 | GET | /reviews/{rid} | - | review |
 
 ## Agents and runs  (lane B)
@@ -74,5 +76,24 @@ Item: `{id, title, description, stage: proposal|midterm|final|any, weight: numbe
 | POST | /admin/agents/{key}/reset | (admin) | config restored from seeds/agents.yaml |
 | GET | /admin/tools | - | `[{name, description, requires_approval}]` (lane B exposes `app/agents/tools/registry.py: list_tools()`) |
 | GET | /faculty/overview | (faculty/admin) | all projects with health, progress, last review score, runs cost |
-| GET | /projects/{id}/nudges | - | list; PATCH /projects/{id}/nudges/{nid} `{read}` |
+| GET | /projects/{id}/nudges | `?unread=true` | list (newest first); PATCH /projects/{id}/nudges/{nid} `{read}` |
 | GET | /stats/usage | (admin) | tokens and cost by agent and day |
+
+## Lane A notes (behaviour the UI can rely on)
+
+- Applying data never moves `project.status` backwards (ideation < scoped < planned < in_progress < completed).
+  Changing a milestone's status moves the project to at least `in_progress`.
+- Accepting a plan keeps the status of a milestone that has the same key and title as before, and re-links
+  submissions to the new milestone with the same key (others are unlinked).
+- Plan payloads are checked for unique keys, known `depends_on` / `critical_path` keys, no cycles and
+  `due_date >= start_date`; fractional `effort_hours` / `slack_days` / `feasibility_score` are rounded.
+- `progress_pct` = done effort hours / total effort hours (each milestone counts equally if none has effort).
+- Submission objects: `{id, project_id, milestone_id, stage, kind, title, url, has_file, text_chars,
+  text_preview, created_by, created_at}` (+ `text` on create and on the single-submission GET). PDF text has
+  `[page N]` markers and ends with a `[truncated: ...]` line when the 200k-character or 300-page cap is hit.
+- `/faculty/overview` rows: `{id, title, course, owner, team_size, member_count, status, health, start_date,
+  deadline, progress_pct, next_milestone, open_nudges, pending_proposals, last_review{id, overall_score,
+  verdict, created_at}, last_review_score, runs_count, runs_cost_usd, last_checkin_at}`.
+- Checklists edited through the API are flagged `customized` and are never overwritten by the YAML seeder.
+- `plan.ics`: one all-day VEVENT per milestone from `start_date` to `due_date` (DTEND exclusive); UIDs are
+  stable per project and milestone key, so re-importing updates events.
