@@ -4,12 +4,14 @@ import logging
 import shutil
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 from sqlalchemy import delete, func, or_, update
 from sqlmodel import Session, col, select
 
 from app.api.deps import CurrentUser, ProjectDep, SessionDep, get_child_or_404
 from app.config import get_settings
+from app.ml.models import Embedding, MLScore
+from app.ml.refresh import refresh_project_ml
 from app.models import (
     AgentRun,
     AgentStep,
@@ -194,6 +196,9 @@ def delete_project_rows(session: Session, project: Project) -> list[str]:
     the caller removes from disk only after the commit succeeds.
     """
     pid = project.id
+    # Lock the project row first (Postgres): ML writers lock the project, then the owner row, so taking the
+    # project before deleting any child keeps both sides in the same order and they cannot deadlock.
+    session.exec(select(Project.id).where(Project.id == pid).with_for_update())
     files = [
         path
         for path in session.exec(
@@ -215,7 +220,7 @@ def delete_project_rows(session: Session, project: Project) -> list[str]:
         session.exec(delete(AgentRun).where(col(AgentRun.id).in_(chunk)))
     for model in (Review, Proposal, ChatMessage, Nudge, Submission):
         session.exec(delete(model).where(col(model.project_id) == pid))
-    for model in (Milestone, ScopeVersion, DatasetCandidate, Paper, ProjectMember):
+    for model in (Milestone, ScopeVersion, DatasetCandidate, Paper, ProjectMember, Embedding, MLScore):
         session.exec(delete(model).where(col(model.project_id) == pid))
     session.delete(project)
     return files
@@ -256,7 +261,9 @@ def list_projects(session: SessionDep, user: CurrentUser) -> list[ProjectSummary
 
 
 @router.post("", response_model=ProjectOut, status_code=status.HTTP_201_CREATED)
-def create_project(body: ProjectCreate, session: SessionDep, user: CurrentUser) -> Project:
+def create_project(
+    body: ProjectCreate, session: SessionDep, user: CurrentUser, background: BackgroundTasks
+) -> Project:
     _check_checklist(session, body.checklist_id)
     data = body.model_dump()
     if data["checklist_id"] is None:
@@ -265,6 +272,7 @@ def create_project(body: ProjectCreate, session: SessionDep, user: CurrentUser) 
     session.add(project)
     session.commit()
     session.refresh(project)
+    background.add_task(refresh_project_ml, project.id)  # its embedding, for similar-project detection
     return project
 
 
@@ -274,7 +282,9 @@ def get_project(project: ProjectDep, session: SessionDep) -> ProjectDetail:
 
 
 @router.patch("/{project_id}", response_model=ProjectOut)
-def update_project(project: ProjectDep, body: ProjectUpdate, session: SessionDep) -> Project:
+def update_project(
+    project: ProjectDep, body: ProjectUpdate, session: SessionDep, background: BackgroundTasks
+) -> Project:
     changes = body.model_dump(exclude_unset=True)
     for required in ("title", "idea", "start_date", "deadline", "team_size", "weekly_hours", "status"):
         if required in changes and changes[required] is None:
@@ -298,6 +308,7 @@ def update_project(project: ProjectDep, body: ProjectUpdate, session: SessionDep
     session.add(project)
     session.commit()
     session.refresh(project)
+    background.add_task(refresh_project_ml, project.id)  # the idea or title may have changed
     return project
 
 

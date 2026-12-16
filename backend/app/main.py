@@ -13,8 +13,11 @@ from app.agents.schema import upgrade_agent_tables
 from app.agents.seed import ensure_agent_configs
 from app.api import auth, checklists, datasets, faculty, plan, projects, proposals, scope, submissions
 from app.api.agents_routes import router as agents_router
+from app.api.insights import router as ml_router
 from app.config import get_settings
 from app.db import engine, init_db
+from app.ml.schema import upgrade_ml_tables
+from app.ml.warmup import start_warmup
 from app.seeds.loader import seed_checklists, seed_demo
 from app.services import spend_ledger
 from app.services.scheduler import shutdown_scheduler, start_scheduler
@@ -27,6 +30,7 @@ log = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     init_db()
     upgrade_agent_tables(engine)
+    upgrade_ml_tables(engine)
     spend_ledger.backfill_from_runs(engine)  # once, when the spend ledger is new; under the ledger lock
     with Session(engine) as session:
         fail_interrupted_runs(session)  # nothing survives a restart, so "running" rows are stale
@@ -40,6 +44,8 @@ async def lifespan(app: FastAPI):
         ensure_agent_configs(session)
     fake_llm.install_from_env(get_settings().is_production)  # LLM_FAKE=1: scripted model, test/demo only
     start_scheduler(settings)
+    if get_settings().ml_warmup:
+        start_warmup()  # the model loads in the background; requests fall back until it is ready
     yield
     shutdown_scheduler()
 
@@ -66,6 +72,7 @@ for _router in (
     proposals.router,
     submissions.router,
     faculty.router,
+    ml_router,
 ):
     app.include_router(_router)
 

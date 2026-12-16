@@ -1,0 +1,23 @@
+{
+ "model": "BAAI/bge-small-en-v1.5",
+ "cpus_available": "1",
+ "onnx_threads": 1,
+ "load_seconds": 0.6,
+ "rss_mb": {
+  "python_baseline": 15.7,
+  "after_import": 51.1,
+  "after_model_load": 272.9,
+  "peak_after_batch": 319.7
+ },
+ "batch": {
+  "passages": 256,
+  "mean_words": 61.1,
+  "best_seconds": 8.01,
+  "passages_per_second": 32.0
+ },
+ "single_query_ms": {
+  "p50": 8.9,
+  "p95": 10.4
+ },
+ "model_files_mb": 191.5
+}
