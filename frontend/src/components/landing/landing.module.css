@@ -130,24 +130,37 @@
 .logoText > span {
   display: block;
 }
-.root[data-mode="engine"] .word {
+.root[data-mode="engine"] .word,
+.root[data-mode="engine"] .logoText {
   color: transparent;
+}
+/* Lenis smooth scrolling (the library's required base rules). */
+:global(html.lenis),
+:global(html.lenis body) {
+  height: auto;
+}
+:global(.lenis.lenis-smooth) {
+  scroll-behavior: auto !important;
+}
+:global(.lenis.lenis-stopped) {
+  overflow: clip;
 }
 .root[data-mode="static"][data-docked="true"] .word {
   opacity: 0;
 }
 
-.fadeOnDock {
-  transition:
-    opacity 0.25s ease,
-    visibility 0s linear 0s;
+/* While the hero is pinned (--pin 0..1, set from the scroll position) the copy drifts up and fades in the second
+   half and the bottom row fades in the first third; both are gone (and out of reach) once the pin is over. */
+.copy {
+  opacity: calc(1 - clamp(0, (var(--pin, 0) - 0.35) / 0.6, 1));
+  transform: translateY(calc(var(--pin, 0) * -5vh));
 }
-.root[data-docked="true"] .fadeOnDock {
-  opacity: 0;
+.bottomInner {
+  opacity: calc(1 - clamp(0, var(--pin, 0) / 0.35, 1));
+}
+.root[data-hero-out="true"] .copy,
+.root[data-hero-out="true"] .bottomInner {
   visibility: hidden;
-  transition:
-    opacity 0.2s ease,
-    visibility 0s linear 0.2s;
 }
 
 /* ---- hero chrome: texture, edge marks, bottom row ---------------------------------------------------------- */
@@ -313,7 +326,8 @@
   --ring: var(--foreground);
 }
 
-/* The small wordmark in the top bar (SiteNav logo slot); the particles dock into it, then it takes over. */
+/* The small wordmark in the top bar (SiteNav logo slot). The particles dock into it and stay there as a grain logo;
+   in engine mode its text is transparent (it stays the accessible link). Static mode shows the text. */
 .logo {
   display: inline-block;
   border-radius: 2px;
@@ -340,17 +354,11 @@
   white-space: nowrap;
 }
 
-/* Space the fixed hero occupies in the scroll flow. When the wordmark docks it collapses to the top strip, so the
-   first section rises into view once the wordmark has started to shrink (0.32 s delay) instead of leaving an empty screen. */
+/* Space the fixed hero occupies in the scroll flow: one screen plus the pin (HERO_PIN in landing-hero.tsx), so the
+   hero holds still while the word docks and the copy fades, then section 01 rises with the scroll. It never changes
+   height, so nothing below it ever jumps. */
 .spacer {
-  height: 100svh;
-  transition: height 0.95s var(--ease-out) 0.32s;
-}
-.root[data-docked="true"] .spacer {
-  height: var(--bar);
-}
-.root[data-instant="true"] .spacer {
-  transition: none;
+  height: calc(100svh + 60vh);
 }
 
 /* ---- phones ---------------------------------------------------------------------------------------------------- */
@@ -403,8 +411,5 @@
   }
   .root[data-mode="boot"] .ui {
     animation-delay: 0s;
-  }
-  .spacer {
-    transition: none;
   }
 }

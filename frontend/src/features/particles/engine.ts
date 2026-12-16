@@ -6,8 +6,9 @@
  *      The grain solidifies into crisp type, and the caller fades the page from black to light (onFrame hook).
  *   2. Rest: the wordmark is one crisp quad. The cursor acts as a brush: grains under it are pushed out and swirl,
  *      then spring back home. When nothing moves the engine sleeps (no simulation, no draw calls).
- *   3. Dock: on scroll the crisp wordmark shrinks and slides into the small top-left logo; the caller then shows the
- *      DOM logo and the wordmark fades out (and the reverse when scrolling back to the top).
+ *   3. Dock: on scroll the word turns to grains that fly, keeping the letter shapes, into the small top-left logo, which
+ *      stays drawn in grains; the DOM logo under it stays as the (transparent) link. Scrolling back to the top
+ *      reverses the flight.
  *
  * The simulation runs on the CPU in typed arrays (one tight loop, no allocations per frame) and the GPU only
  * draws. It advances in fixed steps (config.sim.step) whatever the display rate, and each frame is drawn
@@ -94,8 +95,9 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   let docked = false; // requested state
   let dockedReached = false;
   let flightT = 0; // seconds since the last dock/undock request
-  let dockFade = 1; // opacity of the shrunken wordmark once the text logo has taken over
   let flown = false; // a dock or undock has happened since load
+  let keepFrac = 1; // share of grains that stay visible in the small logo
+  const FLIGHT = C.dock.travel + C.dock.stagger[1]; // seconds until the last grain has landed
   let raf = 0;
   /** One-shot redraw while sleeping (theme change). Separate from raf so wake() always starts the frame loop. */
   let drawRaf = 0;
@@ -126,6 +128,10 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     const logoTargets = sampleTargets(logoRaster, 8000);
     word = boundsOf(targets);
     logoBox = boundsOf(logoTargets);
+    // The logo is the same two lines, smaller: each grain's logo home is its own home scaled about the ink box, so
+    // the grains keep the letter shapes the whole way. Keep about logoDensity grains per device pixel there.
+    const k = (logoBox.bottom - logoBox.top) / Math.max(1, word.bottom - word.top);
+    keepFrac = Math.min(1, C.dock.logoDensity * (targets.stride * k * dpr) ** 2);
     renderer.setText(raster, targets.gridW, targets.gridH, targets.stride);
 
     const n = targets.count;
@@ -146,9 +152,9 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       s.cell[i] = targets.cell[i];
       s.seed[i] = rand();
       s.galpha[i] = gaMin + (gaMax - gaMin) * rand();
-      const j = Math.floor(rand() * logoTargets.count);
-      s.lx[i] = logoTargets.x[j] + (rand() - 0.5) * 0.6;
-      s.ly[i] = logoTargets.y[j] + (rand() - 0.5) * 0.6;
+      const kk = (logoBox.bottom - logoBox.top) / Math.max(1, word.bottom - word.top);
+      s.lx[i] = logoBox.left + (s.tx[i] - word.left) * kk;
+      s.ly[i] = logoBox.top + (s.ty[i] - word.top) * kk;
 
       // Intro stream: the one whose end is nearest, with noise so the regions blend.
       let best = 0;
@@ -179,21 +185,21 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     }
 
     const playIntro = initial && opts.intro && !introDone;
-    const inFlight = flown && flightT < C.dock.travel;
+    const inFlight = flown && flightT < FLIGHT;
     for (let i = 0; i < n; i++) {
       if (playIntro) {
         s.mode[i] = MODE.WAIT;
         s.px[i] = -9999;
         s.py[i] = -9999;
       } else if (inFlight) {
-        // A resize mid-flight keeps the flight going (the quad's size follows flightT); grains wait at home.
+        // A resize mid-flight keeps the flight going (positions follow flightT).
         s.mode[i] = docked ? MODE.DOCK : MODE.UNDOCK;
         s.px[i] = s.tx[i];
         s.py[i] = s.ty[i];
       } else if (docked) {
         s.mode[i] = MODE.DOCKED;
-        s.px[i] = s.tx[i];
-        s.py[i] = s.ty[i];
+        s.px[i] = s.lx[i];
+        s.py[i] = s.ly[i];
       } else {
         s.mode[i] = MODE.FREE;
         s.px[i] = s.tx[i];
@@ -204,7 +210,6 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       if (!introDone) finishIntro();
       if (docked && !inFlight) {
         dockedReached = true;
-        dockFade = 0;
         opts.onDocked?.(true);
       }
     }
@@ -225,16 +230,13 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   }
 
   function startFlight(toLogo: boolean, instant = false) {
-    // The crisp wordmark itself shrinks and slides into the logo (render() moves the quad); the grains wait at home,
-    // hidden, so the word keeps its letter shapes the whole way and never smears into a trail.
-    // Reversing mid-flight carries on from the same size (the easing is symmetric); an instant dock lands at once.
-    flightT = instant ? C.dock.travel : flown && flightT < C.dock.travel ? C.dock.travel - flightT : 0;
+    // The word flies as grains: each one from its home in the big word to the same spot in the small logo, with its
+    // own small delay, a slight bow and a wobble mid-flight, so it reads as dust that keeps the letter shapes.
+    // Reversing mid-flight continues from where every grain is (the timing is mirrored); an instant dock lands at once.
+    flightT = instant ? FLIGHT : flown && flightT < FLIGHT ? FLIGHT - flightT : 0;
     flown = true;
     dockedReached = false;
-    dockFade = 1;
     for (let i = 0; i < s.n; i++) {
-      s.px[i] = s.tx[i];
-      s.py[i] = s.ty[i];
       s.vx[i] = 0;
       s.vy[i] = 0;
       s.mode[i] = toLogo ? MODE.DOCK : MODE.UNDOCK;
@@ -242,10 +244,18 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     wake();
   }
 
-  /** 0 = the big wordmark, 1 = the small logo; eased progress of the current dock or undock. */
+  /** Eased flight progress of grain i toward the logo (0 = big word, 1 = logo) at flight time ft. */
+  function grainProgress(i: number, ft: number): number {
+    const [d0, d1] = C.dock.stagger;
+    const delay = d0 + (d1 - d0) * ((s.seed[i] * 5.31) % 1);
+    const u = Math.min(1, Math.max(0, (ft - delay) / C.dock.travel));
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  }
+
+  /** 0 = the big wordmark, 1 = the small logo; overall progress of the current dock or undock (grain size). */
   function dockProgress(): number {
     if (!flown) return 0;
-    const u = Math.min(1, flightT / C.dock.travel);
+    const u = Math.min(1, flightT / FLIGHT);
     const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     return docked ? e : 1 - e;
   }
@@ -335,13 +345,39 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       }
 
       if (mode === MODE.DOCK || mode === MODE.UNDOCK || mode === MODE.DOCKED) {
-        // In flight or docked the grains are hidden at home and the crisp quad (full mask) does the moving.
-        mask[s.cell[i]] = 255;
-        points[o] = s.tx[i];
-        points[o + 1] = s.ty[i];
-        points[o + 2] = 0;
-        if (mode !== MODE.DOCKED && flightT >= C.dock.travel) s.mode[i] = mode === MODE.DOCK ? MODE.DOCKED : MODE.FREE;
-        if (s.mode[i] === MODE.DOCKED) parked++;
+        // Grains carry the word; the crisp quad stays hidden (mask 0) until they are home again.
+        const keep = (s.seed[i] * 13.73) % 1 < keepFrac;
+        if (mode === MODE.DOCKED) {
+          points[o] = s.lx[i];
+          points[o + 1] = s.ly[i];
+          points[o + 2] = keep ? s.galpha[i] : 0;
+          parked++;
+          continue;
+        }
+        const e = mode === MODE.DOCK ? grainProgress(i, flightT) : 1 - grainProgress(i, FLIGHT - flightT);
+        const hx = s.tx[i];
+        const hy = s.ty[i];
+        const dx = s.lx[i] - hx;
+        const dy = s.ly[i] - hy;
+        const arc = Math.sin(Math.PI * e);
+        const wob = C.dock.curl * scale * arc;
+        const ph = s.seed[i] * 40;
+        // Bow: perpendicular to the path (always to the same side), plus a small curl-like wobble.
+        points[o] = hx + dx * e + dy * C.dock.bow * arc + wob * Math.sin(ph + e * 7);
+        points[o + 1] = hy + dy * e - dx * C.dock.bow * arc + wob * Math.cos(ph * 0.77 + e * 6);
+        points[o + 2] = keep ? s.galpha[i] : s.galpha[i] * (1 - e) * (1 - e);
+        s.px[i] = points[o];
+        s.py[i] = points[o + 1];
+        if (flightT >= FLIGHT) {
+          if (mode === MODE.DOCK) {
+            s.mode[i] = MODE.DOCKED;
+            parked++;
+          } else {
+            s.mode[i] = MODE.FREE;
+            s.px[i] = hx;
+            s.py[i] = hy;
+          }
+        }
         continue;
       }
 
@@ -364,19 +400,21 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       points[o + 2] = alpha;
     }
 
-    // Once the shrinking wordmark sits exactly on the logo, the real text logo takes over and the quad fades out.
+    // Every grain has landed in the logo: tell the page (the text logo stays as the accessible link, drawn by grains).
     if (docked && parked === s.n && !dockedReached) {
       dockedReached = true;
       opts.onDocked?.(true);
     }
-    if (dockedReached) dockFade = Math.max(0, dockFade - dt / C.dock.fadeOut);
 
     // Sleep when every particle rests exactly home and the brush is not pushing (a resting cursor never pushes).
     if (introDone && !docked && settled === s.n && !brush.active) {
       prevPoints.set(points);
       sleeping = true;
     }
-    if (introDone && docked && dockedReached && dockFade <= 0) sleeping = true;
+    if (introDone && docked && dockedReached) {
+      prevPoints.set(points);
+      sleeping = true;
+    }
   }
 
   function draw(blend = 1) {
@@ -397,26 +435,18 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     render();
   }
 
-  /** The wordmark quad at dock progress p: scaled about the ink box so the word lands exactly on the logo text. */
-  function quadRect(p: number): [number, number, number, number] {
-    const [x, y, w, h] = renderer.textRect;
-    if (p <= 0) return [x, y, w, h];
-    const k = (logoBox.bottom - logoBox.top) / Math.max(1, word.bottom - word.top);
-    const lx = logoBox.left + (x - word.left) * k;
-    const ly = logoBox.top + (y - word.top) * k;
-    return [x + (lx - x) * p, y + (ly - y) * p, w + (w * k - w) * p, h + (h * k - h) * p];
-  }
-
+  const grainSizeBase = () => C.grain.size * Math.max(1, scale);
   function render() {
+    const grainSize = Math.max(C.dock.logoGrain / dpr, grainSizeBase());
     renderer.draw({
       viewW,
       viewH,
       dpr,
-      grainSize: C.grain.size * Math.max(1, scale),
+      // Grains shrink to ~1 device px on the way into the small logo.
+      grainSize: grainSize + (C.dock.logoGrain / dpr - grainSize) * dockProgress(),
       color,
-      quadOpacity: docked && dockedReached ? dockFade : 1,
+      quadOpacity: 1,
       pointOpacity: 1,
-      quadRect: quadRect(dockProgress()),
     });
     needsDraw = false;
   }
@@ -455,7 +485,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   /** Fewer grains and a lower canvas DPR when the engine's own work per frame is too slow for too long. */
   function adapt(workMs: number) {
     const A = C.adapt;
-    if (!introDone || docked || flightT < C.dock.travel || downgrades >= A.steps) return;
+    if (!introDone || docked || flightT < FLIGHT || downgrades >= A.steps) return;
     slowFrames = workMs > A.budgetMs ? slowFrames + 1 : 0;
     if (slowFrames < A.frames) return;
     slowFrames = 0;

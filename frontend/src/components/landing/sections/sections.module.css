@@ -61,7 +61,8 @@
   @media (prefers-reduced-motion: no-preference) {
     .section[data-surface="muted"],
     .section[data-surface="invert"] {
-      animation: band-open linear both;
+      /* backwards only: once open, no clip-path stays on the band (nothing above the cube cards keeps animating). */
+      animation: band-open linear backwards;
       animation-timeline: view();
       animation-range: entry 0% entry 80%;
     }
@@ -79,6 +80,60 @@
 /* Header block: the big outlined number with the label beside it, then the headline. */
 .head {
   margin-bottom: clamp(36px, 6vh, 72px);
+  view-timeline: --head block;
+}
+
+/* Scroll-linked entrance (scrubbed, so it moves only as fast as the reader scrolls and never jumps): the big number
+   and label first, then each headline line about 0.12 of the range later, then the body. Ease-out quint. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .headTop {
+      animation: head-rise linear both;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      animation-timeline: --head;
+      animation-range: entry 0% cover 30%;
+    }
+    [data-reveal="scrub"] .line {
+      animation: line-rise linear both;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      animation-timeline: --head;
+      animation-range: entry calc(10% + 12% * var(--i, 0)) cover calc(34% + 5% * var(--i, 0));
+    }
+    .body {
+      animation: body-rise linear both;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+}
+@keyframes head-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes line-rise {
+  from {
+    transform: translateY(110%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes body-rise {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .headTop {
   display: flex;
@@ -153,6 +208,9 @@
   white-space: nowrap;
   transition: transform 1.1s var(--ease-out);
 }
+[data-reveal="scrub"] .line {
+  transition: none;
+}
 [data-reveal="pending"] .line {
   transform: translateY(135%);
 }
@@ -215,17 +273,27 @@
   perspective: 1000px;
   border-radius: 18px;
   outline: none;
+  cursor: pointer;
 }
 .cube:focus-visible {
   outline: 2px solid var(--foreground);
   outline-offset: 4px;
 }
+/* The turning wrapper: a real cube (faces hinged on its edges, centre at depth), transform-only transition.
+   cube-card.tsx sets the transform and will-change (only while rolling). Hit-testing stays on the still outer card,
+   so the moving faces never fire extra enter/leave events. */
 .cubeTurn {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
   transform-origin: 50% 50% calc(var(--depth) * -1);
-  animation: 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) 0s 1 normal forwards paused;
+  transform: rotate3d(1, 0, 0, 0deg);
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  pointer-events: none;
+}
+.cubeTurn a,
+.cubeTurn button {
+  pointer-events: auto;
 }
 .cubeFront,
 .cubeBack {
@@ -236,6 +304,8 @@
   padding: clamp(16px, 1.3vw, 24px);
   border-radius: 18px;
   backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 .cubeFront {
@@ -248,10 +318,27 @@
   color: var(--background);
   font-size: var(--t-body);
   line-height: 1.35;
-  transform: translate3d(0, 0, -1px);
+  /* Until the first roll picks an edge the back face is not drawn at all (no face sits right behind the front). */
+  visibility: hidden;
+}
+.cube[data-dir] .cubeBack {
+  visibility: visible;
 }
 .cubeBack p {
   margin: 0;
+}
+.flipGlyph {
+  position: absolute;
+  top: clamp(14px, 1.2vw, 20px);
+  right: clamp(14px, 1.2vw, 20px);
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.cube:hover .flipGlyph,
+.cube:focus-visible .flipGlyph {
+  transform: rotate(-180deg);
 }
 .agentNum {
   font-size: var(--t-small);
@@ -272,7 +359,7 @@
   line-height: 1.35;
   opacity: 0.72;
 }
-/* The back face waits folded along the edge the pointer came in from; the turn rolls the cube over that edge. */
+/* The back face waits folded along the edge the roll goes over: a side face of the cube, hinged on that edge. */
 .cube[data-dir="top"] .cubeBack {
   transform-origin: 0% 100%;
   transform: translate3d(0, -100%, 0) rotate3d(1, 0, 0, 90deg);
@@ -289,22 +376,6 @@
   transform-origin: 100% 0%;
   transform: translate3d(-100%, 0, 0) rotate3d(0, -1, 0, 90deg);
 }
-.cube[data-state="in"][data-dir="top"] .cubeTurn { animation-name: cube-in-top; animation-play-state: running; }
-.cube[data-state="in"][data-dir="right"] .cubeTurn { animation-name: cube-in-right; animation-play-state: running; }
-.cube[data-state="in"][data-dir="bottom"] .cubeTurn { animation-name: cube-in-bottom; animation-play-state: running; }
-.cube[data-state="in"][data-dir="left"] .cubeTurn { animation-name: cube-in-left; animation-play-state: running; }
-.cube[data-state="out"][data-dir="top"] .cubeTurn { animation-name: cube-out-top; animation-play-state: running; }
-.cube[data-state="out"][data-dir="right"] .cubeTurn { animation-name: cube-out-right; animation-play-state: running; }
-.cube[data-state="out"][data-dir="bottom"] .cubeTurn { animation-name: cube-out-bottom; animation-play-state: running; }
-.cube[data-state="out"][data-dir="left"] .cubeTurn { animation-name: cube-out-left; animation-play-state: running; }
-@keyframes cube-in-top { from { transform: rotate3d(0, 0, 0, 0deg); } to { transform: rotate3d(-1, 0, 0, 90deg); } }
-@keyframes cube-out-top { from { transform: rotate3d(-1, 0, 0, 90deg); } to { transform: rotate3d(0, 0, 0, 0deg); } }
-@keyframes cube-in-right { from { transform: rotate3d(0, 0, 0, 0deg); } to { transform: rotate3d(0, -1, 0, 90deg); } }
-@keyframes cube-out-right { from { transform: rotate3d(0, -1, 0, 90deg); } to { transform: rotate3d(0, 0, 0, 0deg); } }
-@keyframes cube-in-bottom { from { transform: rotate3d(0, 0, 0, 0deg); } to { transform: rotate3d(1, 0, 0, 90deg); } }
-@keyframes cube-out-bottom { from { transform: rotate3d(1, 0, 0, 90deg); } to { transform: rotate3d(0, 0, 0, 0deg); } }
-@keyframes cube-in-left { from { transform: rotate3d(0, 0, 0, 0deg); } to { transform: rotate3d(0, 1, 0, 90deg); } }
-@keyframes cube-out-left { from { transform: rotate3d(0, 1, 0, 90deg); } to { transform: rotate3d(0, 0, 0, 0deg); } }
 .hint {
   margin: 0.9em 0 0;
   font-size: var(--t-small);
@@ -652,8 +723,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cubeTurn {
-    animation-duration: 1ms;
+  .cubeTurn,
+  .flipGlyph {
+    transition-duration: 1ms;
   }
   .line,
   .link::after,
