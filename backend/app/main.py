@@ -19,6 +19,7 @@ from app.db import engine, init_db
 from app.ml.schema import upgrade_ml_tables
 from app.ml.warmup import start_warmup
 from app.seeds.loader import seed_checklists, seed_demo
+from app.services import spend_ledger
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 
 settings = get_settings()
@@ -30,6 +31,7 @@ async def lifespan(app: FastAPI):
     init_db()
     upgrade_agent_tables(engine)
     upgrade_ml_tables(engine)
+    spend_ledger.backfill_from_runs(engine)  # once, when the spend ledger is new; under the ledger lock
     with Session(engine) as session:
         fail_interrupted_runs(session)  # nothing survives a restart, so "running" rows are stale
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
