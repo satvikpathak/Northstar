@@ -17,5 +17,7 @@
   "default_threshold": 0.5,
   "seed": 13,
   "threads": 32,
-  "primary_column": ""
+  "primary_column": "",
+  "tfidf_dir": "/data/tfidf/hf_tasks",
+  "wide_learning_rate": 0.005
 }

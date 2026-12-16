@@ -367,7 +367,7 @@
   }
  ],
  "split": "test",
- "feature_seconds": 19.4,
- "fit_seconds": 7.3,
+ "feature_seconds": 26.6,
+ "fit_seconds": 8.9,
  "vocabulary_size": 200000
 }
