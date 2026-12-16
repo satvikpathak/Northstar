@@ -47,7 +47,7 @@ def upgrade_agent_tables(engine: Engine) -> list[str]:
             log.info("Added column %s.%s", table, name)
     for index, table, column in ADDED_INDEXES:
         if table in tables:
-            # IF NOT EXISTS works on SQLite and Postgres and tolerates a replica creating it first.
+            # IF NOT EXISTS works on SQLite and Postgres and makes a restart idempotent (one API process).
             with engine.begin() as conn:
                 conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index} ON {table} ({column})"))
     return added
