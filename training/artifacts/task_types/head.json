@@ -296,10 +296,6 @@
   "int8_max_abs_error": 0.04034002870321274
  },
  "artifact_files": {
-  "export_check.json": {
-   "bytes": 492,
-   "sha256": "6a305cbcca966acf5b20a084d29fd13dfee89a651a1f6a3f7c396c81860b0469"
-  },
   "idf.npy": {
    "bytes": 800128,
    "sha256": "ba1807153c0e0e5c82efc7c257287f696b6bac0c4091fc81f2637c1d4fbc1fee"
