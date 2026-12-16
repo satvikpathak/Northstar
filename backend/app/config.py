@@ -1,6 +1,9 @@
 """Settings from environment variables (see .env.example)."""
 
+import os
+from collections.abc import Mapping
 from functools import lru_cache
+from urllib.parse import parse_qs, urlparse
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -27,6 +30,28 @@ class Settings(BaseSettings):
     max_daily_cost_usd_per_project: float = 5.0  # model spend per project per UTC day
     max_runs_per_hour_per_user: int = 30  # agent runs a user may start in any rolling hour
 
+    # Production edge (docs/DEPLOYMENT.md). EDGE_SECRET: the Cloudflare Worker sends it on every request; with
+    # it set, requests without it are refused (only GET /api/health is exempt). CRON_SECRET: bearer for
+    # /api/cron/*.
+    edge_secret: str = ""
+    cron_secret: str = ""
+    log_json: bool | None = None  # JSON log lines (Cloud Logging); default on in production
+    keep_upload_files: bool = True  # False on Cloud Run: its disk is RAM, and the extracted text is in the DB
+
+    # Database pool. Small on purpose: max instances x (size + overflow) must stay far under the pooler limit,
+    # and connections are recycled before Neon drops idle ones (its compute suspends after 5 idle minutes).
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    db_pool_recycle_s: int = 240
+
+    # Shared (database-backed) rate limits with fixed windows. 0 or less turns a limit off.
+    auth_rate_window_s: int = 600
+    auth_rate_limit_ip: int = 30  # login attempts per client IP per window
+    auth_rate_limit_email: int = 10  # login attempts per account email per window
+    register_rate_limit_ip: int = 5  # accounts created per client IP per hour
+    register_rate_limit_ip_day: int = 20  # ... and per UTC day
+    agent_run_rate_limit_ip: int = 20  # agent runs started per client IP per hour, across all accounts
+
     checkin_cron: str = "0 9 * * MON"  # weekly autonomous check-in
     scheduler_enabled: bool = True
     seed_demo: bool = True
@@ -38,6 +63,37 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+MIN_SECRET_LEN = 32
+DEFAULT_JWT_SECRETS = {"change-me-in-production", "change-me", "changeme", "secret"}
+SAFE_SSLMODES = {"require", "verify-ca", "verify-full"}
+
+
+def production_problems(settings: Settings, env: Mapping[str, str] | None = None) -> list[str]:
+    """Why this configuration must not serve production traffic (empty = fine). Never includes the values."""
+    env = os.environ if env is None else env
+    problems: list[str] = []
+    if not settings.is_production:
+        if env.get("K_SERVICE"):  # Cloud Run sets K_SERVICE: a deploy that forgot ENVIRONMENT=production
+            problems.append("running on Cloud Run but ENVIRONMENT is not production")
+        return problems
+    if settings.jwt_secret in DEFAULT_JWT_SECRETS or len(settings.jwt_secret) < MIN_SECRET_LEN:
+        problems.append(f"JWT_SECRET is a default or shorter than {MIN_SECRET_LEN} characters")
+    if len(settings.edge_secret) < MIN_SECRET_LEN:
+        problems.append(f"EDGE_SECRET is missing or shorter than {MIN_SECRET_LEN} characters")
+    if settings.seed_demo:
+        problems.append("SEED_DEMO is on (the demo accounts have a public password); set SEED_DEMO=false")
+    if env.get("LLM_FAKE", "").strip().lower() in ("1", "true", "yes", "on"):
+        problems.append("LLM_FAKE is on (scripted fake model)")
+    url = settings.database_url
+    if url.startswith("sqlite"):
+        problems.append("DATABASE_URL is SQLite; production needs Postgres")
+    elif url.startswith(("postgres://", "postgresql")):
+        sslmode = parse_qs(urlparse(url).query).get("sslmode", [""])[0]
+        if sslmode not in SAFE_SSLMODES:
+            problems.append("DATABASE_URL must set sslmode=require (or verify-full)")
+    return problems
 
 
 @lru_cache
