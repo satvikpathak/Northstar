@@ -270,7 +270,8 @@ def test_runs_and_trace_endpoints(client, session, project, student):
 
 
 def test_admin_agents_list_update_validate_and_reset(client, session, project, student, faculty, admin):
-    agents = client.get("/api/admin/agents", headers=auth(student)).json()
+    assert client.get("/api/admin/agents", headers=auth(student)).status_code == 403  # prompts are staff-only
+    agents = client.get("/api/admin/agents", headers=auth(faculty)).json()
     assert [a["key"] for a in agents] == ["mentor", "scope", "datasets", "planner", "reviewer"]
 
     url = "/api/admin/agents/planner"
@@ -318,14 +319,16 @@ def test_admin_agents_list_update_validate_and_reset(client, session, project, s
     assert session.get(AgentConfig, "planner").model == "claude-opus-5-5"
 
 
-def test_admin_tools_and_usage_stats(client, session, project, student, admin):
-    tools = client.get("/api/admin/tools", headers=auth(student)).json()
+def test_admin_tools_and_usage_stats(client, session, project, student, faculty, admin):
+    assert client.get("/api/admin/tools", headers=auth(student)).status_code == 403
+    tools = client.get("/api/admin/tools", headers=auth(faculty)).json()
     assert {"name", "description", "requires_approval"} <= set(tools[0])
     assert any(t["name"] == "propose_plan" and t["requires_approval"] for t in tools)
 
     use_fake(turn(text("hi"), usage=(1000, 100, 0, 0)))
     client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
     assert client.get("/api/stats/usage", headers=auth(student)).status_code == 403
+    assert client.get("/api/stats/usage", headers=auth(faculty)).status_code == 200
     stats = client.get("/api/stats/usage", headers=auth(admin)).json()
     assert stats["totals"]["runs"] == 1 and stats["totals"]["input_tokens"] == 1000
     assert stats["by_agent"][0]["agent"] == "mentor"

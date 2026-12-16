@@ -488,7 +488,7 @@ async def run_events(
 
 @router.get("/admin/agents")
 def admin_agents(
-    session: Session = Depends(get_session), user: User = Depends(get_current_user)
+    session: Session = Depends(get_session), user: User = Depends(require_role(Role.faculty, Role.admin))
 ) -> list[dict[str, Any]]:
     order = {key: i for i, key in enumerate(load_seed_agents())}
     configs = session.exec(select(AgentConfig)).all()
@@ -549,7 +549,7 @@ def reset_agent_config(
 
 
 @router.get("/admin/tools")
-def admin_tools(user: User = Depends(get_current_user)) -> list[dict[str, Any]]:
+def admin_tools(user: User = Depends(require_role(Role.faculty, Role.admin))) -> list[dict[str, Any]]:
     return list_tools()
 
 
@@ -560,7 +560,7 @@ def admin_tools(user: User = Depends(get_current_user)) -> list[dict[str, Any]]:
 def usage_stats(
     days: int = Query(default=30, ge=1, le=366),
     session: Session = Depends(get_session),
-    user: User = Depends(require_role(Role.admin)),
+    user: User = Depends(require_role(Role.faculty, Role.admin)),
 ) -> dict[str, Any]:
     since = datetime.now(UTC) - timedelta(days=days)
     runs = session.exec(select(AgentRun).where(AgentRun.started_at >= since)).all()
