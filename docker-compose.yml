@@ -1,0 +1,16 @@
+services:
+  api:
+    build: { context: ./backend, args: { DEV: "1" } }
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgresql://pilot:pilot@db:5432/projectpilot
+    ports: ["8000:8000"]
+    volumes: ["./backend:/app"]
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on: [db]
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: pilot, POSTGRES_PASSWORD: pilot, POSTGRES_DB: projectpilot }
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+volumes:
+  pgdata:

@@ -1,0 +1,36 @@
+"""Settings from environment variables (see .env.example)."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_name: str = "ProjectPilot"
+    environment: str = "development"  # development | production | test
+    database_url: str = "sqlite:///./data/projectpilot.db"
+    jwt_secret: str = "change-me-in-production"
+    jwt_expiry_hours: int = 72
+    cors_origins: str = "http://localhost:3000"
+    upload_dir: str = "./data/uploads"
+    max_upload_mb: int = 20
+
+    anthropic_api_key: str | None = None
+    default_model: str = "claude-opus-5-5"
+    github_token: str | None = None  # optional, raises GitHub API rate limits
+    hf_token: str | None = None  # optional, Hugging Face Hub search works without it
+
+    checkin_cron: str = "0 9 * * MON"  # weekly autonomous check-in
+    scheduler_enabled: bool = True
+    seed_demo: bool = True
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

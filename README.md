@@ -1,0 +1,19 @@
+# ProjectPilot
+
+**An autonomous, multi-agent mentor for academic projects.** ProjectPilot helps a student team refine its
+project scope, find datasets and prior work, plan milestones against the real deadline, and review submitted
+progress against a checklist that faculty can customise. A scheduler checks in on every project by itself and
+flags teams that are falling behind.
+
+> Final-year project: an autonomous academic project mentor. Built by Satvik Pathak.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
+
+## Run locally
+
+```bash
+cp .env.example .env          # add ANTHROPIC_API_KEY
+docker compose up --build     # API on http://localhost:8000
+```
+
+Tests: `docker compose run --rm api pytest -q`
