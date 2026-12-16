@@ -1,3 +1,5 @@
+/** Field-by-field comparison of two scopes, side by side or as one unified diff. */
+
 import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { Risk, ScopeFields } from "@/lib/types";

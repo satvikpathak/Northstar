@@ -1,3 +1,5 @@
+/** Build-time frontend config: API origin, mock mode, demo accounts, and the agent model and effort lists. */
+
 /**
  * Backend origin; the REST API lives under `${API_URL}/api`.
  * Production builds default to "" (same origin: the Cloudflare Worker sends /api/* to the API service, so there is
@@ -15,7 +17,9 @@ export const API_BASE = `${API_URL}/api`;
 /** Dev-only fixture mode. Off unless NEXT_PUBLIC_MOCK=1 at build time. */
 export const MOCK = process.env.NEXT_PUBLIC_MOCK === "1";
 
+// Must match backend app/agents/pricing.py ALLOWED_MODELS (the keys of PRICES).
 export const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] as const;
+// Must match backend app/agents/seed.py EFFORTS.
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 export const DEMO_ACCOUNTS = [

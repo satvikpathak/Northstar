@@ -1,5 +1,7 @@
 "use client";
 
+/** Admin > Checklists: create, edit and delete the review checklists (items, stages, weights) the reviewer uses. */
+
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, ListChecks, Plus, Save, Trash2, Undo2 } from "lucide-react";

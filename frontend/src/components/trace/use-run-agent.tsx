@@ -1,5 +1,7 @@
 "use client";
 
+/** Hook for project pages: run an agent from a button and show its trace in RunDrawer. */
+
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";

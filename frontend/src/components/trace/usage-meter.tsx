@@ -1,3 +1,5 @@
+/** Token and cost meter for an agent run. */
+
 import { Coins } from "lucide-react";
 import type { Usage } from "@/lib/trace";
 import { cn, formatTokens, formatUsd } from "@/lib/utils";

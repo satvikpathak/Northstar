@@ -1,3 +1,5 @@
+/** Landing closing section: links to register, try the demo or sign in. */
+
 import Link from "next/link";
 import { TryDemo } from "../try-demo";
 import { SectionFrame, type SectionProps } from "./section-frame";

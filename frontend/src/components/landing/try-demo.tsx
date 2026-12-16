@@ -1,5 +1,7 @@
 "use client";
 
+/** Try the demo button: one-click sign-in to the seeded demo account, used on the landing page. */
+
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";

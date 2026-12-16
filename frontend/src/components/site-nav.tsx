@@ -1,5 +1,7 @@
 "use client";
 
+/** The shared top bar (SiteNav) for the landing page and the app, with its phone menu. */
+
 import * as React from "react";
 import Link from "next/link";
 import { Dialog as DialogPrimitive } from "radix-ui";

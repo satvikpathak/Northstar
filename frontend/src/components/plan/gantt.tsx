@@ -1,5 +1,7 @@
 "use client";
 
+/** Plain-SVG Gantt chart and its legend, used by the plan tab and plan proposals. */
+
 import * as React from "react";
 import type { MilestoneStatus } from "@/lib/types";
 import { addDays, cn, daysBetween, formatShortDate, parseDate, startOfToday } from "@/lib/utils";

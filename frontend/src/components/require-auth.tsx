@@ -1,5 +1,7 @@
 "use client";
 
+/** RequireAuth sends anonymous users to /login; RoleGate shows a page only to the given roles. */
+
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";

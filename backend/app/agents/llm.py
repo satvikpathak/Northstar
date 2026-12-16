@@ -4,6 +4,10 @@ Everything that talks to the model goes through ``get_client()`` so tests (and t
 inject a fake with the same ``client.messages.stream(...)`` / ``client.beta.messages.stream(...)`` interface
 via ``set_client_factory``, and opens its stream with ``message_stream()`` so refusal fallbacks are applied
 on every request path.
+
+Called by: app.agents.runtime, app.services.checkin, app.services.spend_ledger, app.api.agents_routes,
+    app.agents.fake_llm, app.main (health), app.cli.
+Calls: the anthropic SDK (AsyncAnthropic), app.config (ANTHROPIC_API_KEY).
 """
 
 from __future__ import annotations

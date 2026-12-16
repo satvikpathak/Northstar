@@ -1,5 +1,7 @@
 "use client";
 
+/** Scope page card: how close the project is to its saved related work and to other projects (useInsights). */
+
 import { Cpu, ExternalLink, Lightbulb, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

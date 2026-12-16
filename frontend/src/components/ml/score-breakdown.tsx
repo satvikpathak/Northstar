@@ -1,5 +1,7 @@
 "use client";
 
+/** Tooltip body that explains a dataset's hybrid reranker score. */
+
 import type { ScoreBreakdown } from "@/lib/ml";
 
 const fmt = (x: number | null | undefined) => (x == null ? "n/a" : x.toFixed(2));

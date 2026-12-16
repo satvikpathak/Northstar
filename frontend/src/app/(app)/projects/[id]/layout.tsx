@@ -1,5 +1,7 @@
 "use client";
 
+/** Project layout: loads the project (useProject) and shows its title, badges and ProjectTabs above each tab. */
+
 import Link from "next/link";
 import { CalendarClock, ChevronRight, FolderX, GitBranch } from "lucide-react";
 import { HealthBadge, StatusBadge } from "@/components/health";

@@ -1,5 +1,7 @@
 "use client";
 
+/** Review of a Scope Refiner proposal: compare, edit, accept or reject. */
+
 import * as React from "react";
 import Link from "next/link";
 import { Check, ExternalLink, PencilLine, Target, X } from "lucide-react";

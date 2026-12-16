@@ -1,5 +1,7 @@
 "use client";
 
+/** Milestone list of the plan tab: due dates, countdowns and a status toggle per milestone. */
+
 import { Check, Circle, CircleDot, Clock, Flame, GitMerge, Package } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { Milestone, MilestoneStatus } from "@/lib/types";

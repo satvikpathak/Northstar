@@ -1,3 +1,5 @@
+/** Shared wrapper of a landing section: band colour, section number and revealed headline. */
+
 import type * as React from "react";
 import { RevealLines } from "./reveal-lines";
 import styles from "./sections.module.css";

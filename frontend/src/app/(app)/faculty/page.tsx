@@ -1,5 +1,7 @@
 "use client";
 
+/** Faculty overview: every project's health and latest review, with filters, a health chart and similar projects. */
+
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";

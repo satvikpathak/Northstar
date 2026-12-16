@@ -1,5 +1,7 @@
 "use client";
 
+/** Project Overview tab: health, milestones, nudges with a check-in button, and pending proposals. */
+
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
