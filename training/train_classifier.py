@@ -241,6 +241,7 @@ def main() -> None:
     export_onnx(model, temperature, x_tr.shape[1], run_dir / "model.onnx")
     head = {
         "name": cfg.name,
+        "run_dir": run_dir.as_posix(),
         "embedding_model": "BAAI/bge-small-en-v1.5",
         "embedding_dim": int(x_tr.shape[1]),
         "hidden_sizes": cfg.hidden_sizes,
