@@ -22,7 +22,7 @@ from app.models import Role, User
 router = APIRouter(prefix="/api", tags=["ml"])
 log = logging.getLogger(__name__)
 
-EVALS_LATEST = Path(__file__).resolve().parent.parent / "ml" / "data" / "evals_latest.json"
+EVALS_LATEST = Path(__file__).resolve().parent.parent / "ml" / "eval_results" / "latest.json"
 STAFF = (Role.faculty, Role.admin)
 
 

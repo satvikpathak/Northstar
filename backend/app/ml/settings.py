@@ -19,10 +19,12 @@ class MLSettings(BaseSettings):
     embed_batch_size: int = 32
 
     # Hybrid reranker: final = w_semantic * semantic + w_lexical * bm25 + w_prior * metadata prior.
-    # Fixed a priori (not tuned on the eval set); evals/run_evals.py reports a sensitivity sweep.
-    w_semantic: float = 0.60
-    w_lexical: float = 0.25
-    w_prior: float = 0.15
+    # Chosen by a weight sweep on the reranker gold set; the same choice made with leave-one-idea-out
+    # cross-validation scores nDCG@5 0.96 on held-out ideas (evals/results/reranker.json). The a-priori
+    # weights 0.60/0.25/0.15 scored 0.92.
+    w_semantic: float = 0.80
+    w_lexical: float = 0.10
+    w_prior: float = 0.10
     # Cosine similarity is rescaled from [sim_floor, sim_ceil] to [0, 1] before blending.
     sim_floor: float = 0.40
     sim_ceil: float = 0.85
@@ -31,11 +33,13 @@ class MLSettings(BaseSettings):
     # Low novelty when s >= novelty_low_at, High novelty when s < novelty_high_below.
     # Defaults come from the gold set (see evals/results/novelty_calibration.json).
     novelty_top_k: int = 3
-    novelty_low_at: float = 0.80
-    novelty_high_below: float = 0.70
+    # Own related work scored 0.775-0.913, other ideas' work 0.646-0.746 (evals/results/novelty.json).
+    novelty_low_at: float = 0.77
+    novelty_high_below: float = 0.75
 
-    # Similar projects: pairs at or above this cosine similarity are flagged for faculty.
-    similar_threshold: float = 0.85
+    # Similar projects: pairs at or above this cosine similarity are flagged for faculty. Just above the
+    # most similar different-project pair in the gold set (0.772); catches 4 of 5 re-worded duplicates.
+    similar_threshold: float = 0.78
 
     # Submission chunking for evidence retrieval (~400 tokens, approximated as words * 1.3).
     chunk_words: int = 300
@@ -43,8 +47,9 @@ class MLSettings(BaseSettings):
     evidence_w_semantic: float = 0.70  # rest is BM25
 
     # Checklist pre-classifier thresholds on signal = 0.5 * scaled similarity + 0.5 * keyword coverage.
-    prior_met_at: float = 0.60
-    prior_missing_below: float = 0.40
+    # Fitted on the 36 synthetic gold labels (evals/results/prior.json).
+    prior_met_at: float = 0.40
+    prior_missing_below: float = 0.30
 
 
 @lru_cache

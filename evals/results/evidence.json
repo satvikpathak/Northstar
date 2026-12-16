@@ -1,0 +1,48 @@
+{
+ "task": "For every met/partial gold item, query = the checklist item's title + description + evidence rule; a hit is a returned chunk covering at least half of the gold evidence sentence.",
+ "note": "The synthetic reports are short (about 300 words), so at the production chunk size most reports are 1-2 chunks and retrieval is near-trivial; the 60-word setting is the harder test.",
+ "production_300w": {
+  "chunk_words": 300,
+  "overlap_words": 50,
+  "mean_chunks_per_submission": 1.5,
+  "queries": 25,
+  "chance": {
+   "r@1": 0.72,
+   "r@3": 1.0
+  },
+  "bm25": {
+   "r@1": 1.0,
+   "r@3": 1.0
+  },
+  "embeddings": {
+   "r@1": 0.72,
+   "r@3": 1.0
+  },
+  "hybrid": {
+   "r@1": 1.0,
+   "r@3": 1.0
+  }
+ },
+ "fine_60w": {
+  "chunk_words": 60,
+  "overlap_words": 15,
+  "mean_chunks_per_submission": 6.6667,
+  "queries": 25,
+  "chance": {
+   "r@1": 0.2009,
+   "r@3": 0.5424
+  },
+  "bm25": {
+   "r@1": 0.48,
+   "r@3": 0.96
+  },
+  "embeddings": {
+   "r@1": 0.6,
+   "r@3": 0.88
+  },
+  "hybrid": {
+   "r@1": 0.52,
+   "r@3": 0.96
+  }
+ }
+}
