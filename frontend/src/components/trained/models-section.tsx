@@ -117,8 +117,9 @@ function ModelCard({ s }: { s: TrainedSummary }) {
         </div>
         <p className="text-xs text-muted-foreground">
           Calibration error (ECE) {fmt(s.test.ece_raw, 4)} raw, {fmt(s.test.ece_temperature_scaled, 4)} after temperature scaling.
-          Every number here is read from the committed run files: <code>{s.run_dir}</code>; model card <code>{s.model_card}</code>;
-          notebook <code>{s.notebook}</code>.
+          {/* break-all: these paths have no spaces and would push a phone screen sideways */}
+          Every number here is read from the committed run files: <code className="break-all">{s.run_dir}</code>; model
+          card <code className="break-all">{s.model_card}</code>; notebook <code className="break-all">{s.notebook}</code>.
         </p>
       </CardContent>
     </Card>
