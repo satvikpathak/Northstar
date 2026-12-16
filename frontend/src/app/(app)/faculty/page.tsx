@@ -23,10 +23,11 @@ import { cn, countdown, daysUntil, formatDate, formatUsd } from "@/lib/utils";
 type SortKey = "title" | "health" | "progress_pct" | "last_review_score" | "deadline" | "runs_cost_usd";
 const HEALTH_RANK: Record<string, number> = { behind: 0, at_risk: 1, unknown: 2, on_track: 3 };
 
+/** Owner name plus how many other people are on the project. */
 function teamOf(r: FacultyProjectRow): string {
-  const t = r.team as unknown;
-  if (Array.isArray(t)) return t.join(", ");
-  return typeof t === "string" ? t : "-";
+  const owner = r.owner?.name || r.owner?.email || "-";
+  const others = Math.max((r.member_count ?? 1) - 1, 0);
+  return others ? `${owner} +${others}` : owner;
 }
 
 function compare(a: FacultyProjectRow, b: FacultyProjectRow, key: SortKey): number {
