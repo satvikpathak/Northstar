@@ -86,11 +86,12 @@ Per-label precision, recall, F1 and support: `metrics_test.json`; plots in `plot
 
 Served files (`training/artifacts/task_types`):
 
-- `export_check.json`: 492 bytes, sha256 `f46bf72305723bdc3600abe4dec5c3227efcecf532331beae5c9416d3ffae257`
 - `idf.npy`: 800,128 bytes, sha256 `ba1807153c0e0e5c82efc7c257287f696b6bac0c4091fc81f2637c1d4fbc1fee`
 - `model.safetensors`: 1,372,136 bytes, sha256 `1ceea4dd5578a65efa86216aa05d2bc295d8a3915daca0c468649f327f0b04fe`
 - `settings.json`: 321 bytes, sha256 `ceb41b92c360cb2235cff7424547cafc56fbacf246d45276d12faa369d18e9c7`
 - `vocabulary.json`: 3,133,944 bytes, sha256 `1da5908c2a70e527f95e688bc5c679c4a201a2534ec9f83f6707dc0222e289bf`
+- `vocabulary_hash.npy`: 1,600,128 bytes, sha256 `11e95422266fb7cb90ff7ac570b532eb32480533ec792f92cd35976ee7cc86f3`
+- `vocabulary_ids.npy`: 800,128 bytes, sha256 `e4cb51c64529edb134be096efa5d5b470277dc8c92d655dc559a1f81ca043b71`
 - `wide_int8.npy`: 10,000,128 bytes, sha256 `07baf0d3fb2c907256cf436391da64dfd13b706ff5a8ae2717f992b02bf7222d`
 - `wide_scale.npy`: 800,128 bytes, sha256 `b8d3731dd27afcc3f487b39fffd63ed6b257321d95c1e7f362612a64d733b150`
 

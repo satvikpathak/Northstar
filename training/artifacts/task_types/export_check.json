@@ -1,6 +1,6 @@
 {
  "test_rows": 13889,
- "max_abs_probability_difference": 0.003367304801940918,
+ "max_abs_probability_difference": 0.003367185592651367,
  "top1_agreement": 0.999640002879977,
  "served_metrics": {
   "micro_f1": 0.6732587435320889,
@@ -14,5 +14,5 @@
   "precision_at_1": 0.7543379652962776,
   "precision_at_3": 0.3635490916072671
  },
- "served_ms_per_text": 0.599
+ "served_ms_per_text": 0.4
 }
