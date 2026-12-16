@@ -65,6 +65,16 @@ def normalize_github_repo_url(value: str) -> str:
     return f"https://github.com/{match['owner']}/{match['repo']}"
 
 
+# Characters that change how text around them is displayed without being visible themselves: bidi embeddings,
+# overrides and isolates, directional marks, zero-width spaces/joiners and the byte-order mark.
+_INVISIBLE = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\x00-\x1f\x7f-\x9f]")
+
+
+def clean_line(value: str) -> str:
+    """A one-line name or title as people see it: no invisible, bidi or control characters; single spaces."""
+    return " ".join(_INVISIBLE.sub("", value).split())
+
+
 class StrictModel(BaseModel):
     """Base of every request body: unknown keys are a 422, so a client can never set a field we did not list
     (mass assignment, e.g. sending "owner_id" or "role" with a project update)."""
@@ -108,7 +118,7 @@ class RegisterIn(StrictModel):
     @field_validator("name")
     @classmethod
     def _strip_name(cls, value: str) -> str:
-        value = value.strip()
+        value = clean_line(value)
         if not value:
             raise ValueError("Name must not be blank")
         return value
@@ -402,6 +412,14 @@ class ProjectCreate(StrictModel):
             raise ValueError("Must not be blank")
         return value.strip()
 
+    @field_validator("title", "course", "domain")
+    @classmethod
+    def _clean(cls, value: str) -> str:
+        cleaned = clean_line(value)
+        if value and not cleaned:
+            raise ValueError("Must contain visible text")
+        return cleaned
+
     @field_validator("github_url")
     @classmethod
     def _github(cls, value: str | None) -> str | None:
@@ -428,6 +446,16 @@ class ProjectUpdate(StrictModel):
     github_url: str | None = None
     checklist_id: int | None = None
     status: ProjectStatus | None = None
+
+    @field_validator("title", "course", "domain")
+    @classmethod
+    def _clean(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = clean_line(value)
+        if value and not cleaned:
+            raise ValueError("Must contain visible text")
+        return cleaned
 
     @field_validator("github_url")
     @classmethod
