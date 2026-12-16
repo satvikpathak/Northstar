@@ -1,5 +1,7 @@
 "use client";
 
+/** Register form: creates an account with useAuth().register, then opens the role's home page. */
+
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

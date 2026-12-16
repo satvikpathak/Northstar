@@ -1,5 +1,7 @@
 "use client";
 
+/** Headline that reveals its lines as it scrolls into view; used for the landing section titles. */
+
 import * as React from "react";
 import { MOTION, motionAllowed } from "@/lib/motion/config";
 import styles from "./sections.module.css";

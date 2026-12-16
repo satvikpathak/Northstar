@@ -1,3 +1,5 @@
+/** Agent avatar and name badge, coloured from the agent registry in lib/agents.ts. */
+
 import { agentMeta } from "@/lib/agents";
 import { cn } from "@/lib/utils";
 

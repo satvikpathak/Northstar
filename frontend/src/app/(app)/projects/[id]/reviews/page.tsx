@@ -1,5 +1,7 @@
 "use client";
 
+/** Reviews tab: submit work (SubmitForm), run the reviewer, and list past reviews with a score trend. */
+
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

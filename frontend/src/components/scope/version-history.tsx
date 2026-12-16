@@ -1,5 +1,7 @@
 "use client";
 
+/** Scope version history: the saved versions and a diff between any two. */
+
 import * as React from "react";
 import { Bot, Check, GitCompare, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

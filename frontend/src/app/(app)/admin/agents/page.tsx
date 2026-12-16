@@ -1,5 +1,7 @@
 "use client";
 
+/** Admin > Agents: edit each agent's model, effort, tools and system prompt (api.admin.agents), or reset it. */
+
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Lock, RotateCcw, Save, Search, ShieldCheck, Undo2 } from "lucide-react";

@@ -9,6 +9,9 @@ layers are:
     layers.8  Linear(h2 -> labels)
 
 Dropout does nothing at inference time, so it is skipped. Probabilities are sigmoid(logits / temperature).
+
+Called by: app.trained_models.service.
+Calls: numpy only (no PyTorch at run time).
 """
 
 from __future__ import annotations
@@ -75,6 +78,7 @@ class TrainedHead:
         x = np.asarray(embeddings, dtype=np.float32)
         w = self.weights
         for block in range(len(self.hidden_sizes)):
+            # PyTorch Sequential indices: each block is Linear, LayerNorm, GELU, Dropout (training/model.py).
             linear, norm = 4 * block, 4 * block + 1
             x = x @ w[f"layers.{linear}.weight"].T + w[f"layers.{linear}.bias"]
             x = layer_norm(x, w[f"layers.{norm}.weight"], w[f"layers.{norm}.bias"])
@@ -84,7 +88,7 @@ class TrainedHead:
 
     def probabilities(self, embeddings: np.ndarray) -> np.ndarray:
         z = self.logits(embeddings) / self.temperature
-        return 1.0 / (1.0 + np.exp(-np.clip(z, -40, 40)))
+        return 1.0 / (1.0 + np.exp(-np.clip(z, -40, 40)))  # clip: avoids overflow in exp
 
     def top_k(self, embedding: np.ndarray, k: int) -> list[dict]:
         """The k most likely labels for one embedding, highest first. As in evaluation, the top label always

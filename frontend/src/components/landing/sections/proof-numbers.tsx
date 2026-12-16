@@ -1,5 +1,7 @@
 "use client";
 
+/** Numbers of the landing Proof section: each counts up on a flip card that tells how it was counted. */
+
 import * as React from "react";
 import { motionAllowed } from "@/lib/motion/config";
 import { CubeCard } from "./cube-card";

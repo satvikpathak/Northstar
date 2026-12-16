@@ -1,5 +1,7 @@
 "use client";
 
+/** Landing hero: the particle wordmark intro (features/particles), the top bar and the hero buttons. */
+
 import * as React from "react";
 import Link from "next/link";
 import { TryDemo } from "@/components/landing/try-demo";

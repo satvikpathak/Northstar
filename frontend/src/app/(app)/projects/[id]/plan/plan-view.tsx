@@ -1,5 +1,7 @@
 "use client";
 
+/** Plan tab: Gantt chart and milestone list, the Planner's pending proposals, and a button to run the Planner. */
+
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

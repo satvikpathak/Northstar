@@ -1,3 +1,5 @@
+/** /register page: sets the title and renders RegisterForm. */
+
 import type { Metadata } from "next";
 import { RegisterForm } from "./register-form";
 

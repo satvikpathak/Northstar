@@ -1,5 +1,7 @@
 "use client";
 
+/** Top progress bar for client navigations; its state lives in lib/route-progress.ts. */
+
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { doneRouteProgress, isInternalNavigation, startRouteProgress, subscribeRouteProgress } from "@/lib/route-progress";

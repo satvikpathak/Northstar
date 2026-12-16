@@ -9,6 +9,9 @@ final = w_semantic * semantic + w_lexical * bm25 + w_prior * prior, every compon
   (downloads or citations, log-scaled) and recency (papers).
 
 No weights are learned; they are set in MLSettings and reported with a sensitivity sweep in the evals.
+
+Called by: app.ml.service (rescore_project) and app.ml.prior (rescale).
+Calls: app.ml.bm25, app.ml.text, app.ml.settings.
 """
 
 from __future__ import annotations
@@ -28,9 +31,8 @@ _OPEN = ("cc0", "pddl", "mit", "apache", "bsd", "cc-by-4", "cc-by-3", "cc-by-2",
 _SHARE_ALIKE = ("cc-by-sa", "odbl", "gpl", "lgpl", "openrail", "cdla-sharing")
 _RESTRICTED = ("nc", "nd", "research", "academic", "non-commercial", "noncommercial")
 
-DOWNLOADS_SCALE = 1_000_000  # log1p(downloads) / log1p(1M): 1M downloads -> 1.0
-CITATIONS_SCALE = 10_000
-RECENCY_YEARS = 15  # a paper loses all recency credit after 15 years
+# Popularity scales and the recency horizon are ml_downloads_scale, ml_citations_scale and ml_recency_years in
+# app/config.py: popularity = log1p(value) / log1p(scale), capped at 1.0 (1M downloads -> 1.0).
 
 
 def licence_openness(licence: str | None) -> float | None:
@@ -51,14 +53,16 @@ def licence_openness(licence: str | None) -> float | None:
 def popularity(value: int | None, kind: str) -> float | None:
     if value is None or value < 0:
         return None
-    scale = DOWNLOADS_SCALE if kind == "dataset" else CITATIONS_SCALE
+    settings = get_ml_settings()
+    scale = settings.downloads_scale if kind == "dataset" else settings.citations_scale
     return min(math.log1p(value) / math.log1p(scale), 1.0)
 
 
 def recency(year: int | None, this_year: int) -> float | None:
     if not year:
         return None
-    return float(min(max(1 - (this_year - year) / RECENCY_YEARS, 0.0), 1.0))
+    horizon = get_ml_settings().recency_years
+    return float(min(max(1 - (this_year - year) / horizon, 0.0), 1.0))
 
 
 def rescale(sim: float, settings: MLSettings) -> float:
@@ -107,8 +111,8 @@ def rank(
     w_sem, w_lex, w_pri = weights or (settings.w_semantic, settings.w_lexical, settings.w_prior)
     if query_vec is None or cand_vecs is None:
         w_sem = 0.0
-    total = w_sem + w_lex + w_pri or 1.0
-    bm25 = BM25([tokenize(c.text) for c in candidates])
+    total = w_sem + w_lex + w_pri or 1.0  # weights need not sum to 1: dividing keeps final in [0, 1]
+    bm25 = BM25([tokenize(c.text) for c in candidates], k1=settings.bm25_k1, b=settings.bm25_b)
     lexical_raw = bm25.scores(tokenize(query_text))
     lexical = normalise(lexical_raw)
     sims = (cand_vecs @ query_vec).tolist() if w_sem else [0.0] * len(candidates)

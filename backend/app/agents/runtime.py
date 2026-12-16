@@ -6,6 +6,10 @@ tell a delegated specialist's events from the mentor's in the same stream.
 
 Persistence: one ``agent_run`` row per run (tokens, cost, status, final text) and ``agent_step`` rows for
 thinking, text, tool calls/results, delegations, proposals and errors.
+
+Called by: app.api.agents_routes (chat, runs, stream) and app.main (closing interrupted runs).
+Calls: app.agents.llm (Claude client), app.agents.tools.registry (tools), app.agents.pricing,
+    app.services.spend_ledger, app.config (agent_* settings).
 """
 
 from __future__ import annotations
@@ -33,10 +37,8 @@ from app.services import spend_ledger
 
 log = logging.getLogger(__name__)
 
-MAX_DELEGATION_DEPTH = 2  # mentor (0) -> specialist (1) -> specialist (2), never deeper
-TOOL_RESULT_CHARS = 30000  # what the model sees per tool result
-TRACE_OUTPUT_CHARS = 20000  # what the SSE stream / trace stores per tool result
-HISTORY_LIMIT = 12
+# Tunables (delegation depth, history length, tool-result sizes, thinking display) live in app/config.py
+# (agent_* fields); per-agent prompt, model, effort, tools and max steps live in the AgentConfig row.
 # Blocks from a model that declined mid-output: not echoed back when they come before the final fallback
 # block (the docs' "Continuing the conversation" rules); the fallback block itself stays where it was.
 DROPPED_BEFORE_FALLBACK = frozenset({"thinking", "redacted_thinking", "connector_text", "tool_use"})
@@ -108,9 +110,10 @@ def _json(value: Any) -> str:
 
 def _trace_output(output: Any) -> Any:
     text = _json(output)
-    if len(text) <= TRACE_OUTPUT_CHARS:
+    limit = get_settings().agent_trace_output_chars
+    if len(text) <= limit:
         return output
-    return {"truncated": True, "preview": text[:TRACE_OUTPUT_CHARS]}
+    return {"truncated": True, "preview": text[:limit]}
 
 
 def _fallback_boundary(content: list[Any]) -> int:
@@ -168,7 +171,7 @@ def fallback_records(requested_model: str, response: Any) -> list[dict[str, Any]
 def normalise_history(history: list[dict[str, str]]) -> list[dict[str, Any]]:
     """Turn stored chat rows into alternating user/assistant text turns that start with a user turn."""
     turns: list[dict[str, Any]] = []
-    for item in history[-HISTORY_LIMIT:]:
+    for item in history[-get_settings().agent_history_turns :]:
         role = item.get("role")
         content = (item.get("content") or "").strip()
         if role not in ("user", "assistant") or not content:
@@ -335,7 +338,8 @@ class AgentRuntime:
         unknown = sorted(set(cfg.tools) - set(allowed))
         if unknown:
             log.warning("Agent %s lists unknown tools %s; ignoring them", cfg.key, unknown)
-        if ctx.depth >= MAX_DELEGATION_DEPTH and "delegate" in allowed:
+        # A specialist already at the deepest level may not delegate further.
+        if ctx.depth >= get_settings().agent_max_delegation_depth and "delegate" in allowed:
             allowed.remove("delegate")
         tools = tool_definitions(allowed)
         # One cache breakpoint on the system prompt caches the tools + system prefix (tools render first).
@@ -356,7 +360,7 @@ class AgentRuntime:
                 "max_tokens": get_settings().agent_max_tokens,
                 "system": system,
                 "messages": messages,
-                "thinking": {"type": "adaptive", "display": "summarized"},
+                "thinking": {"type": "adaptive", "display": get_settings().agent_thinking_display},
                 "output_config": {"effort": cfg.effort},
                 # Automatic caching: a second breakpoint that follows the end of the conversation, so each
                 # turn of the tool loop reads the previous turns (tool results included) from the cache.
@@ -440,7 +444,9 @@ class AgentRuntime:
                     async with aclosing(tool_events):  # a cancelled run also closes a running child run
                         async for event in tool_events:
                             yield event
-                messages.append({"role": "user", "content": results})  # all results in ONE user message
+                # All results in ONE user message: the API requires every tool_result of a turn to come back
+                # together in the next user message.
+                messages.append({"role": "user", "content": results})
                 continue
             if stop == "pause_turn":
                 if last_turn:
@@ -581,8 +587,9 @@ class AgentRuntime:
         ok = error is None
         if ok:
             content = _json(output)
-            if len(content) > TOOL_RESULT_CHARS:
-                content = content[:TOOL_RESULT_CHARS] + "\n[truncated]"
+            limit = get_settings().agent_tool_result_chars
+            if len(content) > limit:
+                content = content[:limit] + "\n[truncated]"
             results.append({"type": "tool_result", "tool_use_id": block.id, "content": content})
         else:
             summary = summary or error or "error"
@@ -612,10 +619,9 @@ class AgentRuntime:
         target = args["agent"]
         task = args["task"].strip()
         chain = (*ancestry, state.agent)
-        if ctx.depth + 1 > MAX_DELEGATION_DEPTH:
-            holder["error"] = (
-                f"Delegation depth limit ({MAX_DELEGATION_DEPTH}) reached; answer directly instead."
-            )
+        max_depth = get_settings().agent_max_delegation_depth
+        if ctx.depth + 1 > max_depth:
+            holder["error"] = f"Delegation depth limit ({max_depth}) reached; answer directly instead."
             return
         if target in chain:
             holder["error"] = f"Delegation loop refused: {' -> '.join((*chain, target))}."

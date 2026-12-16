@@ -1,3 +1,5 @@
+/** Root layout: fonts, the CSP nonce from middleware, Providers, the route progress bar and the waking banner. */
+
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import localFont from "next/font/local";

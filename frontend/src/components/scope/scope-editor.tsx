@@ -1,5 +1,7 @@
 "use client";
 
+/** Form that edits every scope field; lists are one item per line. */
+
 import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";

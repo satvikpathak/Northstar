@@ -1,5 +1,7 @@
 "use client";
 
+/** Landing buttons: log in / get started when anonymous, open dashboard when signed in. */
+
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";

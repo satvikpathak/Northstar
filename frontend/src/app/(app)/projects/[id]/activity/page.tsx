@@ -1,5 +1,7 @@
 "use client";
 
+/** Project Activity tab: the project's agent runs (api.runs.list) with an agent filter; a row opens /runs/[id]. */
+
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";

@@ -1,5 +1,7 @@
 "use client";
 
+/** Tab bar of a project (Overview, Mentor, Scope, Datasets, Plan, Reviews, Activity) with count badges. */
+
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";

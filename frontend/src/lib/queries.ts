@@ -1,5 +1,7 @@
 "use client";
 
+/** React Query keys (qk) and the shared project and checklist query hooks. */
+
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 

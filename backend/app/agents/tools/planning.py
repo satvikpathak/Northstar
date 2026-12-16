@@ -17,6 +17,7 @@ from app.agents.tools.registry import (
     string,
     tool,
 )
+from app.config import get_settings
 from app.models import Proposal
 from app.services.scheduler_cpm import PlanTask, ScheduleError, schedule
 
@@ -125,14 +126,17 @@ async def propose_scope(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
                 ),
                 "The work breakdown (4-10 milestones is typical).",
             ),
-            "buffer_pct": number("Contingency added to every task, 0-100 (default 15)."),
+            "buffer_pct": number(
+                f"Contingency added to every task, 0-100 (default {get_settings().planner_buffer_pct:g})."
+            ),
         },
         required=["tasks"],
     ),
 )
 async def schedule_milestones(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     project = ctx.require_project()
-    buffer_pct = float(args["buffer_pct"]) if args.get("buffer_pct") is not None else 15.0
+    default_buffer = get_settings().planner_buffer_pct
+    buffer_pct = float(args["buffer_pct"]) if args.get("buffer_pct") is not None else default_buffer
     tasks = [
         PlanTask(
             t["key"].strip(),

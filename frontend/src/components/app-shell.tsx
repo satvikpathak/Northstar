@@ -1,5 +1,7 @@
 "use client";
 
+/** Frame of every signed-in page: the shared SiteNav top bar with role-based links and the account menu. */
+
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";

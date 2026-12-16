@@ -1,5 +1,7 @@
 "use client";
 
+/** Banner shown while the sleeping API starts up; its state comes from lib/waking.ts. */
+
 import * as React from "react";
 import { LoaderCircle } from "lucide-react";
 import { isWaking, subscribeWaking } from "@/lib/waking";

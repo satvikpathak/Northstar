@@ -4,6 +4,10 @@ Tools register themselves with the ``@tool`` decorator in their own modules; ``l
 those modules once. The runtime validates every model-supplied input against the schema before calling the
 handler, and a handler signals a recoverable failure by raising ``ToolError`` (returned to the model as an
 ``is_error`` tool result).
+
+Called by: every app/agents/tools/*.py (the @tool decorator), app.agents.runtime, app.api.agents_routes,
+    app.api.public.
+Calls: imports the modules in BUILTIN_TOOL_MODULES so their tools register.
 """
 
 from __future__ import annotations
@@ -81,7 +85,7 @@ class ToolSpec:
             "name": self.name,
             "description": self.description,
             "input_schema": self.input_schema,
-            "strict": True,
+            "strict": True,  # the API guarantees the model's tool input matches input_schema
         }
 
 

@@ -1,3 +1,5 @@
+/** Small shared helpers: class names, date parsing and formatting, countdowns, money and token formats. */
+
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
