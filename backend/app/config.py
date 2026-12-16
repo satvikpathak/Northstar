@@ -51,8 +51,17 @@ class Settings(BaseSettings):
         False,
         description="Download the model at run time if it is not cached (development only; the image has it)",
     )
-    ml_embed_threads: int | None = Field(None, description="ONNX Runtime CPU threads (empty = automatic)")
-    ml_embed_batch_size: int = Field(32, description="Texts embedded per batch")
+    # One ONNX thread and small batches keep peak memory near 265 MiB (measured; 290+ MiB with batch 32) and
+    # leave the CPU to the API on a 0.1-CPU host.
+    ml_embed_threads: int | None = Field(1, description="ONNX Runtime CPU threads (empty = automatic)")
+    ml_embed_batch_size: int = Field(4, description="Texts embedded per batch")
+    ml_warmup: bool = Field(True, description="Load the embedding model in the background at start-up")
+    ml_model_wait_seconds: float = Field(
+        2.0, description="How long a request waits for a model still loading before it falls back"
+    )
+    ml_background_wait_seconds: float = Field(
+        180.0, description="How long a background task waits for a model still loading"
+    )
     ml_workers: int = Field(
         2,
         description="Concurrent embedding-model calls in the process, and the threads that run agent ML work "

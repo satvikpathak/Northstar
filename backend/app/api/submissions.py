@@ -6,12 +6,13 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile, status
 from sqlmodel import col, select
 
 from app.api.deps import CurrentUser, ProjectDep, SessionDep, get_child_or_404
 from app.auth import get_project_for_user
 from app.config import get_settings
+from app.ml.refresh import index_statuses, index_submission_ml
 from app.models import Milestone, Review, Submission
 from app.schemas import ReviewOut, SubmissionDetail, SubmissionOut, normalize_github_repo_url
 from app.services.pdf import PdfExtractionError, extract_pdf_text
@@ -29,7 +30,7 @@ def _422(message: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message)
 
 
-def submission_out(sub: Submission, full: bool = False) -> SubmissionOut:
+def submission_out(sub: Submission, full: bool = False, index_status: str | None = None) -> SubmissionOut:
     data = {
         "id": sub.id,
         "project_id": sub.project_id,
@@ -43,6 +44,7 @@ def submission_out(sub: Submission, full: bool = False) -> SubmissionOut:
         "text_preview": (sub.text or "")[:PREVIEW_CHARS],
         "created_by": sub.created_by,
         "created_at": sub.created_at,
+        "index_status": index_status or "none",
     }
     return SubmissionDetail(**data, text=sub.text or "") if full else SubmissionOut(**data)
 
@@ -105,6 +107,7 @@ def create_submission(
     project: ProjectDep,
     session: SessionDep,
     user: CurrentUser,
+    background: BackgroundTasks,
     kind: Literal["pdf", "github", "text", "url"] = Form(...),
     title: str = Form(default="", max_length=200),
     stage: Literal["proposal", "midterm", "final", "any"] = Form(default="any"),
@@ -167,7 +170,11 @@ def create_submission(
             Path(sub.file_path).unlink(missing_ok=True)
         raise
     session.refresh(sub)
-    return submission_out(sub, full=True)
+    if (sub.text or "").strip():
+        # Embed the chunks after the response: the upload returns at once and the submission shows
+        # "indexing" until done; a review that starts first indexes it itself (find_evidence).
+        background.add_task(index_submission_ml, sub.id)
+    return submission_out(sub, full=True, index_status=index_statuses(session, [sub])[sub.id])
 
 
 @router.get("/projects/{project_id}/submissions", response_model=list[SubmissionOut])
@@ -177,14 +184,15 @@ def list_submissions(project: ProjectDep, session: SessionDep) -> list[Submissio
         .where(Submission.project_id == project.id)
         .order_by(col(Submission.created_at).desc(), col(Submission.id).desc())
     )
-    return [submission_out(s) for s in rows]
+    rows = list(rows)
+    statuses = index_statuses(session, rows)
+    return [submission_out(s, index_status=statuses[s.id]) for s in rows]
 
 
 @router.get("/projects/{project_id}/submissions/{submission_id}", response_model=SubmissionDetail)
 def get_submission(project: ProjectDep, submission_id: int, session: SessionDep) -> SubmissionOut:
-    return submission_out(
-        get_child_or_404(session, Submission, submission_id, project.id, "Submission"), True
-    )
+    sub = get_child_or_404(session, Submission, submission_id, project.id, "Submission")
+    return submission_out(sub, True, index_statuses(session, [sub])[sub.id])
 
 
 @router.get("/projects/{project_id}/reviews", response_model=list[ReviewOut])

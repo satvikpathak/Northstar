@@ -180,7 +180,11 @@ def refresh_project_vectors(project_ids: list[int] | None = None) -> int:
     projects were refreshed.
     """
     from app.db import engine  # local import: keeps this module importable without a database
+    from app.ml.warmup import wait_for_model
 
+    if not wait_for_model(get_ml_settings().background_wait_seconds):
+        log.warning("Skipped refreshing project embeddings: the embedding model is not available")
+        return 0
     try:
         with Session(engine, expire_on_commit=False) as session:
             ids = stale_project_ids(session) if project_ids is None else project_ids

@@ -122,6 +122,22 @@ AMD EPYC 9655 host; raw numbers in `evals/results/bench_1cpu.json` and `bench_2c
 The API image grows from 411 MB to 831 MB with fastembed, ONNX Runtime and the model (*measured*,
 `docker image inspect`).
 
+**Small hosts (0.1 CPU / 512 MB, for example Render's free size).** There the model load took 14 s and
+encoding about 0.5 s per chunk (measured by the deploy lane), so the API never waits for the model in a
+request:
+- At start-up the model loads in a background thread (`ML_WARMUP`). Until it is ready, a request waits at
+  most `ML_MODEL_WAIT_SECONDS` (2 s) and then falls back: `find_evidence` ranks passages by BM25 only and
+  says so (`"retrieval": "bm25_only"` with a note), `get_checklist` leaves out the prior with an
+  `ml_prior_note`, the insights endpoint answers 503 with `Retry-After: 5`, and an agent's dataset or paper
+  save skips the rescore (the scores show as stale and a background refresh computes them later).
+- An uploaded PDF or text submission is chunked and embedded by a background task after the upload
+  response; the submission's `index_status` is `indexing` until then (`indexed`, or `failed` if the model is
+  unavailable, in which case the review's `find_evidence` indexes it when it runs).
+- ONNX Runtime uses 1 thread and batches of 4 (`ML_EMBED_THREADS`, `ML_EMBED_BATCH_SIZE`): peak memory of a
+  load plus 32 passages fell from 295 to 264 MiB (*measured*, model alone). The whole app process, started
+  under a 0.1 CPU / 512 MB Docker limit with the model loaded and 28 chunks encoded, peaked at 393 MiB
+  (*measured* with a smoke script; encoding the 28 chunks took 18.5 s there).
+
 **What that means for a deployment.**
 - **API server:** 1-2 vCPU and 1 GB RAM. The whole API container used 388 MiB (*measured* with
   `docker stats` after the end-to-end test suite had run several times with the model loaded), so 1 GB leaves

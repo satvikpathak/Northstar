@@ -3,6 +3,7 @@ checklist pre-classifier priors that get_checklist and assess_item attach to eac
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -11,10 +12,15 @@ from sqlmodel import col, select
 
 from app.agents.tools.registry import ToolContext, ToolError, ToolOutput, integer, obj, string, tool
 from app.ml import prior as ml_prior
+from app.ml.chunking import chunk_text
+from app.ml.encoder import estimate_tokens
 from app.ml.evidence import IndexedChunks, build_index, index_submission, search
 from app.ml.runner import in_session, run_ml
 from app.ml.settings import get_ml_settings
+from app.ml.warmup import wait_for_model
 from app.models import Checklist, Submission
+
+MODEL_LOADING = "The embedding model is still loading"
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +49,24 @@ def _index_by_id(session, submission_id: int) -> IndexedChunks:
     return index_submission(session, submission)
 
 
+async def model_ready() -> bool:
+    """Wait briefly (off the event loop) for the start-up warm-up; False while the model is still loading."""
+    return await asyncio.to_thread(wait_for_model, get_ml_settings().model_wait_seconds)
+
+
+def keyword_index(submission: Submission) -> IndexedChunks:
+    """Chunks with BM25 only (no vectors): used while the embedding model is still loading."""
+    settings = get_ml_settings()
+    chunks = chunk_text(
+        submission.text or "",
+        settings.chunk_words,
+        settings.chunk_overlap_words,
+        count_tokens=estimate_tokens,
+        max_tokens=settings.chunk_max_tokens,
+    )
+    return build_index(chunks, np.zeros((len(chunks), 1), np.float32))
+
+
 async def submission_index(ctx: ToolContext, submission: Submission) -> IndexedChunks:
     """The submission's chunk index, built once per run in the ML thread pool (never on the event loop)."""
     cached = ctx.state.get("evidence_index")
@@ -62,6 +86,8 @@ async def priors_for(ctx: ToolContext, checklist: Checklist) -> dict[str, dict[s
     result: dict[str, dict[str, Any]] = {}
     submission = ctx.session.get(Submission, sid) if sid else None
     if submission is not None and (submission.text or "").strip():
+        if not await model_ready():
+            return {}  # not cached: the next call tries again once the model is ready
         try:
             index = await submission_index(ctx, submission)
             for row in await run_ml(ml_prior.classify, list(checklist.items), index):
@@ -106,8 +132,15 @@ async def find_evidence(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
             "This submission has no text to search (for example a GitHub repository or a bare link); "
             "use read_submission instead."
         )
-    index = await submission_index(ctx, submission)
-    hits = await run_ml(search, index, query, top_k)
+    if await model_ready():
+        index = await submission_index(ctx, submission)
+        hits = await run_ml(search, index, query, top_k)
+        retrieval, note = "hybrid", None
+    else:
+        index = keyword_index(submission)
+        hits = search(index, query, top_k, w_semantic=0.0)
+        retrieval = "bm25_only"
+        note = f"{MODEL_LOADING}, so passages are ranked by keyword match (BM25) only."
     for hit in hits:
         if len(hit["text"]) > MAX_CHUNK_CHARS:
             hit["text"] = hit["text"][:MAX_CHUNK_CHARS] + " …"
@@ -115,7 +148,10 @@ async def find_evidence(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
         "submission_id": submission.id,
         "query": query,
         "chunks_indexed": len(index.chunks),
+        "retrieval": retrieval,
         "results": hits,
     }
+    if note:
+        output["note"] = note
     best = hits[0]["marker"] if hits else "nothing"
     return ToolOutput(output, f"{len(hits)} passages for '{query[:40]}', best {best}")
