@@ -32,7 +32,7 @@ export interface ProjectInsights {
     max_similarity: number | null;
     top_k_mean: number | null;
     compared_with: number;
-    thresholds: { low_at: number; high_below: number };
+    thresholds: { low_at: number; high_below: number; top_k: number };
     method: string;
     note?: string;
   };
@@ -83,6 +83,8 @@ export interface ChecklistPrior {
 type MetricRow = { "ndcg@5": number; "recall@5": number; "precision@5": number };
 type RecallRow = { "r@1": number; "r@3": number };
 type ClassifierRow = { accuracy: number; macro_f1: number };
+type ClosenessRange = { min: number; mean: number; max: number };
+type LlmCondition = { skipped?: boolean; message?: string; llm_vs_gold?: ClassifierRow; llm_vs_prior_agreement?: number };
 
 export interface MlParameter {
   name: string;
@@ -108,32 +110,56 @@ export interface EvalResults {
     default_weights: { semantic: number; bm25: number; prior: number };
     summary: Record<string, MetricRow>;
     weight_selection_cv: { "ndcg@5": number; note: string };
+    apriori_weights: { weights: { semantic: number; bm25: number; prior: number }; "ndcg@5": number };
+    weight_sweep: { note: string; default_rank: number; grid_points: number };
   };
-  evidence?: {
-    task: string;
-    note: string;
-    [config: string]:
-      | string
-      | { chunk_words: number; mean_chunks_per_submission: number; queries: number; chance: RecallRow; bm25: RecallRow; embeddings: RecallRow; hybrid: RecallRow };
-  };
+  evidence?: EvidenceResults;
   prior?: {
     task: string;
     labels: Record<string, number>;
     majority_baseline: ClassifierRow & { label: string };
     leave_one_submission_out: Record<string, ClassifierRow>;
-    fitted_on_all: { prior_met_at: number; prior_missing_below: number; in_sample_accuracy: number };
+    variant_selection_nested_cv: ClassifierRow & { note: string };
+    fitted_on_all: { variant: string; prior_met_at: number; prior_missing_below: number; in_sample_accuracy: number };
+    configured: { variant: string; prior_met_at: number; prior_missing_below: number };
   };
-  novelty?: { auc_on_vs_off: number; band_accuracy: number; thresholds: { low_at: number; high_below: number } };
+  novelty?: {
+    papers: { near_duplicate: number; same_field_different: number };
+    near_duplicate_closeness: ClosenessRange;
+    same_field_different_closeness: ClosenessRange;
+    auc_idea_level: number;
+    auc_paper_level_mean: number;
+    loo_cut_accuracy: number;
+    thresholds: { low_at: number; high_below: number };
+  };
   similar_projects?: { pairs: number; duplicates: number; auc: number; precision: number | null; recall: number; threshold: number };
   llm_reviewer?: {
     skipped: boolean;
     message?: string;
-    llm_vs_gold?: ClassifierRow;
-    llm_vs_prior_agreement?: number;
+    prior_hidden?: LlmCondition;
+    prior_shown?: LlmCondition;
   };
 }
 
 const p = (id: number | string) => `/projects/${id}`;
+
+export interface EvidenceConfig {
+  production: boolean;
+  chunk_words: number;
+  mean_chunks_per_submission: number;
+  queries: number;
+  chance: RecallRow;
+  bm25: RecallRow;
+  embeddings: RecallRow;
+  hybrid: RecallRow;
+}
+
+export interface EvidenceResults {
+  task: string;
+  note: string;
+  chunk_sizes: string[];
+  [config: string]: string | string[] | number | EvidenceConfig;
+}
 
 export const mlApi = {
   insights: (id: number | string) => request<ProjectInsights>("GET", `${p(id)}/insights`),

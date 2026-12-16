@@ -1,88 +1,80 @@
 {
- "generated_at": "2026-12-16 11:44 UTC",
+ "generated_at": "2026-12-16 12:55 UTC",
  "model": "BAAI/bge-small-en-v1.5",
- "commit": "4cfab0f",
+ "commit": "wip",
  "reranker": {
   "task": "Rank each idea's real candidate pool (HF Hub datasets + OpenAlex papers); gains relevant=2, partly=1, not_relevant=0. Recall@5 and Precision@5 count 'relevant' only.",
   "ideas": 8,
-  "candidates": 125,
+  "candidates": 156,
   "label_counts": {
    "relevant": 68,
    "partly": 47,
-   "not_relevant": 10
+   "not_relevant": 41
   },
   "default_weights": {
-   "semantic": 0.8,
-   "bm25": 0.1,
+   "semantic": 0.7,
+   "bm25": 0.2,
    "prior": 0.1
   },
   "summary": {
    "random": {
-    "ndcg@5": 0.6646,
-    "recall@5": 0.3214,
-    "precision@5": 0.5371
+    "ndcg@5": 0.5207,
+    "recall@5": 0.2497,
+    "precision@5": 0.4179
    },
    "popularity_only": {
-    "ndcg@5": 0.6357,
+    "ndcg@5": 0.589,
     "recall@5": 0.2861,
     "precision@5": 0.5
    },
    "metadata_prior_only": {
-    "ndcg@5": 0.6012,
-    "recall@5": 0.2354,
-    "precision@5": 0.4
+    "ndcg@5": 0.4887,
+    "recall@5": 0.2215,
+    "precision@5": 0.375
    },
    "bm25_only": {
-    "ndcg@5": 0.8649,
-    "recall@5": 0.4854,
-    "precision@5": 0.8
+    "ndcg@5": 0.8065,
+    "recall@5": 0.434,
+    "precision@5": 0.725
    },
    "hash_embeddings_only": {
-    "ndcg@5": 0.8425,
-    "recall@5": 0.4483,
-    "precision@5": 0.75
+    "ndcg@5": 0.7818,
+    "recall@5": 0.4188,
+    "precision@5": 0.7
    },
    "bge_embeddings_only": {
-    "ndcg@5": 0.9397,
-    "recall@5": 0.5306,
-    "precision@5": 0.875
+    "ndcg@5": 0.886,
+    "recall@5": 0.4903,
+    "precision@5": 0.8
    },
    "hybrid_hash_encoder": {
-    "ndcg@5": 0.8083,
-    "recall@5": 0.4465,
+    "ndcg@5": 0.7894,
+    "recall@5": 0.434,
     "precision@5": 0.725
    },
    "hybrid_bge": {
-    "ndcg@5": 0.9615,
-    "recall@5": 0.5601,
-    "precision@5": 0.925
+    "ndcg@5": 0.9417,
+    "recall@5": 0.5444,
+    "precision@5": 0.9
    }
   },
   "per_idea": [
    {
     "idea": "sentiment-reviews",
-    "candidates": 15,
+    "candidates": 18,
     "relevant": 8,
     "partly": 7,
-    "random_ndcg@5": 0.6815,
-    "popularity_only_ndcg@5": 0.3333,
-    "metadata_prior_only_ndcg@5": 0.6725,
-    "bm25_only_ndcg@5": 0.7021,
-    "hash_embeddings_only_ndcg@5": 0.7443,
+    "random_ndcg@5": 0.575,
+    "popularity_only_ndcg@5": 0.262,
+    "metadata_prior_only_ndcg@5": 0.6003,
+    "bm25_only_ndcg@5": 0.6584,
+    "hash_embeddings_only_ndcg@5": 0.6469,
     "bge_embeddings_only_ndcg@5": 0.9125,
-    "hybrid_hash_encoder_ndcg@5": 0.6469,
-    "hybrid_bge_ndcg@5": 1.0,
+    "hybrid_hash_encoder_ndcg@5": 0.6131,
+    "hybrid_bge_ndcg@5": 0.9026,
     "hybrid_bge_top5": [
      {
       "title": "Optimizing Machine Learning & Deep Learning Models for Sentiment Classification ",
-      "label": "relevant"
-     },
-     {
-      "title": "Sentiment classification on product reviews using machine learning and deep lear",
-      "label": "relevant"
-     },
-     {
-      "title": "A Deep Learning Approach to Sentiment Classification: Insights from Product Revi",
       "label": "relevant"
      },
      {
@@ -90,17 +82,25 @@
       "label": "relevant"
      },
      {
-      "title": "Sentiment Classification of Amazon Product Reviews Based on Machine and Deep Lea",
+      "title": "Sentiment classification on product reviews using machine learning and deep lear",
+      "label": "relevant"
+     },
+     {
+      "title": "ecommerce product reviews sentiment",
+      "label": "partly"
+     },
+     {
+      "title": "A Deep Learning Approach to Sentiment Classification: Insights from Product Revi",
       "label": "relevant"
      }
     ]
    },
    {
     "idea": "plant-disease",
-    "candidates": 17,
+    "candidates": 21,
     "relevant": 9,
     "partly": 8,
-    "random_ndcg@5": 0.6831,
+    "random_ndcg@5": 0.5318,
     "popularity_only_ndcg@5": 0.6864,
     "metadata_prior_only_ndcg@5": 0.4208,
     "bm25_only_ndcg@5": 1.0,
@@ -122,27 +122,27 @@
       "label": "relevant"
      },
      {
-      "title": "Plant leaf disease detection and classification using convolution neural network",
+      "title": "Real-time detection and identification of plant leaf diseases using convolutiona",
       "label": "relevant"
      },
      {
-      "title": "Real-time detection and identification of plant leaf diseases using convolutiona",
+      "title": "Plant leaf disease detection and classification using convolution neural network",
       "label": "relevant"
      }
     ]
    },
    {
     "idea": "speech-emotion",
-    "candidates": 17,
+    "candidates": 21,
     "relevant": 9,
     "partly": 6,
-    "random_ndcg@5": 0.6349,
-    "popularity_only_ndcg@5": 0.9125,
-    "metadata_prior_only_ndcg@5": 0.6725,
+    "random_ndcg@5": 0.5197,
+    "popularity_only_ndcg@5": 0.786,
+    "metadata_prior_only_ndcg@5": 0.4603,
     "bm25_only_ndcg@5": 1.0,
-    "hash_embeddings_only_ndcg@5": 1.0,
-    "bge_embeddings_only_ndcg@5": 0.9125,
-    "hybrid_hash_encoder_ndcg@5": 0.9125,
+    "hash_embeddings_only_ndcg@5": 0.6608,
+    "bge_embeddings_only_ndcg@5": 0.8688,
+    "hybrid_hash_encoder_ndcg@5": 1.0,
     "hybrid_bge_ndcg@5": 1.0,
     "hybrid_bge_top5": [
      {
@@ -154,11 +154,11 @@
       "label": "relevant"
      },
      {
-      "title": "Evaluating deep learning architectures for Speech Emotion Recognition",
+      "title": "Russian speech emotions",
       "label": "relevant"
      },
      {
-      "title": "Tamil Speech Emotion Classification Dataset",
+      "title": "Evaluating deep learning architectures for Speech Emotion Recognition",
       "label": "relevant"
      },
      {
@@ -169,16 +169,16 @@
    },
    {
     "idea": "fake-news",
-    "candidates": 17,
+    "candidates": 21,
     "relevant": 9,
     "partly": 3,
-    "random_ndcg@5": 0.5846,
+    "random_ndcg@5": 0.4654,
     "popularity_only_ndcg@5": 0.6608,
-    "metadata_prior_only_ndcg@5": 0.4017,
-    "bm25_only_ndcg@5": 0.786,
+    "metadata_prior_only_ndcg@5": 0.1898,
+    "bm25_only_ndcg@5": 0.6399,
     "hash_embeddings_only_ndcg@5": 0.8573,
     "bge_embeddings_only_ndcg@5": 1.0,
-    "hybrid_hash_encoder_ndcg@5": 0.6608,
+    "hybrid_hash_encoder_ndcg@5": 0.6399,
     "hybrid_bge_ndcg@5": 1.0,
     "hybrid_bge_top5": [
      {
@@ -190,11 +190,11 @@
       "label": "relevant"
      },
      {
-      "title": "A Novel Approach Towards Fake News Detection: Deep Learning Augmented with Textu",
+      "title": "A Comprehensive Review on Fake News Detection With Deep Learning",
       "label": "relevant"
      },
      {
-      "title": "A Comprehensive Review on Fake News Detection With Deep Learning",
+      "title": "A Novel Approach Towards Fake News Detection: Deep Learning Augmented with Textu",
       "label": "relevant"
      },
      {
@@ -205,15 +205,15 @@
    },
    {
     "idea": "chest-xray",
-    "candidates": 15,
+    "candidates": 19,
     "relevant": 9,
     "partly": 6,
-    "random_ndcg@5": 0.7332,
+    "random_ndcg@5": 0.5577,
     "popularity_only_ndcg@5": 0.7995,
-    "metadata_prior_only_ndcg@5": 0.7995,
+    "metadata_prior_only_ndcg@5": 0.7409,
     "bm25_only_ndcg@5": 1.0,
-    "hash_embeddings_only_ndcg@5": 0.9026,
-    "bge_embeddings_only_ndcg@5": 1.0,
+    "hash_embeddings_only_ndcg@5": 0.9125,
+    "bge_embeddings_only_ndcg@5": 0.9026,
     "hybrid_hash_encoder_ndcg@5": 1.0,
     "hybrid_bge_ndcg@5": 1.0,
     "hybrid_bge_top5": [
@@ -230,27 +230,27 @@
       "label": "relevant"
      },
      {
-      "title": "hf-vision/chest-xray-pneumonia",
+      "title": "chest xray pneumonia",
       "label": "relevant"
      },
      {
-      "title": "opencampus/chest-xray-pneumonia-3class-balanced",
+      "title": "chest xray pneumonia 3class balanced",
       "label": "relevant"
      }
     ]
    },
    {
     "idea": "sign-language",
-    "candidates": 15,
+    "candidates": 19,
     "relevant": 10,
     "partly": 2,
-    "random_ndcg@5": 0.7139,
+    "random_ndcg@5": 0.5305,
     "popularity_only_ndcg@5": 0.4731,
     "metadata_prior_only_ndcg@5": 0.3708,
-    "bm25_only_ndcg@5": 1.0,
+    "bm25_only_ndcg@5": 0.8539,
     "hash_embeddings_only_ndcg@5": 1.0,
-    "bge_embeddings_only_ndcg@5": 1.0,
-    "hybrid_hash_encoder_ndcg@5": 0.8152,
+    "bge_embeddings_only_ndcg@5": 0.9125,
+    "hybrid_hash_encoder_ndcg@5": 0.8304,
     "hybrid_bge_ndcg@5": 1.0,
     "hybrid_bge_top5": [
      {
@@ -266,44 +266,44 @@
       "label": "relevant"
      },
      {
-      "title": "American Sign Language Recognition Using Deep Learning",
+      "title": "asl-mnist",
       "label": "relevant"
      },
      {
-      "title": "asl-mnist",
+      "title": "American Sign Language Recognition Using Deep Learning",
       "label": "relevant"
      }
     ]
    },
    {
     "idea": "paper-summarization",
-    "candidates": 12,
+    "candidates": 16,
     "relevant": 5,
     "partly": 7,
-    "random_ndcg@5": 0.6052,
-    "popularity_only_ndcg@5": 0.5594,
-    "metadata_prior_only_ndcg@5": 0.5594,
-    "bm25_only_ndcg@5": 0.8573,
-    "hash_embeddings_only_ndcg@5": 0.8152,
+    "random_ndcg@5": 0.4497,
+    "popularity_only_ndcg@5": 0.3829,
+    "metadata_prior_only_ndcg@5": 0.2577,
+    "bm25_only_ndcg@5": 0.7261,
+    "hash_embeddings_only_ndcg@5": 0.7557,
     "bge_embeddings_only_ndcg@5": 0.9026,
-    "hybrid_hash_encoder_ndcg@5": 0.8869,
-    "hybrid_bge_ndcg@5": 0.9026,
+    "hybrid_hash_encoder_ndcg@5": 0.6878,
+    "hybrid_bge_ndcg@5": 0.8869,
     "hybrid_bge_top5": [
-     {
-      "title": "Abstractive Summarization for Scientific Papers: An Empirical Study with Diverse",
-      "label": "relevant"
-     },
      {
       "title": "Improved Divide-and-Conquer Approach to Abstractive Summarization of Scientific ",
       "label": "relevant"
      },
      {
-      "title": "SumSurvey: An Abstractive Dataset of Scientific Survey Papers for Long Document ",
+      "title": "Abstractive Summarization for Scientific Papers: An Empirical Study with Diverse",
       "label": "relevant"
      },
      {
       "title": "Transformer-Based Topic Modeling and Abstractive Summarization of Scientific Res",
       "label": "partly"
+     },
+     {
+      "title": "SumSurvey: An Abstractive Dataset of Scientific Survey Papers for Long Document ",
+      "label": "relevant"
      },
      {
       "title": "Enhancing abstractive summarization of scientific papers using structure informa",
@@ -313,123 +313,132 @@
    },
    {
     "idea": "toxic-comments",
-    "candidates": 17,
+    "candidates": 21,
     "relevant": 9,
     "partly": 8,
-    "random_ndcg@5": 0.6806,
+    "random_ndcg@5": 0.5358,
     "popularity_only_ndcg@5": 0.6608,
-    "metadata_prior_only_ndcg@5": 0.9125,
+    "metadata_prior_only_ndcg@5": 0.8688,
     "bm25_only_ndcg@5": 0.5734,
     "hash_embeddings_only_ndcg@5": 0.4208,
-    "bge_embeddings_only_ndcg@5": 0.7896,
+    "bge_embeddings_only_ndcg@5": 0.589,
     "hybrid_hash_encoder_ndcg@5": 0.5438,
-    "hybrid_bge_ndcg@5": 0.7896,
+    "hybrid_bge_ndcg@5": 0.7443,
     "hybrid_bge_top5": [
      {
       "title": "Leveraging Multilingual Transformers for Hate Speech Detection",
       "label": "relevant"
      },
      {
-      "title": "HateXplain: A Benchmark Dataset for Explainable Hate Speech Detection",
-      "label": "relevant"
+      "title": "Detecting toxic comments",
+      "label": "partly"
      },
      {
       "title": "Russian Toxic Comments Multi-label",
       "label": "partly"
      },
      {
-      "title": "Demoting Racial Bias in Hate Speech Detection",
-      "label": "partly"
+      "title": "HateXplain: A Benchmark Dataset for Explainable Hate Speech Detection",
+      "label": "relevant"
      },
      {
-      "title": "Data expansion using back translation and paraphrasing for hate speech detection",
+      "title": "Processed Jigsaw Toxic Comment Classification",
       "label": "relevant"
      }
     ]
    }
   ],
   "weight_selection_cv": {
-   "ndcg@5": 0.9596,
-   "note": "Leave-one-idea-out: weights picked by the sweep on the other 7 ideas, scored on the held-out idea.",
+   "ndcg@5": 0.9223,
+   "note": "Leave-one-idea-out: the weights are picked by the sweep on the other 7 ideas and scored on the held-out idea. This is the honest estimate of the tuned hybrid on an unseen idea; the hybrid_bge row is in-sample because the default weights were chosen on this same gold set.",
    "chosen": [
     {
      "held_out": "sentiment-reviews",
      "weights": {
-      "semantic": 0.8,
-      "bm25": 0.1,
+      "semantic": 0.7,
+      "bm25": 0.2,
       "prior": 0.1
      }
     },
     {
      "held_out": "plant-disease",
      "weights": {
-      "semantic": 0.8,
-      "bm25": 0.1,
+      "semantic": 0.7,
+      "bm25": 0.2,
       "prior": 0.1
      }
     },
     {
      "held_out": "speech-emotion",
      "weights": {
-      "semantic": 0.8,
-      "bm25": 0.1,
+      "semantic": 0.7,
+      "bm25": 0.2,
       "prior": 0.1
      }
     },
     {
      "held_out": "fake-news",
      "weights": {
-      "semantic": 0.8,
-      "bm25": 0.1,
+      "semantic": 0.7,
+      "bm25": 0.2,
       "prior": 0.1
      }
     },
     {
      "held_out": "chest-xray",
      "weights": {
-      "semantic": 0.8,
-      "bm25": 0.1,
+      "semantic": 0.7,
+      "bm25": 0.2,
       "prior": 0.1
      }
     },
     {
      "held_out": "sign-language",
      "weights": {
-      "semantic": 0.8,
-      "bm25": 0.1,
+      "semantic": 0.7,
+      "bm25": 0.2,
       "prior": 0.1
      }
     },
     {
      "held_out": "paper-summarization",
      "weights": {
-      "semantic": 0.9,
-      "bm25": 0.1,
-      "prior": 0.0
+      "semantic": 0.7,
+      "bm25": 0.2,
+      "prior": 0.1
      }
     },
     {
      "held_out": "toxic-comments",
      "weights": {
-      "semantic": 0.8,
+      "semantic": 0.9,
       "bm25": 0.1,
-      "prior": 0.1
+      "prior": 0.0
      }
     }
    ]
   },
+  "apriori_weights": {
+   "weights": {
+    "semantic": 0.6,
+    "bm25": 0.25,
+    "prior": 0.15
+   },
+   "ndcg@5": 0.8953,
+   "note": "The weights used before calibration, scored on the same gold set for comparison."
+  },
   "weight_sweep": {
-   "note": "Sensitivity analysis on the same gold set (in-sample, optimistic). Not used to set the default weights, which were fixed before this evaluation.",
+   "note": "In-sample sweep on the same gold set. The default weights in app/config.py were chosen from this sweep (calibration commit 6cf5253), so the default's score here is optimistic; see weight_selection_cv for the held-out estimate.",
    "default_rank": 1,
    "grid_points": 66,
    "top5": [
     {
      "weights": {
-      "semantic": 0.8,
-      "bm25": 0.1,
+      "semantic": 0.7,
+      "bm25": 0.2,
       "prior": 0.1
      },
-     "ndcg@5": 0.9615
+     "ndcg@5": 0.9417
     },
     {
      "weights": {
@@ -437,7 +446,15 @@
       "bm25": 0.2,
       "prior": 0.0
      },
-     "ndcg@5": 0.9596
+     "ndcg@5": 0.934
+    },
+    {
+     "weights": {
+      "semantic": 0.7,
+      "bm25": 0.3,
+      "prior": 0.0
+     },
+     "ndcg@5": 0.9239
     },
     {
      "weights": {
@@ -445,36 +462,231 @@
       "bm25": 0.1,
       "prior": 0.0
      },
-     "ndcg@5": 0.9596
+     "ndcg@5": 0.9236
     },
     {
      "weights": {
-      "semantic": 0.7,
-      "bm25": 0.2,
+      "semantic": 0.8,
+      "bm25": 0.1,
       "prior": 0.1
      },
-     "ndcg@5": 0.9437
-    },
-    {
-     "weights": {
-      "semantic": 0.7,
-      "bm25": 0.1,
-      "prior": 0.2
-     },
-     "ndcg@5": 0.9409
+     "ndcg@5": 0.9201
     }
    ],
    "worst": {
     "weights": {
      "semantic": 0.0,
-     "bm25": 0.0,
-     "prior": 1.0
+     "bm25": 0.1,
+     "prior": 0.9
     },
-    "ndcg@5": 0.6012
+    "ndcg@5": 0.4847
    }
   }
  },
  "novelty": {
+  "task": "Closeness s = mean(max sim, top-3 mean sim) of each idea against (a) real papers that do the same thing (near_duplicate: expect Low novelty) and (b) real papers from the same field on a different task (same_field_different: expect higher novelty). Papers are OpenAlex title + abstract, as the app embeds them.",
+  "ideas": 8,
+  "papers": {
+   "near_duplicate": 45,
+   "same_field_different": 90
+  },
+  "near_duplicate_closeness": {
+   "min": 0.7437,
+   "mean": 0.8492,
+   "max": 0.9009
+  },
+  "same_field_different_closeness": {
+   "min": 0.6971,
+   "mean": 0.755,
+   "max": 0.8202
+  },
+  "auc_idea_level": 0.9375,
+  "auc_paper_level_mean": 0.971,
+  "loo_cut_accuracy": 0.8125,
+  "loo_cuts": [
+   0.8245,
+   0.8245,
+   0.8245,
+   0.8245,
+   0.8202,
+   0.8245,
+   0.83,
+   0.8245
+  ],
+  "cut_fitted_on_all": 0.8245,
+  "thresholds": {
+   "low_at": 0.825,
+   "high_below": 0.74
+  },
+  "configured_bands": {
+   "near_duplicate": {
+    "Low": 7,
+    "Medium": 1,
+    "High": 0
+   },
+   "same_field_different": {
+    "Low": 0,
+    "Medium": 4,
+    "High": 4
+   }
+  },
+  "note": "auc_idea_level: how often a near-duplicate set is closer than a different-task set (8 x 8 pairs). loo_cut_accuracy: one Low/not-Low cut fitted on 7 ideas, applied to the 8th, both conditions counted. Single-annotator labels; 8 ideas, so one idea moves accuracy by 6 points.",
+  "per_idea": [
+   {
+    "idea": "sentiment-reviews",
+    "near_duplicate": {
+     "band": "Medium",
+     "score": 26,
+     "closeness": 0.7437,
+     "max_similarity": 0.7465,
+     "top_k_mean": 0.7409,
+     "papers": 4
+    },
+    "same_field_different": {
+     "band": "High",
+     "score": 29,
+     "closeness": 0.7126,
+     "max_similarity": 0.7197,
+     "top_k_mean": 0.7055,
+     "papers": 10
+    }
+   },
+   {
+    "idea": "plant-disease",
+    "near_duplicate": {
+     "band": "Low",
+     "score": 10,
+     "closeness": 0.9009,
+     "max_similarity": 0.9051,
+     "top_k_mean": 0.8967,
+     "papers": 6
+    },
+    "same_field_different": {
+     "band": "Medium",
+     "score": 19,
+     "closeness": 0.8117,
+     "max_similarity": 0.8151,
+     "top_k_mean": 0.8084,
+     "papers": 11
+    }
+   },
+   {
+    "idea": "speech-emotion",
+    "near_duplicate": {
+     "band": "Low",
+     "score": 10,
+     "closeness": 0.8974,
+     "max_similarity": 0.8991,
+     "top_k_mean": 0.8957,
+     "papers": 6
+    },
+    "same_field_different": {
+     "band": "High",
+     "score": 28,
+     "closeness": 0.7181,
+     "max_similarity": 0.7218,
+     "top_k_mean": 0.7143,
+     "papers": 11
+    }
+   },
+   {
+    "idea": "fake-news",
+    "near_duplicate": {
+     "band": "Low",
+     "score": 16,
+     "closeness": 0.8399,
+     "max_similarity": 0.8412,
+     "top_k_mean": 0.8386,
+     "papers": 6
+    },
+    "same_field_different": {
+     "band": "High",
+     "score": 28,
+     "closeness": 0.7214,
+     "max_similarity": 0.7261,
+     "top_k_mean": 0.7166,
+     "papers": 12
+    }
+   },
+   {
+    "idea": "chest-xray",
+    "near_duplicate": {
+     "band": "Low",
+     "score": 12,
+     "closeness": 0.8807,
+     "max_similarity": 0.8869,
+     "top_k_mean": 0.8745,
+     "papers": 6
+    },
+    "same_field_different": {
+     "band": "Medium",
+     "score": 18,
+     "closeness": 0.8202,
+     "max_similarity": 0.8298,
+     "top_k_mean": 0.8106,
+     "papers": 12
+    }
+   },
+   {
+    "idea": "sign-language",
+    "near_duplicate": {
+     "band": "Low",
+     "score": 15,
+     "closeness": 0.854,
+     "max_similarity": 0.8704,
+     "top_k_mean": 0.8375,
+     "papers": 6
+    },
+    "same_field_different": {
+     "band": "Medium",
+     "score": 19,
+     "closeness": 0.8056,
+     "max_similarity": 0.8091,
+     "top_k_mean": 0.8022,
+     "papers": 11
+    }
+   },
+   {
+    "idea": "paper-summarization",
+    "near_duplicate": {
+     "band": "Low",
+     "score": 17,
+     "closeness": 0.8287,
+     "max_similarity": 0.8314,
+     "top_k_mean": 0.826,
+     "papers": 6
+    },
+    "same_field_different": {
+     "band": "High",
+     "score": 30,
+     "closeness": 0.6971,
+     "max_similarity": 0.7029,
+     "top_k_mean": 0.6912,
+     "papers": 11
+    }
+   },
+   {
+    "idea": "toxic-comments",
+    "near_duplicate": {
+     "band": "Low",
+     "score": 15,
+     "closeness": 0.8484,
+     "max_similarity": 0.8508,
+     "top_k_mean": 0.8461,
+     "papers": 5
+    },
+    "same_field_different": {
+     "band": "Medium",
+     "score": 25,
+     "closeness": 0.753,
+     "max_similarity": 0.7589,
+     "top_k_mean": 0.7472,
+     "papers": 12
+    }
+   }
+  ]
+ },
+ "novelty_cross_topic": {
   "task": "Closeness s = mean(max sim, top-3 mean sim) of each idea against (a) its own relevant papers (existing close work: expect Low novelty) and (b) the same number of papers from other ideas (no close work: expect High novelty).",
   "on_topic_closeness": {
    "min": 0.7752,
@@ -488,16 +700,16 @@
   },
   "auc_on_vs_off": 1.0,
   "thresholds": {
-   "low_at": 0.77,
-   "high_below": 0.75
+   "low_at": 0.825,
+   "high_below": 0.74
   },
-  "band_accuracy": 1.0,
-  "band_accuracy_note": "In-sample: the thresholds were chosen from these same distributions.",
+  "band_accuracy": 0.6875,
+  "band_accuracy_note": "Cross-topic sanity check with the configured thresholds; not the calibration.",
   "per_idea": [
    {
     "idea": "sentiment-reviews",
     "on_topic": {
-     "band": "Low",
+     "band": "Medium",
      "score": 22,
      "closeness": 0.7752,
      "max_similarity": 0.7814,
@@ -582,7 +794,7 @@
    {
     "idea": "sign-language",
     "on_topic": {
-     "band": "Low",
+     "band": "Medium",
      "score": 18,
      "closeness": 0.8159,
      "max_similarity": 0.8231,
@@ -599,7 +811,7 @@
    {
     "idea": "paper-summarization",
     "on_topic": {
-     "band": "Low",
+     "band": "Medium",
      "score": 18,
      "closeness": 0.8153,
      "max_similarity": 0.8257,
@@ -616,14 +828,14 @@
    {
     "idea": "toxic-comments",
     "on_topic": {
-     "band": "Low",
+     "band": "Medium",
      "score": 18,
      "closeness": 0.8217,
      "max_similarity": 0.8335,
      "top_k_mean": 0.81
     },
     "off_topic": {
-     "band": "High",
+     "band": "Medium",
      "score": 25,
      "closeness": 0.7463,
      "max_similarity": 0.7527,
@@ -704,30 +916,17 @@
  },
  "evidence": {
   "task": "For every met/partial gold item, query = the checklist item's title + description + evidence rule; a hit is a returned chunk covering at least half of the gold evidence sentence.",
-  "note": "The synthetic reports are short (about 300 words), so at the production chunk size most reports are 1-2 chunks and retrieval is near-trivial; the 60-word setting is the harder test.",
-  "production_300w": {
-   "chunk_words": 300,
-   "overlap_words": 50,
-   "mean_chunks_per_submission": 1.5,
-   "queries": 25,
-   "chance": {
-    "r@1": 0.72,
-    "r@3": 1.0
-   },
-   "bm25": {
-    "r@1": 1.0,
-    "r@3": 1.0
-   },
-   "embeddings": {
-    "r@1": 0.72,
-    "r@3": 1.0
-   },
-   "hybrid": {
-    "r@1": 1.0,
-    "r@3": 1.0
-   }
-  },
-  "fine_60w": {
+  "note": "Synthetic gold: 6 short reports (213-396 words) written by the project team, 25 queries. At 300 words most reports are 1-2 chunks, so retrieval is near-trivial and chance is high; smaller chunks are the real test. BM25 alone matches or beats the hybrid on several sizes; the numbers do not show that embeddings add retrieval quality on this set.",
+  "chunk_sizes": [
+   "60w",
+   "100w",
+   "150w",
+   "200w",
+   "300w"
+  ],
+  "min_score": 0.0,
+  "60w": {
+   "production": false,
    "chunk_words": 60,
    "overlap_words": 15,
    "mean_chunks_per_submission": 6.6667,
@@ -748,10 +947,102 @@
     "r@1": 0.52,
     "r@3": 0.96
    }
+  },
+  "100w": {
+   "production": false,
+   "chunk_words": 100,
+   "overlap_words": 20,
+   "mean_chunks_per_submission": 3.8333,
+   "queries": 25,
+   "chance": {
+    "r@1": 0.3047,
+    "r@3": 0.774
+   },
+   "bm25": {
+    "r@1": 0.72,
+    "r@3": 1.0
+   },
+   "embeddings": {
+    "r@1": 0.64,
+    "r@3": 0.96
+   },
+   "hybrid": {
+    "r@1": 0.72,
+    "r@3": 1.0
+   }
+  },
+  "150w": {
+   "production": true,
+   "chunk_words": 150,
+   "overlap_words": 30,
+   "mean_chunks_per_submission": 2.5,
+   "queries": 25,
+   "chance": {
+    "r@1": 0.46,
+    "r@3": 1.0
+   },
+   "bm25": {
+    "r@1": 0.92,
+    "r@3": 1.0
+   },
+   "embeddings": {
+    "r@1": 0.76,
+    "r@3": 1.0
+   },
+   "hybrid": {
+    "r@1": 0.88,
+    "r@3": 1.0
+   }
+  },
+  "200w": {
+   "production": false,
+   "chunk_words": 200,
+   "overlap_words": 40,
+   "mean_chunks_per_submission": 2.1667,
+   "queries": 25,
+   "chance": {
+    "r@1": 0.4867,
+    "r@3": 1.0
+   },
+   "bm25": {
+    "r@1": 0.84,
+    "r@3": 1.0
+   },
+   "embeddings": {
+    "r@1": 0.56,
+    "r@3": 1.0
+   },
+   "hybrid": {
+    "r@1": 0.84,
+    "r@3": 1.0
+   }
+  },
+  "300w": {
+   "production": false,
+   "chunk_words": 300,
+   "overlap_words": 50,
+   "mean_chunks_per_submission": 1.5,
+   "queries": 25,
+   "chance": {
+    "r@1": 0.72,
+    "r@3": 1.0
+   },
+   "bm25": {
+    "r@1": 1.0,
+    "r@3": 1.0
+   },
+   "embeddings": {
+    "r@1": 0.72,
+    "r@3": 1.0
+   },
+   "hybrid": {
+    "r@1": 1.0,
+    "r@3": 1.0
+   }
   }
  },
  "prior": {
-  "task": "Predict met / partial / missing for 6 items x 6 synthetic reports (36 labels) from signal = 0.5 * rescaled best-chunk similarity + 0.5 * keyword coverage, with two thresholds.",
+  "task": "Predict met / partial / missing for 6 items x 6 synthetic reports (36 labels) from a signal (keyword coverage, rescaled best-chunk similarity, or their mean) with two thresholds.",
   "labels": {
    "likely_met": 15,
    "unclear": 10,
@@ -763,45 +1054,45 @@
    "macro_f1": 0.1961
   },
   "leave_one_submission_out": {
-   "signal (similarity + coverage)": {
+   "combined (similarity + coverage)": {
     "accuracy": 0.6389,
-    "macro_f1": 0.6255,
+    "macro_f1": 0.6301,
     "confusion": {
      "likely_met": {
-      "likely_met": 11,
-      "unclear": 3,
+      "likely_met": 9,
+      "unclear": 5,
       "likely_missing": 1
      },
      "unclear": {
-      "likely_met": 2,
-      "unclear": 5,
-      "likely_missing": 3
+      "likely_met": 5,
+      "unclear": 4,
+      "likely_missing": 1
      },
      "likely_missing": {
       "likely_met": 0,
-      "unclear": 4,
-      "likely_missing": 7
+      "unclear": 1,
+      "likely_missing": 10
      }
     }
    },
    "similarity only": {
-    "accuracy": 0.6111,
-    "macro_f1": 0.574,
+    "accuracy": 0.4722,
+    "macro_f1": 0.4652,
     "confusion": {
      "likely_met": {
-      "likely_met": 12,
-      "unclear": 1,
-      "likely_missing": 2
+      "likely_met": 8,
+      "unclear": 2,
+      "likely_missing": 5
      },
      "unclear": {
-      "likely_met": 5,
-      "unclear": 3,
-      "likely_missing": 2
+      "likely_met": 3,
+      "unclear": 4,
+      "likely_missing": 3
      },
      "likely_missing": {
-      "likely_met": 3,
-      "unclear": 1,
-      "likely_missing": 7
+      "likely_met": 0,
+      "unclear": 6,
+      "likely_missing": 5
      }
     }
    },
@@ -827,21 +1118,95 @@
     }
    }
   },
-  "fitted_on_all": {
-   "prior_met_at": 0.4,
-   "prior_missing_below": 0.3,
-   "in_sample_accuracy": 0.75,
-   "in_sample_macro_f1": 0.7446,
-   "note": "These thresholds are the defaults in MLSettings; in-sample numbers are optimistic."
+  "variant_selection_nested_cv": {
+   "accuracy": 0.6667,
+   "macro_f1": 0.6524,
+   "picks": [
+    {
+     "held_out": "s1-crop-disease",
+     "variant": "coverage",
+     "inner_macro_f1": {
+      "coverage": 0.6598,
+      "similarity": 0.6056,
+      "combined": 0.5645
+     }
+    },
+    {
+     "held_out": "s2-study-chatbot",
+     "variant": "coverage",
+     "inner_macro_f1": {
+      "coverage": 0.631,
+      "similarity": 0.3784,
+      "combined": 0.5753
+     }
+    },
+    {
+     "held_out": "s3-speech-emotion",
+     "variant": "coverage",
+     "inner_macro_f1": {
+      "coverage": 0.7261,
+      "similarity": 0.4336,
+      "combined": 0.5851
+     }
+    },
+    {
+     "held_out": "s4-fake-news-extension",
+     "variant": "coverage",
+     "inner_macro_f1": {
+      "coverage": 0.7487,
+      "similarity": 0.4915,
+      "combined": 0.664
+     }
+    },
+    {
+     "held_out": "s5-toxic-moderation",
+     "variant": "coverage",
+     "inner_macro_f1": {
+      "coverage": 0.8648,
+      "similarity": 0.4746,
+      "combined": 0.7592
+     }
+    },
+    {
+     "held_out": "s6-campus-navigation",
+     "variant": "combined",
+     "inner_macro_f1": {
+      "coverage": 0.5986,
+      "similarity": 0.5045,
+      "combined": 0.6236
+     }
+    }
+   ],
+   "note": "Variant and thresholds chosen without the held-out report: the honest estimate of 'pick the best variant, then deploy it'. 36 labels: one label moves accuracy by 2.8 points."
   },
-  "configured_thresholds": {
+  "fitted_on_all": {
+   "variant": "coverage",
+   "prior_met_at": 0.3,
+   "prior_missing_below": 0.16,
+   "in_sample_accuracy": 0.8333,
+   "in_sample_macro_f1": 0.8329,
+   "note": "Thresholds of the configured variant fitted on all 36 labels: the defaults in app/config.py. In-sample numbers are optimistic."
+  },
+  "configured": {
+   "variant": "coverage",
    "prior_met_at": 0.4,
    "prior_missing_below": 0.3
   }
  },
  "llm_reviewer": {
   "skipped": true,
-  "message": "ANTHROPIC_API_KEY is not set, so the LLM reviewer was not run. Set it and rerun to measure LLM-vs-gold and LLM-vs-prior agreement."
+  "estimate": {
+   "model": "claude-opus-5-5",
+   "runs_per_condition": 6,
+   "conditions": [
+    "prior_hidden",
+    "prior_shown"
+   ],
+   "estimated_usd_per_condition": 2.73,
+   "estimated_usd_total": 5.46,
+   "assumptions": "turns = 3 + 2 x items; +700 context tokens per turn; prompt and tools cached after turn 1; 400 output tokens per turn; tokens = characters / 4."
+  },
+  "message": "ANTHROPIC_API_KEY is not set, so the LLM reviewer was not run (estimated $5.46 for both conditions)."
  },
- "runtime_seconds": 44.6
+ "runtime_seconds": 120.9
 }

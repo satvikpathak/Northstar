@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, PageHeader } from "@/components/states";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useEvals, type EvalResults, type MlParameter } from "@/lib/ml";
+import { useEvals, type EvalResults, type EvidenceConfig, type MlParameter } from "@/lib/ml";
 
 const METHOD_LABELS: Record<string, string> = {
   random: "Random order",
@@ -51,7 +51,7 @@ function EvalBody({ data }: { data: EvalResults }) {
   const r = data.reranker;
   const e = data.evidence;
   const p = data.prior;
-  const configs = e ? (["production_300w", "fine_60w"] as const).map((k) => [k, e[k]] as const) : [];
+  const configs = e ? e.chunk_sizes.map((k) => [k, e[k] as EvidenceConfig] as const) : [];
   return (
     <div className="grid gap-6">
       {r && (
@@ -61,8 +61,11 @@ function EvalBody({ data }: { data: EvalResults }) {
             <CardDescription>
               {r.ideas} project ideas, {r.candidates} real candidates from Hugging Face Hub and OpenAlex searches, labelled by hand
               ({r.label_counts.relevant} relevant, {r.label_counts.partly} partly, {r.label_counts.not_relevant} not relevant).
-              Weights {r.default_weights.semantic}/{r.default_weights.bm25}/{r.default_weights.prior} (semantic/BM25/prior);
-              choosing them by leave-one-idea-out cross-validation scores nDCG@5 {n(r.weight_selection_cv["ndcg@5"])} on held-out ideas.
+              Default weights {r.default_weights.semantic}/{r.default_weights.bm25}/{r.default_weights.prior} (semantic/BM25/prior) were
+              chosen by a sweep on this same gold set, so the hybrid row below is in-sample. Held-out estimate (weights chosen
+              leave-one-idea-out): nDCG@5 {n(r.weight_selection_cv["ndcg@5"])}. The a-priori weights{" "}
+              {r.apriori_weights.weights.semantic}/{r.apriori_weights.weights.bm25}/{r.apriori_weights.weights.prior} score{" "}
+              {n(r.apriori_weights["ndcg@5"])}.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
@@ -109,6 +112,7 @@ function EvalBody({ data }: { data: EvalResults }) {
                   <TableHead className="text-right">Embeddings R@1</TableHead>
                   <TableHead className="text-right">Hybrid R@1</TableHead>
                   <TableHead className="text-right">Chance R@3</TableHead>
+                  <TableHead className="text-right">BM25 R@3</TableHead>
                   <TableHead className="text-right">Hybrid R@3</TableHead>
                 </TableRow>
               </TableHeader>
@@ -117,13 +121,15 @@ function EvalBody({ data }: { data: EvalResults }) {
                   typeof c === "object" && c ? (
                     <TableRow key={k}>
                       <TableCell>
-                        {c.chunk_words} words ({n(c.mean_chunks_per_submission)} chunks/report, {c.queries} queries)
+                        {c.chunk_words} words{c.production ? " (production)" : ""} ({n(c.mean_chunks_per_submission)} chunks/report,{" "}
+                        {c.queries} queries)
                       </TableCell>
                       <TableCell className="text-right font-mono tabular-nums">{n(c.chance["r@1"])}</TableCell>
                       <TableCell className="text-right font-mono tabular-nums">{n(c.bm25["r@1"])}</TableCell>
                       <TableCell className="text-right font-mono tabular-nums">{n(c.embeddings["r@1"])}</TableCell>
                       <TableCell className="text-right font-mono tabular-nums">{n(c.hybrid["r@1"])}</TableCell>
                       <TableCell className="text-right font-mono tabular-nums">{n(c.chance["r@3"])}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">{n(c.bm25["r@3"])}</TableCell>
                       <TableCell className="text-right font-mono tabular-nums">{n(c.hybrid["r@3"])}</TableCell>
                     </TableRow>
                   ) : null,
@@ -139,7 +145,8 @@ function EvalBody({ data }: { data: EvalResults }) {
           <CardHeader>
             <CardTitle>Checklist pre-classifier (no LLM)</CardTitle>
             <CardDescription>
-              {p.task} Synthetic reports written by the team. Thresholds {p.fitted_on_all.prior_met_at}/{p.fitted_on_all.prior_missing_below}.
+              {p.task} Synthetic reports written by the team. Shipped: {p.configured.variant} with thresholds{" "}
+              {p.configured.prior_met_at}/{p.configured.prior_missing_below}. {p.variant_selection_nested_cv.note}
             </CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto">
@@ -164,6 +171,11 @@ function EvalBody({ data }: { data: EvalResults }) {
                     <TableCell className="text-right font-mono tabular-nums">{n(v.macro_f1)}</TableCell>
                   </TableRow>
                 ))}
+                <TableRow>
+                  <TableCell>Variant chosen inside each fold (nested)</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">{n(p.variant_selection_nested_cv.accuracy)}</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">{n(p.variant_selection_nested_cv.macro_f1)}</TableCell>
+                </TableRow>
               </TableBody>
             </Table>
           </CardContent>
@@ -173,10 +185,12 @@ function EvalBody({ data }: { data: EvalResults }) {
       <div className="grid gap-4 md:grid-cols-3">
         {data.novelty && (
           <Card className="p-4">
-            <p className="text-sm font-medium">Novelty bands</p>
+            <p className="text-sm font-medium">Novelty bands (within field)</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Separates an idea&apos;s own related work from other ideas&apos; work with AUC {n(data.novelty.auc_on_vs_off)}; band
-              accuracy {n(data.novelty.band_accuracy)} (in-sample).
+              Same-task papers vs same-field different-task papers ({data.novelty.papers.near_duplicate} vs{" "}
+              {data.novelty.papers.same_field_different} real OpenAlex papers, 8 ideas): AUC {n(data.novelty.auc_idea_level)} per idea,{" "}
+              {n(data.novelty.auc_paper_level_mean)} per paper; one cut fitted leave-one-idea-out is right {n(data.novelty.loo_cut_accuracy)}{" "}
+              of the time. Medium means the score cannot tell.
             </p>
           </Card>
         )}
@@ -195,7 +209,14 @@ function EvalBody({ data }: { data: EvalResults }) {
             <p className="mt-1 text-xs text-muted-foreground">
               {data.llm_reviewer.skipped
                 ? data.llm_reviewer.message
-                : `vs gold: accuracy ${n(data.llm_reviewer.llm_vs_gold?.accuracy)}; vs ML prior: ${n(data.llm_reviewer.llm_vs_prior_agreement)}.`}
+                : (["prior_hidden", "prior_shown"] as const)
+                    .map((k) => {
+                      const c = data.llm_reviewer?.[k];
+                      return c?.skipped || !c
+                        ? `${k}: not run`
+                        : `${k}: vs gold ${n(c.llm_vs_gold?.accuracy)}, vs ML prior ${n(c.llm_vs_prior_agreement)}`;
+                    })
+                    .join("; ")}
             </p>
           </Card>
         )}
