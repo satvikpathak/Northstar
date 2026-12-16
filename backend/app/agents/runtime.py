@@ -15,6 +15,7 @@ import logging
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import aclosing
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import update
@@ -44,22 +45,26 @@ Event = dict[str, Any]
 INTERRUPTED_MESSAGE = "Interrupted by a server restart"
 
 
-def fail_interrupted_runs(session: Session) -> tuple[int, int]:
+def fail_interrupted_runs(session: Session, grace_s: int = 0) -> tuple[int, int]:
     """Close runs and reviews still marked ``running`` from before this process started.
 
     Runs execute inside the API process (SSE), so after a restart nothing can still be working on them.
-    The deployment runs a single API process; with several replicas this must move to a heartbeat check,
-    or a starting replica would fail runs that another replica is still streaming.
+    With several replicas (Cloud Run), another replica may still be streaming a recent run: only rows
+    older than ``grace_s`` are closed. A run lives inside its request, which Cloud Run ends at the request
+    timeout, so a grace just above that timeout is safe (INTERRUPTED_RUN_GRACE_S).
     Returns (runs, reviews) closed.
     """
     now = utcnow()
+    cutoff = now - timedelta(seconds=grace_s)
     runs = session.exec(
         update(AgentRun)
-        .where(col(AgentRun.status) == "running")
+        .where(col(AgentRun.status) == "running", col(AgentRun.started_at) <= cutoff)
         .values(status="failed", error=INTERRUPTED_MESSAGE, finished_at=now)
     ).rowcount
     reviews = session.exec(
-        update(Review).where(col(Review.status) == "running").values(status="failed")
+        update(Review)
+        .where(col(Review.status) == "running", col(Review.created_at) <= cutoff)
+        .values(status="failed")
     ).rowcount
     session.commit()
     if runs or reviews:

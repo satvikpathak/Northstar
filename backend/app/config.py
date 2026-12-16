@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     cron_secret: str = ""
     log_json: bool | None = None  # JSON log lines (Cloud Logging); default on in production
     keep_upload_files: bool = True  # False on Cloud Run: its disk is RAM, and the extracted text is in the DB
+    # Startup closes 'running' runs only if older than this (0 = all); production: above the request timeout
+    interrupted_run_grace_s: int = 0
 
     # Database pool. Small on purpose: max instances x (size + overflow) must stay far under the pooler limit,
     # and connections are recycled before Neon drops idle ones (its compute suspends after 5 idle minutes).

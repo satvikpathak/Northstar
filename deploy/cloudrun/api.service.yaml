@@ -50,6 +50,7 @@ spec:
             - { name: SEED_DEMO, value: "false" }
             - { name: SCHEDULER_ENABLED, value: "false" }   # Cloud Scheduler calls /api/cron/checkin instead
             - { name: KEEP_UPLOAD_FILES, value: "false" }    # the disk is RAM; the extracted text is in the DB
+            - { name: INTERRUPTED_RUN_GRACE_S, value: "960" }   # above timeoutSeconds: never fail another instance's live run
             - { name: CORS_ORIGINS, value: "" }              # same origin through the Worker: no CORS at all
             - { name: LOG_JSON, value: "true" }
             - { name: MAX_DAILY_COST_USD_GLOBAL, value: "${MAX_DAILY_COST_USD_GLOBAL}" }
