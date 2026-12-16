@@ -1,0 +1,597 @@
+"""Lane B routes: chat and agent runs (SSE), reviews, check-ins, run traces, agent admin and usage stats."""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
+from sqlmodel import Session, col, select
+from sse_starlette.sse import EventSourceResponse
+
+from app.agents.pricing import ALLOWED_MODELS
+from app.agents.runtime import AgentRuntime
+from app.agents.seed import EFFORTS, load_seed_agents, reset_agent
+from app.agents.tools.project import resolve_checklist
+from app.agents.tools.registry import all_tools, list_tools
+from app.auth import can_access_project, get_current_user, get_project_for_user, require_role
+from app.db import engine, get_session
+from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
+from app.services.checkin import run_checkin
+
+router = APIRouter(prefix="/api", tags=["agents"])
+
+CHAT_AGENTS = ("mentor", "scope", "datasets", "planner")
+RUN_AGENTS = ("scope", "datasets", "planner")
+CHAT_HISTORY_LIMIT = 12
+SSE_PING_SECONDS = 15
+
+
+def get_runtime() -> AgentRuntime:
+    """Dependency so tests (or a future worker setup) can swap the runtime."""
+    return AgentRuntime()
+
+
+# ---------------------------------------------------------------- request bodies
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=8000)
+    agent: str = "mentor"
+
+
+class RunIn(BaseModel):
+    task: str = Field(min_length=1, max_length=8000)
+
+
+class ReviewIn(BaseModel):
+    checklist_id: int | None = None
+
+
+class AgentConfigUpdate(BaseModel):
+    system_prompt: str | None = Field(default=None, min_length=1, max_length=30000)
+    model: str | None = None
+    effort: str | None = None
+    tools: list[str] | None = None
+    max_steps: int | None = Field(default=None, ge=1, le=50)
+    enabled: bool | None = None
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def _sse(events: AsyncIterator[dict[str, Any]]) -> AsyncIterator[dict[str, str]]:
+    async def gen() -> AsyncIterator[dict[str, str]]:
+        async for event in events:
+            yield {"event": event["type"], "data": json.dumps(event["data"], ensure_ascii=False, default=str)}
+
+    return gen()
+
+
+def _stream(
+    events: AsyncIterator[dict[str, Any]], headers: dict[str, str] | None = None
+) -> EventSourceResponse:
+    return EventSourceResponse(
+        _sse(events),
+        ping=SSE_PING_SECONDS,
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", **(headers or {})},
+    )
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+def run_dict(run: AgentRun, children: list[AgentRun] | None = None) -> dict[str, Any]:
+    duration = None
+    if run.finished_at and run.started_at:
+        finished = run.finished_at if run.finished_at.tzinfo else run.finished_at.replace(tzinfo=UTC)
+        started = run.started_at if run.started_at.tzinfo else run.started_at.replace(tzinfo=UTC)
+        duration = int((finished - started).total_seconds() * 1000)
+    kids = children or []
+    return {
+        "id": run.id,
+        "project_id": run.project_id,
+        "agent": run.agent,
+        "parent_run_id": run.parent_run_id,
+        "trigger": run.trigger,
+        "model": run.model,
+        "task": run.task,
+        "status": run.status,
+        "final_text": run.final_text,
+        "error": run.error,
+        "input_tokens": run.input_tokens,
+        "output_tokens": run.output_tokens,
+        "cache_read_tokens": run.cache_read_tokens,
+        "cache_write_tokens": run.cache_write_tokens,
+        "cost_usd": run.cost_usd,
+        "started_at": _iso(run.started_at),
+        "finished_at": _iso(run.finished_at),
+        "duration_ms": duration,
+        "child_run_ids": [c.id for c in kids],
+        "total_cost_usd": round(run.cost_usd + sum(c.cost_usd for c in kids), 6),
+        "total_tokens": run.input_tokens
+        + run.output_tokens
+        + sum(c.input_tokens + c.output_tokens for c in kids),
+    }
+
+
+def step_dict(step: AgentStep) -> dict[str, Any]:
+    return {
+        "id": step.id,
+        "idx": step.idx,
+        "type": step.type,
+        "tool": step.tool,
+        "payload": step.payload,
+        "latency_ms": step.latency_ms,
+        "created_at": _iso(step.created_at),
+    }
+
+
+def config_dict(cfg: AgentConfig) -> dict[str, Any]:
+    return {
+        "key": cfg.key,
+        "name": cfg.name,
+        "description": cfg.description,
+        "system_prompt": cfg.system_prompt,
+        "model": cfg.model,
+        "effort": cfg.effort,
+        "tools": cfg.tools,
+        "max_steps": cfg.max_steps,
+        "enabled": cfg.enabled,
+        "updated_at": _iso(cfg.updated_at),
+    }
+
+
+def _descendants(session: Session, run_ids: list[int]) -> dict[int, list[AgentRun]]:
+    """Map each run id to all of its descendant runs (children, grandchildren)."""
+    result: dict[int, list[AgentRun]] = {rid: [] for rid in run_ids}
+    frontier = {rid: rid for rid in run_ids}  # child id -> root id
+    while frontier:
+        kids = session.exec(select(AgentRun).where(col(AgentRun.parent_run_id).in_(list(frontier)))).all()
+        next_frontier: dict[int, int] = {}
+        for kid in kids:
+            root = frontier[kid.parent_run_id]  # type: ignore[index]
+            result[root].append(kid)
+            next_frontier[kid.id] = root  # type: ignore[index]
+        frontier = next_frontier
+    return result
+
+
+def _load_run(session: Session, run_id: int, user: User) -> AgentRun:
+    run = session.get(AgentRun, run_id)
+    if run is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
+    if run.project_id is None:
+        if user.role not in (Role.faculty, Role.admin):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
+    else:
+        from app.models import Project
+
+        project = session.get(Project, run.project_id)
+        if project is None or not can_access_project(session, user, project):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
+    return run
+
+
+# ---------------------------------------------------------------- chat
+
+
+@router.post("/projects/{project_id}/chat")
+async def chat(
+    project_id: int,
+    body: ChatIn,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    runtime: AgentRuntime = Depends(get_runtime),
+) -> EventSourceResponse:
+    project = get_project_for_user(project_id, session, user)
+    if body.agent not in CHAT_AGENTS:
+        raise HTTPException(422, f"agent must be one of {', '.join(CHAT_AGENTS)}")
+    previous = session.exec(
+        select(ChatMessage)
+        .where(ChatMessage.project_id == project.id)
+        .order_by(col(ChatMessage.created_at).desc(), col(ChatMessage.id).desc())
+        .limit(CHAT_HISTORY_LIMIT)
+    ).all()
+    history = [{"role": m.role, "content": m.content} for m in reversed(previous)]
+    session.add(
+        ChatMessage(project_id=project.id, role="user", content=body.message.strip(), agent=body.agent)
+    )
+    session.commit()
+
+    async def events() -> AsyncIterator[dict[str, Any]]:
+        top_run: int | None = None
+        async for event in runtime.run(
+            body.agent, project_id=project_id, task=body.message.strip(), trigger="chat", history=history
+        ):
+            data = event["data"]
+            if event["type"] == "run_started" and top_run is None:
+                top_run = data["run_id"]
+            if event["type"] == "run_finished" and data["run_id"] == top_run and data.get("final_text"):
+                with Session(engine) as db:
+                    db.add(
+                        ChatMessage(
+                            project_id=project_id,
+                            role="assistant",
+                            content=data["final_text"],
+                            agent=body.agent,
+                            run_id=top_run,
+                        )
+                    )
+                    db.commit()
+            yield event
+
+    return _stream(events())
+
+
+@router.get("/projects/{project_id}/chat")
+def chat_history(
+    project_id: int,
+    limit: int = Query(default=200, ge=1, le=1000),
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> list[dict[str, Any]]:
+    project = get_project_for_user(project_id, session, user)
+    rows = session.exec(
+        select(ChatMessage)
+        .where(ChatMessage.project_id == project.id)
+        .order_by(col(ChatMessage.created_at).desc(), col(ChatMessage.id).desc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "id": m.id,
+            "role": m.role,
+            "content": m.content,
+            "agent": m.agent,
+            "run_id": m.run_id,
+            "created_at": _iso(m.created_at),
+        }
+        for m in reversed(rows)
+    ]
+
+
+# ---------------------------------------------------------------- specialist runs and reviews
+
+
+@router.post("/projects/{project_id}/agents/{agent}/run")
+async def run_agent(
+    project_id: int,
+    agent: str,
+    body: RunIn,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    runtime: AgentRuntime = Depends(get_runtime),
+) -> EventSourceResponse:
+    project = get_project_for_user(project_id, session, user)
+    if agent == "reviewer":
+        raise HTTPException(
+            422,
+            "Run the reviewer with POST /projects/{id}/submissions/{sid}/review",
+        )
+    if agent not in RUN_AGENTS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown agent '{agent}'")
+    return _stream(runtime.run(agent, project_id=project.id, task=body.task.strip(), trigger="api"))
+
+
+@router.post("/projects/{project_id}/submissions/{submission_id}/review")
+async def review_submission(
+    project_id: int,
+    submission_id: int,
+    body: ReviewIn | None = None,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    runtime: AgentRuntime = Depends(get_runtime),
+) -> EventSourceResponse:
+    project = get_project_for_user(project_id, session, user)
+    submission = session.get(Submission, submission_id)
+    if submission is None or submission.project_id != project.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Submission not found")
+    requested = body.checklist_id if body else None
+    checklist = resolve_checklist(session, project, requested)
+    if checklist is None or (requested is not None and checklist.id != requested):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Checklist not found")
+    review = Review(
+        project_id=project.id, submission_id=submission.id, checklist_id=checklist.id, status="running"
+    )
+    session.add(review)
+    session.commit()
+    session.refresh(review)
+    review_id = review.id
+    extra = {"review_id": review_id, "submission_id": submission.id, "checklist_id": checklist.id}
+    title = f", {submission.title!r}" if submission.title else ""
+    task = (
+        f"Review submission #{submission.id} ({submission.kind}, stage {submission.stage}{title}) "
+        f"against the checklist {checklist.name!r}."
+    )
+
+    async def events() -> AsyncIterator[dict[str, Any]]:
+        top_run: int | None = None
+        try:
+            async for event in runtime.run(
+                "reviewer", project_id=project_id, task=task, trigger="review", extra=extra
+            ):
+                if event["type"] == "run_started" and top_run is None:
+                    top_run = event["data"]["run_id"]
+                    event = {**event, "data": {**event["data"], "review_id": review_id}}
+                    with Session(engine) as db:
+                        row = db.get(Review, review_id)
+                        if row is not None:
+                            row.run_id = top_run
+                            db.add(row)
+                            db.commit()
+                yield event
+        finally:
+            with Session(engine) as db:
+                row = db.get(Review, review_id)
+                if row is not None and row.status == "running":
+                    row.status = "failed"
+                    db.add(row)
+                    db.commit()
+
+    return _stream(events(), headers={"X-Review-Id": str(review_id)})
+
+
+# ---------------------------------------------------------------- check-in
+
+
+@router.post("/projects/{project_id}/checkin")
+async def checkin_now(
+    project_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    project = get_project_for_user(project_id, session, user)
+    nudge = await run_checkin(session, project)
+    return {
+        "id": nudge.id,
+        "project_id": nudge.project_id,
+        "kind": nudge.kind,
+        "health": nudge.health,
+        "title": nudge.title,
+        "body": nudge.body,
+        "data": nudge.data,
+        "read": nudge.read,
+        "created_at": _iso(nudge.created_at),
+    }
+
+
+# ---------------------------------------------------------------- runs and traces
+
+
+@router.get("/projects/{project_id}/runs")
+def project_runs(
+    project_id: int,
+    include_children: bool = Query(default=False),
+    limit: int = Query(default=100, ge=1, le=500),
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> list[dict[str, Any]]:
+    project = get_project_for_user(project_id, session, user)
+    query = select(AgentRun).where(AgentRun.project_id == project.id)
+    if not include_children:
+        query = query.where(col(AgentRun.parent_run_id).is_(None))
+    runs = session.exec(query.order_by(col(AgentRun.id).desc()).limit(limit)).all()
+    tree = _descendants(session, [r.id for r in runs if r.id is not None])
+    return [run_dict(r, tree.get(r.id or 0)) for r in runs]
+
+
+@router.get("/runs/{run_id}")
+def get_run(
+    run_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    run = _load_run(session, run_id, user)
+    steps = session.exec(
+        select(AgentStep).where(AgentStep.run_id == run.id).order_by(col(AgentStep.idx))
+    ).all()
+    descendants = _descendants(session, [run_id])[run_id]
+    children = [c for c in descendants if c.parent_run_id == run_id]
+    return {
+        **run_dict(run, descendants),
+        "steps": [step_dict(s) for s in steps],
+        "children": [run_dict(c) for c in children],
+    }
+
+
+def replay_events(run: AgentRun, steps: list[AgentStep]) -> list[dict[str, Any]]:
+    """Rebuild the SSE event sequence of a finished (or running) run from its stored steps."""
+    tag = {"agent": run.agent, "run_id": run.id}
+    events: list[dict[str, Any]] = [
+        {
+            "type": "run_started",
+            "data": {
+                "run_id": run.id,
+                "agent": run.agent,
+                "model": run.model,
+                "parent_run_id": run.parent_run_id,
+            },
+        }
+    ]
+    for step in steps:
+        p = step.payload or {}
+        if step.type == "thinking":
+            data = {"text": p.get("text", "")}
+        elif step.type == "text":
+            data = {"delta": p.get("text", "")}
+        elif step.type == "tool_call":
+            data = {"step_id": step.id, "tool": step.tool, "input": p.get("input", {})}
+        elif step.type == "tool_result":
+            data = {
+                "step_id": p.get("call_step_id"),
+                "tool": step.tool,
+                "ok": p.get("ok"),
+                "summary": p.get("summary"),
+                "output": p.get("output"),
+            }
+        elif step.type in ("delegate", "proposal", "error"):
+            data = dict(p)
+        else:
+            continue
+        events.append({"type": step.type, "data": {**data, **tag}})
+    events.append(
+        {
+            "type": "usage",
+            "data": {
+                "input_tokens": run.input_tokens,
+                "output_tokens": run.output_tokens,
+                "cache_read_tokens": run.cache_read_tokens,
+                "cache_write_tokens": run.cache_write_tokens,
+                "cost_usd": run.cost_usd,
+                **tag,
+            },
+        }
+    )
+    if run.status != "running":
+        events.append(
+            {
+                "type": "run_finished",
+                "data": {
+                    "run_id": run.id,
+                    "status": run.status,
+                    "final_text": run.final_text,
+                    "error": run.error,
+                    **tag,
+                },
+            }
+        )
+    return events
+
+
+@router.get("/runs/{run_id}/events")
+async def run_events(
+    run_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> EventSourceResponse:
+    run = _load_run(session, run_id, user)
+    steps = list(
+        session.exec(select(AgentStep).where(AgentStep.run_id == run.id).order_by(col(AgentStep.idx))).all()
+    )
+    replay = replay_events(run, steps)
+
+    async def events() -> AsyncIterator[dict[str, Any]]:
+        for event in replay:
+            yield event
+
+    return _stream(events())
+
+
+# ---------------------------------------------------------------- admin: agents and tools
+
+
+@router.get("/admin/agents")
+def admin_agents(
+    session: Session = Depends(get_session), user: User = Depends(require_role(Role.faculty, Role.admin))
+) -> list[dict[str, Any]]:
+    order = {key: i for i, key in enumerate(load_seed_agents())}
+    configs = session.exec(select(AgentConfig)).all()
+    return [config_dict(c) for c in sorted(configs, key=lambda c: (order.get(c.key, 99), c.key))]
+
+
+@router.put("/admin/agents/{key}")
+def update_agent(
+    key: str,
+    body: AgentConfigUpdate,
+    session: Session = Depends(get_session),
+    user: User = Depends(require_role(Role.faculty, Role.admin)),
+) -> dict[str, Any]:
+    cfg = session.get(AgentConfig, key)
+    if cfg is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Agent not found")
+    problems: list[str] = []
+    if body.model is not None and body.model not in ALLOWED_MODELS:
+        problems.append(f"model must be one of {', '.join(ALLOWED_MODELS)}")
+    if body.effort is not None and body.effort not in EFFORTS:
+        problems.append(f"effort must be one of {', '.join(EFFORTS)}")
+    if body.tools is not None:
+        unknown = sorted(set(body.tools) - set(all_tools()))
+        if unknown:
+            problems.append(f"unknown tools: {', '.join(unknown)}")
+    if body.system_prompt is not None and not body.system_prompt.strip():
+        problems.append("system_prompt must not be blank")
+    if problems:
+        raise HTTPException(422, "; ".join(problems))
+    if body.system_prompt is not None:
+        cfg.system_prompt = body.system_prompt.strip()
+    if body.model is not None:
+        cfg.model = body.model
+    if body.effort is not None:
+        cfg.effort = body.effort
+    if body.tools is not None:
+        cfg.tools = list(dict.fromkeys(body.tools))
+    if body.max_steps is not None:
+        cfg.max_steps = body.max_steps
+    if body.enabled is not None:
+        cfg.enabled = body.enabled
+    cfg.updated_at = utcnow()
+    session.add(cfg)
+    session.commit()
+    session.refresh(cfg)
+    return config_dict(cfg)
+
+
+@router.post("/admin/agents/{key}/reset")
+def reset_agent_config(
+    key: str,
+    session: Session = Depends(get_session),
+    user: User = Depends(require_role(Role.admin)),
+) -> dict[str, Any]:
+    if key not in load_seed_agents():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Agent not found")
+    return config_dict(reset_agent(session, key))
+
+
+@router.get("/admin/tools")
+def admin_tools(user: User = Depends(require_role(Role.faculty, Role.admin))) -> list[dict[str, Any]]:
+    return list_tools()
+
+
+# ---------------------------------------------------------------- usage statistics
+
+
+@router.get("/stats/usage")
+def usage_stats(
+    days: int = Query(default=30, ge=1, le=366),
+    session: Session = Depends(get_session),
+    user: User = Depends(require_role(Role.faculty, Role.admin)),
+) -> dict[str, Any]:
+    since = datetime.now(UTC) - timedelta(days=days)
+    runs = session.exec(select(AgentRun).where(AgentRun.started_at >= since)).all()
+
+    def blank() -> dict[str, Any]:
+        return {
+            "runs": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "cost_usd": 0.0,
+        }
+
+    by_day: dict[tuple[str, str], dict[str, Any]] = defaultdict(blank)
+    by_agent: dict[str, dict[str, Any]] = defaultdict(blank)
+    totals = blank()
+    for run in runs:
+        started = run.started_at if run.started_at.tzinfo else run.started_at.replace(tzinfo=UTC)
+        for bucket in (by_day[(started.date().isoformat(), run.agent)], by_agent[run.agent], totals):
+            bucket["runs"] += 1
+            bucket["input_tokens"] += run.input_tokens
+            bucket["output_tokens"] += run.output_tokens
+            bucket["cache_read_tokens"] += run.cache_read_tokens
+            bucket["cache_write_tokens"] += run.cache_write_tokens
+            bucket["cost_usd"] += run.cost_usd
+    for bucket in [*by_day.values(), *by_agent.values(), totals]:
+        bucket["cost_usd"] = round(bucket["cost_usd"], 6)
+    return {
+        "days": days,
+        "by_day": [{"day": d, "agent": a, **v} for (d, a), v in sorted(by_day.items())],
+        "by_agent": [{"agent": a, **v} for a, v in sorted(by_agent.items())],
+        "totals": totals,
+    }
