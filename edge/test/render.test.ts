@@ -124,3 +124,20 @@ describe("cron triggers", () => {
     expect(api.calls).toHaveLength(0);
   });
 });
+
+describe("the path can never choose the host", () => {
+  it("keeps //evil.example/x on the web origin (with WEB_ORIGIN the edge secret must not leave)", async () => {
+    const o = recorder();
+    const env: Env = { API_ORIGIN: API, WEB_ORIGIN: "https://web.example.test", EDGE_SECRET: SECRET };
+    await handle(new Request("https://northstar-edge.example.workers.dev//evil.example/x?q=1"), env, o.fn);
+    await handle(new Request("https://northstar-edge.example.workers.dev/\\evil.example/y"), env, o.fn);
+    for (const c of o.calls) expect(new URL(c.url).host).toBe("web.example.test");
+    expect(o.calls.map((c) => new URL(c.url).pathname + new URL(c.url).search)).toEqual(["/evil.example/x?q=1", "/evil.example/y"]);
+  });
+
+  it("keeps //evil.example on the web Worker's internal host through the binding", async () => {
+    const web = binding();
+    await handle(new Request("https://northstar-edge.example.workers.dev//evil.example/x"), { API_ORIGIN: API, WEB: web.fetcher, EDGE_SECRET: SECRET }, recorder().fn);
+    expect(new URL(web.calls[0].url).host).toBe("northstar-web.internal");
+  });
+});
