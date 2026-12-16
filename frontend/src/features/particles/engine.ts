@@ -43,6 +43,9 @@ export interface EngineOptions {
 export interface ParticleEngine {
   setColor(rgb: [number, number, number]): void;
   setDocked(docked: boolean): void;
+  /** Viewport y (CSS px) where page content starts under the hero; flying grains below it are hidden, so the dock
+   *  ribbons never cross readable text. Pass Infinity when nothing is under the hero. */
+  setClip(y: number): void;
   skipIntro(): void;
   readonly introDone: boolean;
   destroy(): void;
@@ -60,6 +63,9 @@ function deviceProfile() {
 function easeInOutQuad(u: number) {
   return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
 }
+
+/** Stream index marking a late "spike" grain instead of a tendril grain. */
+const SPIKE = 255;
 
 export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   const renderer = new Renderer(opts.canvas);
@@ -90,6 +96,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   let last = 0;
   let sleeping = false;
   let destroyed = false;
+  let clipY = Infinity;
   const bornAt = performance.now();
   let needsDraw = true;
 
@@ -159,6 +166,11 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       // Triangular distribution: dense core, frayed edges.
       s.lat[i] = (rand() + rand() - 1) * (1 + C.streams.headFray * lead);
       s.galpha[i] *= 1 - C.streams.headFade * lead;
+      // A few late grains settle in from outside along short radial spikes (reference 2.8-3.4 s).
+      if (rand() < C.streams.spikeShare) {
+        s.stream[i] = SPIKE;
+        s.launch[i] = C.streams.spikeStart + rand() * C.streams.spikeWindow;
+      }
     }
 
     const playIntro = initial && opts.intro && !introDone;
@@ -260,7 +272,27 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
           points[o + 2] = 0;
           continue;
         }
-        mode = s.mode[i] = MODE.PATH;
+        if (s.stream[i] === SPIKE) {
+          // Start outside the letters on one of a few radial spikes and spring home from there.
+          const cxw = (word.left + word.right) / 2;
+          const cyw = (word.top + word.bottom) / 2;
+          const spikes = C.streams.spikes;
+          const a0 = Math.atan2(s.ty[i] - cyw, s.tx[i] - cxw);
+          const a = Math.round((a0 / (2 * Math.PI)) * spikes) * ((2 * Math.PI) / spikes) + 0.35 + (s.seed[i] - 0.5) * 0.05;
+          const d = (C.streams.spikeLength[0] + (C.streams.spikeLength[1] - C.streams.spikeLength[0]) * s.seed[i]) * scale;
+          // Every grain of a spike starts on one thin line that leaves the block's edge in that direction.
+          const dx = Math.cos(a);
+          const dy = Math.sin(a);
+          const hw = (word.right - word.left) / 2;
+          const hh = (word.bottom - word.top) / 2;
+          const edge = Math.min(Math.abs(dx) > 1e-3 ? hw / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-3 ? hh / Math.abs(dy) : Infinity);
+          const side = (((i * 7919) % 1000) / 1000 - 0.5) * 6 * scale;
+          s.px[i] = cxw + dx * (edge + d) - dy * side;
+          s.py[i] = cyw + dy * (edge + d) + dx * side;
+          s.vx[i] = 0;
+          s.vy[i] = 0;
+          mode = s.mode[i] = MODE.FREE;
+        } else mode = s.mode[i] = MODE.PATH;
       }
 
       if (mode === MODE.PATH) {
@@ -277,8 +309,11 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         const lat = (s.lat[i] + wob) * wdt;
         const cx = st.pts[k * 2] + (st.pts[k * 2 + 2] - st.pts[k * 2]) * f;
         const cy = st.pts[k * 2 + 1] + (st.pts[k * 2 + 3] - st.pts[k * 2 + 1]) * f;
-        const x = cx + st.nrm[k * 2] * lat;
-        const y = cy + st.nrm[k * 2 + 1] * lat;
+        // Over the last stretch the grain leaves the shared tendril for its own pixel, so arriving heads spread as a
+        // soft speckle over the whole letter block instead of knotting where the paths end.
+        const g = smoothstep(C.streams.spreadFrom, 1, u);
+        const x = cx + st.nrm[k * 2] * lat + (s.tx[i] - st.endX) * g;
+        const y = cy + st.nrm[k * 2 + 1] * lat + (s.ty[i] - st.endY) * g;
         s.px[i] = x;
         s.py[i] = y;
         if (u >= 1) {
@@ -288,7 +323,8 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         }
         points[o] = x;
         points[o + 1] = y;
-        points[o + 2] = s.galpha[i];
+        // Heads arrive dim; the glyph fill builds up as the bodies arrive.
+        points[o + 2] = s.galpha[i] * (1 - C.streams.arriveDim * g);
         continue;
       }
 
@@ -325,7 +361,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         }
         points[o] = x;
         points[o + 1] = y;
-        points[o + 2] = u > 0 ? Math.max(s.galpha[i], 0.7) : mode === MODE.UNDOCK ? 1 : 0;
+        points[o + 2] = y > clipY - C.dock.clipMargin * scale ? 0 : u > 0 ? Math.max(s.galpha[i], 0.7) : mode === MODE.UNDOCK ? 1 : 0;
         if (u <= 0 && mode === MODE.DOCK) {
           // Not departed yet: still part of the crisp wordmark.
           mask[s.cell[i]] = 255;
@@ -519,6 +555,9 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       docked = next;
       if (!next && dockedReached) opts.onDocked?.(false);
       startFlight(next);
+    },
+    setClip(y) {
+      clipY = y;
     },
     skipIntro: skip,
     get introDone() {

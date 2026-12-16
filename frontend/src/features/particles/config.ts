@@ -36,7 +36,7 @@ export const PARTICLE_CONFIG = {
     /** Travel speed of the first grains along a path, ref px per second (heads reach the letters at ~1.4 s). */
     speed: 340,
     /** Later grains flow faster: speed x (1 + speedAccel x emission rank). Keeps the tendrils attached to the screen
-     *  edges until ~2.0 s while the last grains are still in flight at 2.5 s and arrive by ~3.0 s. */
+     *  edges until ~2.3 s while the last grains are still in flight at 2.5-2.8 s and arrive by ~3.2 s. */
     speedAccel: 0.5,
     /** +- fraction of random speed variation per particle. */
     speedJitter: 0.08,
@@ -46,7 +46,7 @@ export const PARTICLE_CONFIG = {
     widthEnd: 34,
     widthPower: 2.5,
     /** Seconds over which each stream emits its particles. The tail leaves the edge when emission stops. */
-    emitWindow: 1.85,
+    emitWindow: 2.15,
     /** Emission ramps up (launch = window * u^(1/ramp), density grows like t^(ramp-1)): sparse heads, dense bodies. */
     ramp: 1.5,
     /** Longest time any particle may spend on its path, s. Long streams speed up so every tail drains by ~3.2 s. */
@@ -55,9 +55,20 @@ export const PARTICLE_CONFIG = {
     stagger: 0.035,
     /** The first grains out of the edge fray a little: extra sideways spread (x the core width), speed scatter and
      *  fade. Kept small: the reference heads scatter only slightly, the centre stays mostly black. */
-    headFray: 0.5,
+    headFray: 0.2,
     headScatter: 0.04,
-    headFade: 0.25,
+    headFade: 0.5,
+    /** Path progress from which a grain leaves the tendril for its own pixel (spreads arriving heads over the
+     *  whole letter block, no knot where the paths end), and how dim it is while it lands. */
+    spreadFrom: 0.72,
+    arriveDim: 0.45,
+    /** Late radial spikes around the letters: share of grains, start time and window (s), number of spike
+     *  directions, and spike length range (ref px). The reference shows them at ~2.8-3.4 s. */
+    spikeShare: 0.06,
+    spikeStart: 2.55,
+    spikeWindow: 0.45,
+    spikes: 9,
+    spikeLength: [40, 150] as const,
   },
 
   /** Spring that pulls every particle to its home pixel (semi-implicit Euler, per-second units). */
@@ -136,6 +147,8 @@ export const PARTICLE_CONFIG = {
     width: 3,
     /** Spacing between neighbouring ribbons at their widest, ref px. */
     spread: 30,
+    /** Flying grains closer than this (ref px) above the top of the page content are hidden (see setClip). */
+    clipMargin: 16,
   },
 
   /**
