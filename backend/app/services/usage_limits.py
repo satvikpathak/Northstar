@@ -1,17 +1,20 @@
-"""Cost and abuse guard, checked before any agent run starts.
+"""Cost and abuse guard, checked before any agent run starts and before every model call.
 
-Three caps, all from settings (a value of 0 or less turns that cap off):
+Three caps, all from settings (a value of 0 or less turns that cap off), all read from the content-free
+spend ledger (``model_call_ledger``, see ``services/spend_ledger.py``), which outlives deleted projects and
+runs:
 
-- ``max_daily_cost_usd_global``: the sum of ``agent_run.cost_usd`` across every project and user since
-  00:00 UTC. It protects the single Anthropic API key once the site is public.
-- ``max_daily_cost_usd_per_project``: the sum of ``agent_run.cost_usd`` for the project since 00:00 UTC
-  (delegated child runs carry the project id, so they count).
-- ``max_runs_per_hour_per_user``: runs the user started in the last hour (top-level runs only, so one chat
-  that delegates to a specialist counts once).
+- ``max_daily_cost_usd_global``: model spend across every project and user since 00:00 UTC. It protects the
+  single Anthropic API key once the site is public.
+- ``max_daily_cost_usd_per_project``: the project's model spend since 00:00 UTC (delegated child runs carry
+  the project id, so they count).
+- ``max_runs_per_hour_per_user``: top-level runs the user started in the last hour (one chat that delegates
+  to a specialist counts once).
 
-All three are checked before a run starts, and the two spend caps again before every model call inside a run
-(``AgentRuntime._loop``), so a run already going can end above a cap by at most one model call. Two requests
-that arrive at the same moment can both pass. It bounds spend; it is not exact accounting.
+Spend is dated per model call (when it was sent), so a run that crosses midnight pays into the new day. A run
+is refused up front (429) once a spend cap is used up; inside a run, each model call first reserves its
+worst-case cost under a lock (``spend_ledger.reserve``) and is refused if that would pass a cap, so
+concurrent runs cannot overshoot together.
 """
 
 from __future__ import annotations
@@ -19,12 +22,13 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
+from typing import Any
 
-from sqlalchemy import func
-from sqlmodel import Session, col, select
+from sqlalchemy import case, func, select
+from sqlmodel import Session, col
 
 from app.config import get_settings
-from app.models import AgentRun
+from app.models import ModelCallLedger
 
 log = logging.getLogger(__name__)
 
@@ -45,27 +49,49 @@ def start_of_utc_day(now: datetime) -> datetime:
     return datetime.combine(_aware(now).astimezone(UTC).date(), time.min, tzinfo=UTC)
 
 
+def until_utc_midnight(now: datetime) -> int:
+    reset = start_of_utc_day(now) + timedelta(days=1)
+    return max(1, int((reset - _aware(now)).total_seconds()))
+
+
+# What a ledger row costs: its reservation until it is settled, then its real cost.
+CHARGE = case(
+    (col(ModelCallLedger.status) == "settled", col(ModelCallLedger.actual_usd)),
+    else_=col(ModelCallLedger.reserved_usd),
+)
+
+
+def spent_since(db: Any, start: datetime, project_id: int | None = None) -> float:
+    """Ledger spend from ``start`` on (all projects, or one). ``db`` is a Session or a Connection."""
+    query = select(func.coalesce(func.sum(CHARGE), 0.0)).where(
+        col(ModelCallLedger.kind) == "call", col(ModelCallLedger.created_at) >= start
+    )
+    if project_id is not None:
+        query = query.where(col(ModelCallLedger.project_id) == project_id)
+    return float(db.execute(query).scalar() or 0.0)
+
+
 def project_cost_today(session: Session, project_id: int, now: datetime | None = None) -> float:
-    start = start_of_utc_day(now or datetime.now(UTC))
-    total = session.exec(
-        select(func.coalesce(func.sum(AgentRun.cost_usd), 0.0)).where(
-            AgentRun.project_id == project_id, col(AgentRun.started_at) >= start
-        )
-    ).one()
-    return float(total or 0.0)
+    return spent_since(session, start_of_utc_day(now or datetime.now(UTC)), project_id)
 
 
 def global_cost_today(session: Session, now: datetime | None = None) -> float:
-    start = start_of_utc_day(now or datetime.now(UTC))
-    total = session.exec(
-        select(func.coalesce(func.sum(AgentRun.cost_usd), 0.0)).where(col(AgentRun.started_at) >= start)
-    ).one()
-    return float(total or 0.0)
+    return spent_since(session, start_of_utc_day(now or datetime.now(UTC)))
 
 
-def _until_utc_midnight(now: datetime) -> int:
-    reset = start_of_utc_day(now) + timedelta(days=1)
-    return max(1, int((reset - now).total_seconds()))
+def global_budget_message() -> str:
+    # The amounts are platform-wide, so they go to the log, not into a message any student can read.
+    return (
+        "ProjectPilot has used its total daily AI budget for all projects. "
+        "Agent runs start again after 00:00 UTC."
+    )
+
+
+def project_budget_message(spent: float, cap: float, next_call: float | None = None) -> str:
+    detail = f"${spent:.2f} of ${cap:.2f} today"
+    if next_call is not None:
+        detail += f"; the next step could cost up to ${next_call:.2f}"
+    return f"This project has used its daily AI budget ({detail}). Agent runs start again after 00:00 UTC."
 
 
 def global_budget_exceeded(session: Session, now: datetime | None = None) -> LimitExceeded | None:
@@ -76,20 +102,8 @@ def global_budget_exceeded(session: Session, now: datetime | None = None) -> Lim
     spent = global_cost_today(session, now)
     if spent < cap:
         return None
-    # The amounts are platform-wide, so they go to the log, not into a message any student can read.
     log.warning("Global daily AI budget used up: $%.2f of $%.2f", spent, cap)
-    return LimitExceeded(
-        message=(
-            "ProjectPilot has used its total daily AI budget for all projects. "
-            "Agent runs start again after 00:00 UTC."
-        ),
-        retry_after=_until_utc_midnight(now),
-    )
-
-
-def budget_exceeded(session: Session, project_id: int, now: datetime | None = None) -> LimitExceeded | None:
-    """The first daily spend cap (all projects, then this project) that is used up, or None."""
-    return global_budget_exceeded(session, now) or project_budget_exceeded(session, project_id, now)
+    return LimitExceeded(message=global_budget_message(), retry_after=until_utc_midnight(now))
 
 
 def project_budget_exceeded(
@@ -102,13 +116,12 @@ def project_budget_exceeded(
     spent = project_cost_today(session, project_id, now)
     if spent < cap:
         return None
-    return LimitExceeded(
-        message=(
-            f"This project has used its daily AI budget (${spent:.2f} of ${cap:.2f} today). "
-            "Agent runs start again after 00:00 UTC."
-        ),
-        retry_after=_until_utc_midnight(now),
-    )
+    return LimitExceeded(message=project_budget_message(spent, cap), retry_after=until_utc_midnight(now))
+
+
+def budget_exceeded(session: Session, project_id: int, now: datetime | None = None) -> LimitExceeded | None:
+    """The first daily spend cap (all projects, then this project) that is used up, or None."""
+    return global_budget_exceeded(session, now) or project_budget_exceeded(session, project_id, now)
 
 
 def user_rate_exceeded(session: Session, user_id: int, now: datetime | None = None) -> LimitExceeded | None:
@@ -116,15 +129,17 @@ def user_rate_exceeded(session: Session, user_id: int, now: datetime | None = No
     if limit <= 0:
         return None
     now = _aware(now or datetime.now(UTC))
-    started = session.exec(
-        select(AgentRun.started_at)
-        .where(
-            AgentRun.user_id == user_id,
-            col(AgentRun.parent_run_id).is_(None),
-            col(AgentRun.started_at) >= now - WINDOW,
-        )
-        .order_by(col(AgentRun.started_at))
-    ).all()
+    started = list(
+        session.execute(
+            select(ModelCallLedger.created_at)
+            .where(
+                col(ModelCallLedger.kind) == "run_start",
+                col(ModelCallLedger.user_id) == user_id,
+                col(ModelCallLedger.created_at) >= now - WINDOW,
+            )
+            .order_by(col(ModelCallLedger.created_at))
+        ).scalars()
+    )
     if len(started) < limit:
         return None
     # The cap allows a run again once enough of the runs in the window have aged out of it.

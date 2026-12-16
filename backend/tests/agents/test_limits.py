@@ -12,7 +12,7 @@ from app.agents import llm
 from app.agents.runtime import AgentRuntime
 from app.config import get_settings
 from app.main import app
-from app.models import AgentRun, ChatMessage, Project, ProjectMember, Review
+from app.models import AgentRun, ChatMessage, ModelCallLedger, Project, ProjectMember, Review
 
 from .conftest import auth, make_user
 from .fakes import FakeAnthropic, text, tool_use, turn
@@ -29,6 +29,19 @@ def fake():
     f = FakeAnthropic(turn(text("Fine.")))
     llm.set_client_factory(lambda: f)
     return f
+
+
+def spend(project_id, usd, at=None):
+    """A settled model call in the spend ledger (what the caps read)."""
+    return ModelCallLedger(
+        kind="call",
+        project_id=project_id,
+        status="settled",
+        model="claude-opus-5-5",
+        reserved_usd=usd,
+        actual_usd=usd,
+        created_at=at or datetime.now(UTC),
+    )
 
 
 def _endpoints(project, submission):
@@ -55,16 +68,9 @@ def test_daily_project_budget_blocks_every_agent_entry_point(
     now = datetime.now(UTC)
     session.add_all(
         [
-            AgentRun(project_id=project.id, agent="mentor", status="done", cost_usd=3.0, started_at=now),
-            AgentRun(project_id=project.id, agent="scope", status="done", cost_usd=2.5, started_at=now),
-            # Yesterday's spend does not count towards today.
-            AgentRun(
-                project_id=project.id,
-                agent="scope",
-                status="done",
-                cost_usd=100.0,
-                started_at=now - timedelta(days=1, hours=1),
-            ),
+            spend(project.id, 3.0, at=now),
+            spend(project.id, 2.5, at=now),
+            spend(project.id, 100.0, at=now - timedelta(days=1, hours=1)),  # yesterday does not count
         ]
     )
     session.commit()
@@ -95,8 +101,8 @@ def test_global_daily_budget_blocks_every_project(client, session, project, subm
     session.commit()
     session.add_all(
         [
-            AgentRun(project_id=other.id, agent="mentor", status="done", cost_usd=2.0),
-            AgentRun(project_id=None, agent="scope", status="done", cost_usd=1.0),
+            spend(other.id, 2.0),
+            spend(None, 1.0),
         ]
     )
     session.commit()
@@ -111,7 +117,7 @@ def test_global_daily_budget_blocks_every_project(client, session, project, subm
 
 def test_global_budget_can_be_turned_off(client, session, project, student, fake, monkeypatch):
     monkeypatch.setattr(get_settings(), "max_daily_cost_usd_global", 0)
-    session.add(AgentRun(project_id=None, agent="mentor", status="done", cost_usd=50.0))
+    session.add(spend(None, 50.0))
     session.commit()
     res = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
     assert res.status_code == 200
@@ -134,7 +140,7 @@ async def test_a_running_agent_stops_when_the_daily_budget_is_used_up(session, p
 
 def test_spend_below_the_budget_is_allowed(client, session, project, student, fake, monkeypatch):
     monkeypatch.setattr(get_settings(), "max_daily_cost_usd_global", 10.0)  # only the project cap here
-    session.add(AgentRun(project_id=project.id, agent="mentor", status="done", cost_usd=4.99))
+    session.add(spend(project.id, 3.5))  # $3.50 + a ~$1.3 worst-case first call stays under $5
     session.commit()
     res = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
     assert res.status_code == 200
@@ -147,24 +153,17 @@ def test_hourly_user_run_limit(client, session, project, student, fake, monkeypa
     session.add(ProjectMember(project_id=project.id, user_id=other.id))
     session.add_all(
         [
-            AgentRun(project_id=project.id, agent="mentor", user_id=student.id, started_at=now),
-            # Delegated child runs, old runs and other users' runs do not count.
-            AgentRun(project_id=project.id, agent="mentor", user_id=student.id, started_at=now),
-            AgentRun(
-                project_id=project.id,
-                agent="mentor",
+            ModelCallLedger(kind="run_start", user_id=student.id, project_id=project.id, created_at=now),
+            # Old runs and other users' runs do not count (delegated runs never write a run_start row).
+            ModelCallLedger(
+                kind="run_start",
                 user_id=student.id,
-                started_at=now - timedelta(hours=2),
+                project_id=project.id,
+                created_at=now - timedelta(hours=2),
             ),
-            AgentRun(project_id=project.id, agent="mentor", user_id=other.id, started_at=now),
+            ModelCallLedger(kind="run_start", user_id=other.id, project_id=project.id, created_at=now),
         ]
     )
-    session.commit()
-    first, second = session.exec(
-        select(AgentRun).where(AgentRun.user_id == student.id).order_by(AgentRun.id)
-    ).all()[:2]
-    second.parent_run_id = first.id
-    session.add(second)
     session.commit()
 
     ok = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
@@ -184,7 +183,7 @@ def test_hourly_user_run_limit(client, session, project, student, fake, monkeypa
 def test_checkin_without_llm_is_not_limited(client, session, project, student, monkeypatch):
     llm.set_client_factory(None)
     monkeypatch.setattr(llm.get_settings(), "anthropic_api_key", None)
-    session.add(AgentRun(project_id=project.id, agent="mentor", status="done", cost_usd=50.0))
+    session.add(spend(project.id, 50.0))
     session.commit()
     res = client.post(f"/api/projects/{project.id}/checkin", headers=auth(student))
     assert res.status_code == 200
@@ -193,7 +192,7 @@ def test_checkin_without_llm_is_not_limited(client, session, project, student, m
 async def test_scheduled_checkin_over_budget_uses_the_template(session, project, fake):
     from app.services.checkin import run_checkin
 
-    session.add(AgentRun(project_id=project.id, agent="mentor", status="done", cost_usd=9.0))
+    session.add(spend(project.id, 9.0))
     session.commit()
     nudge = await run_checkin(session, project, commit_counter=_no_commits)
     assert nudge.data["source"] == "template"
