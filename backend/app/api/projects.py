@@ -168,7 +168,8 @@ def delete_project_rows(session: Session, project: Project) -> None:
     for model in (Milestone, ScopeVersion, DatasetCandidate, Paper, ProjectMember):
         session.exec(delete(model).where(col(model.project_id) == pid))
     session.exec(delete(AgentStep).where(col(AgentStep.run_id).in_(run_ids)))
-    session.exec(update(AgentRun).where(col(AgentRun.project_id) == pid).values(parent_run_id=None))
+    # Any run (also in another project) whose parent is one of these runs must let go first.
+    session.exec(update(AgentRun).where(col(AgentRun.parent_run_id).in_(run_ids)).values(parent_run_id=None))
     session.exec(delete(AgentRun).where(col(AgentRun.project_id) == pid))
     session.delete(project)
 

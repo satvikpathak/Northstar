@@ -105,6 +105,23 @@ PAYLOAD_MODELS: dict[str, type[ScopePayload] | type[PlanPayload]] = {
 }
 
 
+def _claim(session: Session, proposal: Proposal, new_status: str) -> None:
+    """Atomically move a draft proposal to `new_status` (409 if someone decided it first).
+
+    The conditional UPDATE takes a row lock until commit, so of two concurrent accepts or an accept racing
+    a reject only one can win; the other sees no draft row and gets 409.
+    """
+    claimed = session.exec(
+        update(Proposal)
+        .where(col(Proposal.id) == proposal.id, col(Proposal.status) == "draft")
+        .values(status=new_status)
+    )
+    if claimed.rowcount != 1:
+        session.rollback()
+        session.refresh(proposal)
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Proposal is already {proposal.status}")
+
+
 def apply_proposal(
     session: Session, proposal: Proposal, user: User, payload_override: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -132,6 +149,7 @@ def apply_proposal(
     project = session.get(Project, proposal.project_id)
     if project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Project not found")
+    _claim(session, proposal, "accepted")  # rolled back with everything else if applying fails
 
     result: dict[str, Any] = {}
     if isinstance(payload, PlanPayload):
@@ -154,6 +172,7 @@ def apply_proposal(
 def reject_proposal(session: Session, proposal: Proposal, user: User) -> Proposal:
     if proposal.status != "draft":
         raise HTTPException(status.HTTP_409_CONFLICT, f"Proposal is already {proposal.status}")
+    _claim(session, proposal, "rejected")
     proposal.status = "rejected"
     proposal.decided_by = user.id
     proposal.decided_at = utcnow()

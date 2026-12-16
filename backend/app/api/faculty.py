@@ -45,12 +45,21 @@ def overview(session: SessionDep, _: StaffUser) -> list[FacultyOverviewRow]:
             .group_by(AgentRun.project_id)
         )
     }
-    # Newest finished review per project: ids grow over time, so the max id per project is the latest.
-    latest_ids = (
-        select(func.max(Review.id))
+    # Newest finished review per project (same order as the project detail), via a window function.
+    ranked = (
+        select(
+            Review.id,
+            func.row_number()
+            .over(
+                partition_by=Review.project_id,
+                order_by=(col(Review.created_at).desc(), col(Review.id).desc()),
+            )
+            .label("rank"),
+        )
         .where(col(Review.project_id).in_(ids), Review.status == "done")
-        .group_by(Review.project_id)
+        .subquery()
     )
+    latest_ids = select(ranked.c.id).where(ranked.c.rank == 1)
     last_reviews = {
         r.project_id: r for r in session.exec(select(Review).where(col(Review.id).in_(latest_ids)))
     }

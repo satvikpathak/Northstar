@@ -260,3 +260,18 @@ def test_project_list_query_count_does_not_grow_with_projects(
         session.add_all([_milestone(project.id, "M1"), Nudge(project_id=project.id, title="n")])
     session.commit()
     assert count_queries() == few
+
+
+def test_delete_project_releases_child_runs_in_other_projects(
+    client, session, student, make_project, project
+):
+    other = make_project(student, "Other")
+    parent = AgentRun(project_id=project.id, agent="mentor")
+    session.add(parent)
+    session.commit()
+    child = AgentRun(project_id=other.id, agent="scope", parent_run_id=parent.id)
+    session.add(child)
+    session.commit()
+    assert client.delete(f"/api/projects/{project.id}", headers=student.headers).status_code == 204
+    session.expire_all()
+    assert session.get(AgentRun, child.id).parent_run_id is None
