@@ -297,6 +297,9 @@ class ChatMessage(SQLModel, table=True):
     content: str = Field(sa_column=Column(Text))
     agent: str | None = None
     run_id: int | None = Field(default=None, foreign_key="agentrun.id")
+    # True for a notice the server wrote (a run ended without an answer): shown to the team, never sent back
+    # to the model as something it said.
+    synthetic: bool = False
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
