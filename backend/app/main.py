@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
+from app.agents.schema import upgrade_agent_tables
 from app.agents.seed import ensure_agent_configs
 from app.api.agents_routes import router as agents_router
 from app.config import get_settings
@@ -18,6 +19,7 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    upgrade_agent_tables(engine)
     with Session(engine) as session:
         ensure_agent_configs(session)
     start_scheduler(settings)
