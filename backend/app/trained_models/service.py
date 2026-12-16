@@ -87,7 +87,9 @@ class TrainedModels:
             try:
                 self.heads[name] = TrainedHead(folder / name)
             except Exception as exc:  # noqa: BLE001 - a broken file must not take the API down
-                self.problems[name] = f"could not load: {type(exc).__name__}: {exc}"
+                # The reason only (it reaches every user); the details, with file paths, go to the log.
+                log.warning("Loading trained model %s failed: %s", name, exc)
+                self.problems[name] = f"could not load: {type(exc).__name__}"
         for name, problem in self.problems.items():
             log.warning("Trained model %s is unavailable (%s); the feature is hidden", name, problem)
 
