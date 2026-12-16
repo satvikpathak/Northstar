@@ -11,7 +11,7 @@ from sqlmodel import select
 from app.agents.tools.registry import ToolContext, ToolError, ToolOutput, integer, obj, string, tool
 from app.agents.tools.web import verify_url
 from app.ml.models import MLScore
-from app.ml.service import safe_rescore
+from app.ml.service import rescore_off_loop
 from app.models import DatasetCandidate, Paper
 
 DATASET_SOURCES = ["huggingface", "kaggle", "uci", "zenodo", "web", "other"]
@@ -89,8 +89,8 @@ async def save_dataset_candidate(ctx: ToolContext, args: dict[str, Any]) -> Tool
     ctx.session.commit()
     ctx.session.refresh(row)
     downloads = args.get("downloads")
-    ranked = safe_rescore(
-        ctx.session, project, {("dataset", row.id): {"llm_fit_score": fit, "downloads": downloads}}
+    ranked = await rescore_off_loop(
+        ctx.session, project.id, {("dataset", row.id): {"llm_fit_score": fit, "downloads": downloads}}
     )
     ctx.session.refresh(row)
     action = "updated" if existing else "saved"
@@ -138,7 +138,9 @@ async def save_paper(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     ctx.session.add(row)
     ctx.session.commit()
     ctx.session.refresh(row)
-    safe_rescore(ctx.session, project, {})  # papers change the candidate set the datasets are ranked in
+    await rescore_off_loop(
+        ctx.session, project.id, {}
+    )  # papers change the candidate set the datasets are ranked in
     action = "updated" if existing else "saved"
     return ToolOutput(
         {"id": row.id, "action": action, "title": row.title}, f"{action} paper {row.title[:60]}"

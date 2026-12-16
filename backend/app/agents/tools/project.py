@@ -217,7 +217,7 @@ async def get_checklist(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     if ctx.extra.get("submission_id"):
         from app.agents.tools.evidence import priors_for  # local import: evidence imports this module
 
-        priors = priors_for(ctx, checklist)
+        priors = await priors_for(ctx, checklist)
         for item in items:
             if item.get("id") in priors:
                 item["ml_prior"] = priors[item["id"]]

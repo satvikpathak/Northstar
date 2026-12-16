@@ -184,7 +184,7 @@ async def assess_item(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     }
     from app.agents.tools.evidence import priors_for  # local import: keeps tool modules acyclic
 
-    prior = priors_for(ctx, checklist).get(item["id"])
+    prior = (await priors_for(ctx, checklist)).get(item["id"])
     if prior is not None:
         record["prior"] = {k: prior[k] for k in ("label", "signal", "similarity", "coverage", "best_marker")}
     review.items = [i for i in review.items if i.get("item_id") != item["id"]] + [record]
