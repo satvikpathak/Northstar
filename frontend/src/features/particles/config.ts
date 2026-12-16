@@ -115,9 +115,9 @@ export const PARTICLE_CONFIG = {
     radius: 0.17,
     minRadius: 14,
     maxRadius: 120,
-    /** Outward push at the brush centre, px/s^2 (scaled with the viewport). Tuned so a stroke throws grains ~60 px
-     *  (p99) and at most ~80 px, as in the reference. */
-    push: 6000,
+    /** Outward push at the brush centre, px/s^2 (scaled with the viewport). Tuned so a 700 px/s stroke throws grains ~56 px
+     *  (p99) and at most ~67 px; reference p95 ~55 px, max ~65-83 px. */
+    push: 5000,
     /** Tangential swirl at the brush centre, px/s^2. */
     swirl: 2200,
     /** How strongly grains under the brush pick up the cursor's own velocity (per second). Low, so grains spray out
@@ -131,7 +131,7 @@ export const PARTICLE_CONFIG = {
       life: 0.05,
       /** Below minSpeed (px/s) a cursor pushes nothing; at fullSpeed it pushes fully (an ordinary hand movement). */
       minSpeed: 20,
-      fullSpeed: 350,
+      fullSpeed: 600,
       /** Strength cap for fast flicks, x full. */
       maxWeight: 1.5,
       /** Extra stretch of the brush along the motion at full strength (1 = twice as long as wide). */
