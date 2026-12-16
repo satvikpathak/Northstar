@@ -61,7 +61,9 @@ proposals and reviews go through the normal code paths. It is ignored when `ENVI
    E2E_BASE_URL=http://localhost:3000 npm run test:e2e
    ```
 
-Each run registers a new student, so it can be repeated against the same database. Agent runs count
+Each run registers a new student, so it can be repeated against the same database. The API allows 5 new
+accounts per client IP per hour (and 20 per day): for repeated local runs add `-e REGISTER_RATE_LIMIT_IP=0 -e
+REGISTER_RATE_LIMIT_IP_DAY=0` to the API container (0 turns a limit off; production keeps the defaults). Agent runs count
 towards `MAX_RUNS_PER_HOUR_PER_USER` and `MAX_DAILY_COST_USD_PER_PROJECT` (the fake model reports token
 usage like the real one); a 429 means a cap was hit. Failure screenshots and traces go to
 `frontend/test-results/` (`npx playwright show-trace <trace.zip>`).

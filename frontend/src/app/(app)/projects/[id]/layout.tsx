@@ -27,7 +27,7 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
             description="It may have been deleted, or you are not a member of this project."
             action={
               <Button asChild variant="outline">
-                <Link href="/dashboard">Back to projects</Link>
+                <Link prefetch={false} href="/dashboard">Back to projects</Link>
               </Button>
             }
           />
@@ -51,7 +51,7 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
       <div className="border-b bg-background/80">
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6">
           <div className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
-            <Link href="/dashboard" className="hover:text-foreground">
+            <Link prefetch={false} href="/dashboard" className="hover:text-foreground">
               Projects
             </Link>
             <ChevronRight className="size-3" />
