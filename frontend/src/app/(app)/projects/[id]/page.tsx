@@ -189,12 +189,12 @@ export default function OverviewPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Nudges</CardTitle>
               <CardDescription>From autonomous check-ins and reviews</CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {unread.length > 1 && (
                 <Button size="xs" variant="ghost" onClick={() => unread.forEach((n) => markRead.mutate(n.id))}>
                   <CheckCheck /> Mark all read
