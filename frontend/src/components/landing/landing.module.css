@@ -134,17 +134,6 @@
 .root[data-mode="engine"] .logoText {
   color: transparent;
 }
-/* Lenis smooth scrolling (the library's required base rules). */
-:global(html.lenis),
-:global(html.lenis body) {
-  height: auto;
-}
-:global(.lenis.lenis-smooth) {
-  scroll-behavior: auto !important;
-}
-:global(.lenis.lenis-stopped) {
-  overflow: clip;
-}
 .root[data-mode="static"][data-docked="true"] .word {
   opacity: 0;
 }
