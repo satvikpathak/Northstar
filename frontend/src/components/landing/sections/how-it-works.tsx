@@ -37,7 +37,6 @@ export function HowItWorks(props: SectionProps) {
       <ol className={styles.agents}>
         <li>
           <CubeCard
-            ink
             label="Mentor"
             front={
               <>

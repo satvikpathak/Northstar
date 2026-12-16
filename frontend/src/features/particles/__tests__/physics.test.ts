@@ -79,8 +79,8 @@ test("a brushed block heals: every particle back on its exact pixel within the r
   const r = run(1 / 60, 3);
   assert.ok(r.maxDisp > 15, `the stroke should open a real hole (max displacement ${r.maxDisp.toFixed(1)} px)`);
   assert.ok(r.settledAt > 0, "every particle should settle");
-  // Reference: the letters are whole again ~1.1 s after the cursor leaves (frames 190-224). The stroke here ends at 0.1 s.
-  assert.ok(r.settledAt - 0.1 <= 1.3, `settled ${(r.settledAt - 0.1).toFixed(2)} s after the stroke, want <= 1.3 s`);
+  // Reference: the letters are whole again ~0.6 s after the cursor leaves (post720.mp4, ~6.43 s to ~7.05 s). The stroke here ends at 0.1 s.
+  assert.ok(r.settledAt - 0.1 <= 0.8, `settled ${(r.settledAt - 0.1).toFixed(2)} s after the stroke, want <= 0.8 s`);
   for (let i = 0; i < r.s.n; i++) {
     assert.equal(r.s.mode[i], MODE.REST);
     assert.equal(r.s.px[i], r.s.tx[i]);
