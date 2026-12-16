@@ -61,7 +61,9 @@ test.describe("landing scroll", () => {
       await page.keyboard.press("Escape"); // skip the intro
       await page.waitForTimeout(1200);
       let worst = { max: 0, vh: size.height, docked: false, y: 0 };
-      for (let f = 0.25; ; f += 0.25) {
+      // Start after the pinned hero (1.1 screens): during the pin the word is the canvas grains on their way to the
+      // logo, which this DOM measure cannot see.
+      for (let f = 1.25; ; f += 0.25) {
         const y = Math.round(f * size.height);
         await page.evaluate((top) => window.scrollTo(0, top), y);
         await page.waitForTimeout(700); // the dock flight (~0.45 s) and the scroll-linked fades settle

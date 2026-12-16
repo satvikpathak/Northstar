@@ -47,7 +47,8 @@ export interface EngineOptions {
 export interface ParticleEngine {
   setColor(rgb: [number, number, number]): void;
   /** Dock into the logo (or come back). `instant` lands at once, for jumps to a section. */
-  setDocked(docked: boolean, instant?: boolean): void;
+  /** Dock progress from the scroll position: 0 = the big word, 1 = the small logo. */
+  setDockProgress(progress: number): void;
   skipIntro(): void;
   readonly introDone: boolean;
   destroy(): void;
@@ -92,12 +93,10 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
 
   let t = opts.intro ? 0 : INTRO_END; // intro clock (s), only advances while visible
   let introDone = !opts.intro;
-  let docked = false; // requested state
-  let dockedReached = false;
-  let flightT = 0; // seconds since the last dock/undock request
-  let flown = false; // a dock or undock has happened since load
+  let dockP = 0; // dock progress from the scroll position (0 = big word, 1 = logo)
+  let docked = false; // dockP >= 1
+  let dockedReached = false; // onDocked(true) has been sent
   let keepFrac = 1; // share of grains that stay visible in the small logo
-  const FLIGHT = C.dock.travel + C.dock.stagger[1]; // seconds until the last grain has landed
   let raf = 0;
   /** One-shot redraw while sleeping (theme change). Separate from raf so wake() always starts the frame loop. */
   let drawRaf = 0;
@@ -185,15 +184,14 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     }
 
     const playIntro = initial && opts.intro && !introDone;
-    const inFlight = flown && flightT < FLIGHT;
     for (let i = 0; i < n; i++) {
       if (playIntro) {
         s.mode[i] = MODE.WAIT;
         s.px[i] = -9999;
         s.py[i] = -9999;
-      } else if (inFlight) {
-        // A resize mid-flight keeps the flight going (positions follow flightT).
-        s.mode[i] = docked ? MODE.DOCK : MODE.UNDOCK;
+      } else if (dockP > 0 && !docked) {
+        // Part-way through the dock: positions follow dockP.
+        s.mode[i] = MODE.DOCK;
         s.px[i] = s.tx[i];
         s.py[i] = s.ty[i];
       } else if (docked) {
@@ -208,7 +206,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     }
     if (!playIntro) {
       if (!introDone) finishIntro();
-      if (docked && !inFlight) {
+      if (docked && !dockedReached) {
         dockedReached = true;
         opts.onDocked?.(true);
       }
@@ -229,37 +227,50 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     opts.onFrame?.(INTRO_END);
   }
 
-  function startFlight(toLogo: boolean, instant = false) {
-    // The word flies as grains: each one from its home in the big word to the same spot in the small logo, with its
-    // own small delay, a slight bow and a wobble mid-flight, so it reads as dust that keeps the letter shapes.
-    // Reversing mid-flight continues from where every grain is (the timing is mirrored); an instant dock lands at once.
-    flightT = instant ? FLIGHT : flown && flightT < FLIGHT ? FLIGHT - flightT : 0;
-    flown = true;
-    dockedReached = false;
+  /** Scroll-driven dock: every grain moves from its home toward its logo home by the (eased) progress. */
+  function setDockProgress(p: number) {
+    p = Math.min(1, Math.max(0, p));
+    if (p === dockP) return;
+    if (!introDone) skip();
+    const wasHome = dockP === 0;
+    dockP = p;
+    docked = p >= 1;
     for (let i = 0; i < s.n; i++) {
-      s.vx[i] = 0;
-      s.vy[i] = 0;
-      s.mode[i] = toLogo ? MODE.DOCK : MODE.UNDOCK;
+      if (p === 0) {
+        // Back home: the crisp word takes over again (FREE grains at home settle to REST at once).
+        s.mode[i] = MODE.FREE;
+        s.px[i] = s.tx[i];
+        s.py[i] = s.ty[i];
+      } else if (docked) s.mode[i] = MODE.DOCKED;
+      else s.mode[i] = MODE.DOCK;
+      if (wasHome) {
+        s.vx[i] = 0;
+        s.vy[i] = 0;
+      }
     }
-    wake();
+    if (!docked && dockedReached) {
+      dockedReached = false;
+      opts.onDocked?.(false);
+    }
+    // Part-way or docked: the positions follow dockP exactly, so compute and draw them right away (same frame as the
+    // scroll), no simulation loop. Back home: run the loop so the crisp word takes over.
+    if (introDone && p > 0) {
+      simulate(0);
+      requestDraw();
+    } else wake();
   }
 
-  /** Eased flight progress of grain i toward the logo (0 = big word, 1 = logo) at flight time ft. */
-  function grainProgress(i: number, ft: number): number {
-    const [d0, d1] = C.dock.stagger;
+  /** Eased progress of grain i toward the logo: a touch earlier at the word's left edge, then one shared curve. */
+  function grainProgress(i: number): number {
+    const D = C.dock.stagger;
     const across = (s.tx[i] - word.left) / Math.max(1, word.right - word.left);
-    const delay = d0 + (d1 - d0) * (0.8 * across + 0.2 * ((s.seed[i] * 5.31) % 1));
-    const u = Math.min(1, Math.max(0, (ft - delay) / C.dock.travel));
-    // Ease out: the grains leave at once (the scroll already happened) and land softly.
-    return 1 - (1 - u) * (1 - u) * (1 - u);
+    const u = Math.min(1, Math.max(0, (dockP - D * (1 - across)) / (1 - D)));
+    return u * u * (3 - 2 * u);
   }
 
-  /** 0 = the big wordmark, 1 = the small logo; overall progress of the current dock or undock (grain size). */
+  /** Overall dock progress, for the grain size. */
   function dockProgress(): number {
-    if (!flown) return 0;
-    const u = Math.min(1, flightT / FLIGHT);
-    const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    return docked ? e : 1 - e;
+    return dockP;
   }
 
   /** Advance the simulation one frame and fill the GPU buffers. */
@@ -269,7 +280,6 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       t += clockDt;
       if (t >= INTRO_END) finishIntro();
     }
-    flightT += clockDt;
     const S = introDone ? 1 : solidProgress(t);
     const springP = { ...(t < C.timeline.solidifyEnd ? C.physics.intro : C.physics.rest), maxSpeed: C.physics.maxSpeed, wander: C.physics.wander };
     const b = brush; // rebuilt once per frame in frame()
@@ -352,36 +362,21 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         if (mode === MODE.DOCKED) {
           points[o] = s.lx[i];
           points[o + 1] = s.ly[i];
-          points[o + 2] = keep ? s.galpha[i] : 0;
+          points[o + 2] = keep ? 1 : 0;
           parked++;
           continue;
         }
-        // Undock plays the dock backwards (starts in the logo, ends at home); a reversal mid-flight is continuous
-        // because startFlight mirrors the clock.
-        const e = mode === MODE.DOCK ? grainProgress(i, flightT) : grainProgress(i, FLIGHT - flightT);
+        // Scale + translate of the home position (the letters keep their shape), plus a small jitter mid-way.
+        const e = grainProgress(i);
         const hx = s.tx[i];
         const hy = s.ty[i];
-        const dx = s.lx[i] - hx;
-        const dy = s.ly[i] - hy;
-        const arc = Math.sin(Math.PI * e);
-        const wob = C.dock.curl * scale * arc;
+        const wob = C.dock.jitter * scale * Math.sin(Math.PI * e);
         const ph = s.seed[i] * 40;
-        // Bow: perpendicular to the path (always to the same side), plus a small curl-like wobble.
-        points[o] = hx + dx * e + dy * C.dock.bow * arc + wob * Math.sin(ph + e * 7);
-        points[o + 1] = hy + dy * e - dx * C.dock.bow * arc + wob * Math.cos(ph * 0.77 + e * 6);
-        points[o + 2] = keep ? s.galpha[i] : s.galpha[i] * (1 - e) * (1 - e);
+        points[o] = hx + (s.lx[i] - hx) * e + wob * Math.sin(ph);
+        points[o + 1] = hy + (s.ly[i] - hy) * e + wob * Math.cos(ph * 0.77);
+        points[o + 2] = keep ? s.galpha[i] + (1 - s.galpha[i]) * e : s.galpha[i] * (1 - e) * (1 - e);
         s.px[i] = points[o];
         s.py[i] = points[o + 1];
-        if (flightT >= FLIGHT) {
-          if (mode === MODE.DOCK) {
-            s.mode[i] = MODE.DOCKED;
-            parked++;
-          } else {
-            s.mode[i] = MODE.FREE;
-            s.px[i] = hx;
-            s.py[i] = hy;
-          }
-        }
         continue;
       }
 
@@ -415,7 +410,8 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       prevPoints.set(points);
       sleeping = true;
     }
-    if (introDone && docked && dockedReached) {
+    // Part-way or docked the positions depend only on dockP: draw once and sleep until the scroll moves it.
+    if (introDone && dockP > 0) {
       prevPoints.set(points);
       sleeping = true;
     }
@@ -480,7 +476,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     if (!introDone) opts.onFrame?.(t);
     // While the brush pushes, draw the newest step (no blend back toward the previous one): the grains answer the
     // pointer on this frame instead of up to one step later.
-    draw(brush.active ? 1 : blend);
+    draw(brush.active || dockP > 0 ? 1 : blend);
     if (probe) checkProbe();
     adapt(performance.now() - work0);
     if (!sleeping) raf = requestAnimationFrame(frame);
@@ -489,7 +485,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   /** Fewer grains and a lower canvas DPR when the engine's own work per frame is too slow for too long. */
   function adapt(workMs: number) {
     const A = C.adapt;
-    if (!introDone || docked || flightT < FLIGHT || downgrades >= A.steps) return;
+    if (!introDone || dockP > 0 || downgrades >= A.steps) return;
     slowFrames = workMs > A.budgetMs ? slowFrames + 1 : 0;
     if (slowFrames < A.frames) return;
     slowFrames = 0;
@@ -523,7 +519,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   /** Rebuild the brush from recent pointer samples; a cursor that has stopped pushes nothing. */
   function updateBrush(nowSec: number) {
     // The brush works as soon as the letters are solid (reference: the visitor brushes from ~5.5 s, before the UI is in).
-    const on = pointerInside && brushReady() && !docked;
+    const on = pointerInside && brushReady() && dockP === 0;
     while (samples.length > 2 && nowSec - samples[1].t > C.cursor.trail.life) samples.shift();
     if (!on || !buildTrail(brush, samples, nowSec, C.cursor.trail)) brush.active = false;
   }
@@ -559,7 +555,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     const w = window as unknown as { __tessaMeasureLatency?: boolean };
     if (w.__tessaMeasureLatency && !probe && e.clientX > word.left && e.clientX < word.right && e.clientY > word.top && e.clientY < word.bottom)
       probe = { x: e.clientX, y: e.clientY, t: e.timeStamp || performance.now() };
-    if (!brushReady() || docked) return;
+    if (!brushReady() || dockP > 0) return;
     // Wake only when the stroke can reach the wordmark (rim plus stretch around the block).
     const reach = brush.radius * 2.5;
     if (e.clientX > word.left - reach && e.clientX < word.right + reach && e.clientY > word.top - reach && e.clientY < word.bottom + reach) wake();
@@ -645,13 +641,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       color = rgb;
       if (sleeping) requestDraw();
     },
-    setDocked(next, instant = false) {
-      if (next === docked) return;
-      if (!introDone) skip();
-      docked = next;
-      if (!next && dockedReached) opts.onDocked?.(false);
-      startFlight(next, instant);
-    },
+    setDockProgress,
     skipIntro: skip,
     get introDone() {
       return introDone;

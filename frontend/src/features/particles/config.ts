@@ -141,23 +141,16 @@ export const PARTICLE_CONFIG = {
 
   /** Wordmark -> small top-left logo transition on scroll. */
   dock: {
-    /** Scroll distance (CSS px) that triggers the dock, and the one that releases it again. */
-    enterAt: 24,
-    leaveAt: 8,
-    /** Each grain flies from its home in the big word to the same spot in the small logo (and back) in this many
-     *  seconds, eased in and out. Reference (post720.mp4): the word leaves at ~8.0 s and the logo is whole by ~8.37 s. */
-    travel: 0.38,
-    /** Per-grain start delay, seconds. Mostly by position (the word peels off from its left edge) with a little
-     *  randomness, so neighbouring grains travel together and the letters keep their shape: dust, not a smear. */
-    stagger: [0.02, 0.06] as const,
-    /** Sideways bow of each grain's path, as a fraction of its travel distance (the reference's curved sweep). */
-    bow: 0.12,
-    /** Curl-like wobble mid-flight, px at the reference width (zero at both ends). */
-    curl: 6,
-    /** Grains per device pixel of logo area; the rest fade out on the way, so the small logo keeps a grain texture
-     *  instead of a solid blot. */
-    logoDensity: 0.9,
-    /** Grain size in device px once docked (the reference logo is ~1 px grains). */
+    /** The dock is scrubbed by the scroll position: progress 0 = the big word, 1 = the small logo (the page decides
+     *  how many px of scroll that is). Grains move as one word (scale + translate of their homes, no shear). */
+    /** Per-grain lead, as a fraction of the progress: the word lifts off from its left edge a touch earlier. */
+    stagger: 0.04,
+    /** Small per-grain jitter mid-way, px at the reference width (zero at both ends), so it reads as dust. */
+    jitter: 1.5,
+    /** Grains per device pixel of logo area kept in the small logo (the rest fade on the way): dense enough to read
+     *  as the black wordmark with a fine dust texture. */
+    logoDensity: 1.6,
+    /** Grain size in device px once docked. */
     logoGrain: 1,
   },
 
