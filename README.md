@@ -7,7 +7,8 @@ flags teams that are falling behind.
 
 > Final-year project: an autonomous academic project mentor. Built by Satvik Pathak.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for hosting
+and [docs/SECURITY.md](docs/SECURITY.md) for the security model.
 
 ## Models we trained
 

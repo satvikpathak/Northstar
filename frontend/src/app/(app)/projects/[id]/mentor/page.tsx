@@ -82,7 +82,7 @@ function HistoryRunTrace({ runId, projectId }: { runId: number; projectId: strin
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <RunStatusBadge status={run.data.status} />
         <span className="font-mono text-muted-foreground">{run.data.model}</span>
-        <Link href={`/runs/${runId}`} className="ml-auto text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+        <Link prefetch={false} href={`/runs/${runId}`} className="ml-auto text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
           Open run #{runId}
         </Link>
       </div>
@@ -107,7 +107,7 @@ function TracePanel({ selected, turns, projectId, live }: { selected: Selected; 
         <RunStatusBadge status={isLive ? "running" : root.status === "pending" ? "running" : root.status} />
         {root.model && <span className="font-mono text-muted-foreground">{root.model}</span>}
         {root.runId && (
-          <Link href={`/runs/${root.runId}`} className="ml-auto text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+          <Link prefetch={false} href={`/runs/${root.runId}`} className="ml-auto text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
             Open run #{root.runId}
           </Link>
         )}

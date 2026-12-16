@@ -49,6 +49,9 @@ test("student happy path with the fake model", async ({ page }, testInfo) => {
     await page.locator("#np-deadline").fill(iso(new Date(Date.now() + 100 * 86_400_000)));
     await page.getByRole("dialog").locator("button[type=submit]").click();
     await page.waitForURL(/\/projects\/\d+$/);
+    // Let the new project page finish its own API reads: the next step's page.goto would otherwise abort them
+    // (a document navigation cancels in-flight fetches), which the problem watcher reports as a failed request.
+    await page.waitForLoadState("networkidle");
   });
   const projectUrl = page.url();
 

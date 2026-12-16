@@ -18,7 +18,12 @@ from app.agents.tools.web import http_client
 from app.config import get_settings
 
 GITHUB_API = "https://api.github.com"
-REPO_RE = re.compile(r"^(?:https?://)?(?:www\.)?github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$")
+# Owner: GitHub's username rule (letters, digits, inner hyphens, at most 39). Repo: letters, digits, "." "-"
+# "_", but never "." or "..": those are path dot-segments, and httpx would turn /repos/../user into /user.
+REPO_RE = re.compile(
+    r"^(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/([A-Za-z0-9._-]{1,100}?)"
+    r"(?:\.git)?(?:[/?#].*)?$"
+)
 README_LIMIT = 2500
 
 DEPENDENCY_FILES = {
@@ -42,7 +47,7 @@ CI_FILES = {".travis.yml", ".gitlab-ci.yml", "azure-pipelines.yml", "jenkinsfile
 
 def parse_repo_url(url: str) -> tuple[str, str]:
     match = REPO_RE.match((url or "").strip())
-    if not match:
+    if not match or match.group(2) in {".", ".."}:
         raise ToolError(f"'{url}' is not a GitHub repository URL (expected https://github.com/owner/repo)")
     return match.group(1), match.group(2)
 
