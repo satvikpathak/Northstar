@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     # Cost and abuse guard (0 or less turns a cap off); exceeding one returns 429 before a run starts.
     max_daily_cost_usd_per_project: float = 5.0  # model spend per project per UTC day
     max_runs_per_hour_per_user: int = 30  # agent runs a user may start in any rolling hour
+    # Model spend across ALL projects and users per UTC day: protects the one API key once the site is public.
+    max_daily_cost_usd_global: float = 3.0
+    # Output cap of every agent model call. The spend ledger reserves each call's worst case before sending it
+    # (this many output tokens on the call and on a possible refusal fallback attempt:
+    # 16,000 x ($20 + $25)/M = $0.72 on Opus 5.5, before input), so a larger value leaves less of the daily
+    # caps usable.
+    # The largest real agent turn measured so far used ~7,300 output tokens; a turn that hits the cap stops
+    # with a clear error (stop_reason max_tokens) instead of running a half-written tool call.
+    agent_max_tokens: int = 16000
 
     checkin_cron: str = "0 9 * * MON"  # weekly autonomous check-in
     scheduler_enabled: bool = True

@@ -258,6 +258,30 @@ class AgentRun(SQLModel, table=True):
     finished_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
 
 
+class ModelCallLedger(SQLModel, table=True):
+    """Content-free accounting of model spend; the daily caps read this, not ``agent_run``.
+
+    One ``call`` row per model call (reserved at its worst-case cost before it is sent, then settled to its
+    real cost) and one ``run_start`` row per top-level run a user starts (the hourly run limit). No prompt,
+    text or other content. The ids are plain integers without foreign keys on purpose: deleting a project or
+    a run must not delete or reset the spend already incurred on the API key. Deleting an account must null
+    ``user_id`` (``services.spend_ledger.forget_user``).
+    """
+
+    __tablename__ = "model_call_ledger"
+
+    id: int | None = Field(default=None, primary_key=True)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime, index=True)  # call time
+    kind: str = "call"  # call | run_start
+    user_id: int | None = Field(default=None, index=True)
+    project_id: int | None = Field(default=None, index=True)
+    run_id: int | None = None
+    model: str = ""
+    status: str = "settled"  # reserved | settled
+    reserved_usd: float = 0.0
+    actual_usd: float = 0.0
+
+
 class AgentStep(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     run_id: int = Field(foreign_key="agentrun.id", index=True)
@@ -276,6 +300,9 @@ class ChatMessage(SQLModel, table=True):
     content: str = Field(sa_column=Column(Text))
     agent: str | None = None
     run_id: int | None = Field(default=None, foreign_key="agentrun.id")
+    # True for a notice the server wrote (a run ended without an answer): shown to the team, never sent back
+    # to the model as something it said.
+    synthetic: bool = False
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
