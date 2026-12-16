@@ -130,7 +130,8 @@ async function send(method: Method, path: string, opts: RequestOptions = {}): Pr
     if (res.status === 429) {
       const header = Number(res.headers.get("Retry-After"));
       retryAfter = Number.isFinite(header) && header > 0 ? header : undefined;
-      if (retryAfter) message = `${message.replace(/\.?\s*$/, ".")} Try again in ${formatRetryAfter(retryAfter)}.`;
+      // The server message may already say when to retry; add the wait only when it does not.
+      if (retryAfter && !/try again/i.test(message)) message = `${message.replace(/\.?\s*$/, ".")} Try again in ${formatRetryAfter(retryAfter)}.`;
     }
     throw new ApiError(res.status, message, body, retryAfter);
   }
