@@ -59,6 +59,9 @@ class Settings(BaseSettings):
 
     # Evidence retrieval for the reviewer (the RAG part): chunk the submission, embed, search.
     ml_chunk_words: int = Field(300, description="Chunk size in words (about 400 tokens)")
+    ml_chunk_max_tokens: int = Field(
+        512, description="Model tokens per chunk at most (bge-small's window; longer chunks are shrunk)"
+    )
     ml_chunk_overlap_words: int = Field(50, description="Words shared by neighbouring chunks")
     ml_evidence_top_k: int = Field(
         3, description="Passages find_evidence returns when the agent gives no top_k"

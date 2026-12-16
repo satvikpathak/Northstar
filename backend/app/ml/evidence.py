@@ -10,7 +10,7 @@ from sqlmodel import Session
 
 from app.ml.bm25 import BM25, normalise
 from app.ml.chunking import Chunk, chunk_text
-from app.ml.encoder import Encoder, get_encoder
+from app.ml.encoder import Encoder, get_encoder, token_counter
 from app.ml.settings import get_ml_settings
 from app.ml.store import ChunkIn, ensure_chunks, from_bytes
 from app.ml.text import tokenize
@@ -33,7 +33,14 @@ def index_submission(
 ) -> IndexedChunks:
     """Chunk and embed the submission text (cached in the embedding table until the text changes)."""
     settings = get_ml_settings()
-    chunks = chunk_text(submission.text or "", settings.chunk_words, settings.chunk_overlap_words)
+    encoder = encoder or get_encoder()
+    chunks = chunk_text(
+        submission.text or "",
+        settings.chunk_words,
+        settings.chunk_overlap_words,
+        count_tokens=token_counter(encoder),
+        max_tokens=settings.chunk_max_tokens,
+    )
     rows = ensure_chunks(
         session,
         "submission",
