@@ -455,7 +455,7 @@ def replay_events(run: AgentRun, steps: list[AgentStep]) -> list[dict[str, Any]]
                 "summary": p.get("summary"),
                 "output": p.get("output"),
             }
-        elif step.type in ("delegate", "proposal", "error"):
+        elif step.type in ("delegate", "proposal", "error", "fallback"):
             data = dict(p)
         else:
             continue

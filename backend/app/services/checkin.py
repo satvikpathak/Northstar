@@ -33,7 +33,7 @@ from typing import Any
 from sqlmodel import Session, col, select
 
 from app.agents import llm
-from app.agents.pricing import TokenUsage, cost_usd
+from app.agents.pricing import TokenUsage, call_usage
 from app.agents.tools.github import commits_since
 from app.agents.tools.project import today as project_today
 from app.agents.tools.registry import ToolError
@@ -276,17 +276,19 @@ async def llm_message(
     session.add(run)
     session.commit()
     usage = TokenUsage()
+    cost = 0.0
+    request = {
+        "model": model,
+        "max_tokens": 4000,
+        "system": [{"type": "text", "text": NUDGE_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+        "messages": [{"role": "user", "content": prompt}],
+        "thinking": {"type": "adaptive", "display": "summarized"},
+        "output_config": {"effort": "low"},
+    }
     try:
-        async with client.messages.stream(
-            model=model,
-            max_tokens=4000,
-            system=[{"type": "text", "text": NUDGE_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
-            messages=[{"role": "user", "content": prompt}],
-            thinking={"type": "adaptive", "display": "summarized"},
-            output_config={"effort": "low"},
-        ) as stream:
+        async with llm.message_stream(client, request) as stream:
             message = await stream.get_final_message()
-        usage.add(message.usage)
+        usage, cost = call_usage(model, message.usage)
         text = " ".join(b.text for b in message.content if b.type == "text").strip()
         if message.stop_reason not in ("end_turn", "stop_sequence") or not text:
             raise ValueError(f"unusable nudge (stop_reason={message.stop_reason})")
@@ -301,7 +303,7 @@ async def llm_message(
             usage.cache_read_input_tokens,
             usage.cache_creation_input_tokens,
         )
-        run.cost_usd = cost_usd(model, usage)
+        run.cost_usd = round(cost, 6)
         run.finished_at = utcnow()
         session.add(run)
         session.commit()
