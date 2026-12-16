@@ -40,10 +40,10 @@ beats the logistic regression on the same embeddings. See notebook 03 and the mo
   [04 evaluation and error analysis](notebooks/04_evaluation_and_error_analysis.ipynb)
 - Model cards: [Model A](training/runs/research_area/20261216T130918Z/MODEL_CARD.md),
   [Model B](training/runs/task_types/20261216T135518Z/MODEL_CARD.md)
-- Data sources and licences: [training/DATA_SOURCES.md](training/DATA_SOURCES.md)
+- Data sources and licences: [docs/DEPENDENCIES.md, section 7](docs/DEPENDENCIES.md#7-training-data-of-the-models-we-trained)
 - Weights (safetensors + ONNX, about 4 MB each): `training/artifacts/`
 - In the app: `POST /api/ml/research-area`, `POST /api/ml/task-types`, the `classify_project` agent tool (Scope
-  Refiner and Dataset Scout), predictions on the Scope and Datasets pages, and the "Models we trained" page.
+  Refiner and Dataset Scout), predictions on the Scope and Datasets pages, and the "Models we trained" section of the ML evaluation page (`/evals#models`).
 
 Reproduce (in the training image, data under `~/data/projectpilot`):
 
