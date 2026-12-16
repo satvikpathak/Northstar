@@ -91,6 +91,8 @@ export interface FrameParams {
   quadOpacity: number;
   /** Opacity of all grains. */
   pointOpacity: number;
+  /** Where to draw the wordmark quad (CSS px x, y, w, h); defaults to where it was rasterised. */
+  quadRect?: [number, number, number, number];
 }
 
 export class Renderer {
@@ -107,6 +109,11 @@ export class Renderer {
   private maskH = 1;
   private maskScale: [number, number] = [1, 1];
   private rect: [number, number, number, number] = [0, 0, 0, 0];
+
+  /** Where the wordmark was rasterised (CSS px x, y, w, h). */
+  get textRect(): [number, number, number, number] {
+    return this.rect;
+  }
   private uni: Record<string, WebGLUniformLocation | null> = {};
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -204,7 +211,7 @@ export class Renderer {
 
     if (f.quadOpacity > 0.001) {
       gl.useProgram(this.quadProg);
-      gl.uniform4f(u.qu_rect, ...this.rect);
+      gl.uniform4f(u.qu_rect, ...(f.quadRect ?? this.rect));
       gl.uniform2f(u.qu_view, f.viewW, f.viewH);
       gl.uniform2f(u.qu_maskScale, ...this.maskScale);
       gl.uniform3f(u.qu_color, ...f.color);

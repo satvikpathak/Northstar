@@ -62,9 +62,6 @@ function deviceProfile() {
 }
 
 /** Gentler than cubic at both ends, so letters start moving at once and ribbons stay thin mid-flight. */
-function easeInOutQuad(u: number) {
-  return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-}
 
 /** Stream index marking a late "spike" grain instead of a tendril grain. */
 const SPIKE = 255;
@@ -93,14 +90,14 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   let docked = false; // requested state
   let dockedReached = false;
   let flightT = 0; // seconds since the last dock/undock request
-  let dockFade = 1; // grains opacity while parked on the logo
+  let dockFade = 1; // opacity of the shrunken wordmark once the text logo has taken over
+  let flown = false; // a dock or undock has happened since load
   let raf = 0;
   /** One-shot redraw while sleeping (theme change). Separate from raf so wake() always starts the frame loop. */
   let drawRaf = 0;
   let last = 0;
   let sleeping = false;
   let destroyed = false;
-  let clipY = Infinity;
   const bornAt = performance.now();
   let needsDraw = true;
 
@@ -216,33 +213,28 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   }
 
   function startFlight(toLogo: boolean) {
+    // The crisp wordmark itself shrinks and slides into the logo (render() moves the quad); the grains wait at home,
+    // hidden, so the word keeps its letter shapes the whole way and never smears into a trail.
     flightT = 0;
+    flown = true;
     dockedReached = false;
     dockFade = 1;
-    const w = Math.max(1, word.right - word.left);
-    const h = Math.max(1, word.bottom - word.top);
-    const lcy = (logoBox.top + logoBox.bottom) / 2;
-    const bundles = C.dock.bundles;
-    const lcx = (logoBox.left + logoBox.right) / 2;
-    const spread = C.dock.spread * scale;
     for (let i = 0; i < s.n; i++) {
-      const fx = (s.tx[i] - word.left) / w;
-      // Ribbons draw from the whole block (hashed index), so each one is a thin line that frays into the letters.
-      const b = Math.min(bundles - 1, Math.floor(((Math.imul(i, 2654435761) >>> 0) / 4294967296) * bundles));
-      const off = (b - (bundles - 1) / 2) * spread;
-      // Shared control points per ribbon (reference frames 241-251): the ribbons first run left past the block,
-      // just below its top, then turn up and in to the logo.
-      s.fcx[i] = word.left - w * 0.55 + off * 0.8;
-      s.fcy[i] = word.top + h * 0.35 + off * 0.6;
-      s.fc2x[i] = lcx + w * 0.15 + off * 0.9;
-      s.fc2y[i] = lcy + h * 0.55 + off * 0.5;
-      // The block dissolves from the left edge when docking, from the right when coming back.
-      s.fdelay[i] = (toLogo ? fx : 1 - fx) * C.dock.stagger + s.seed[i] * C.dock.drain;
-      s.fx0[i] = s.px[i];
-      s.fy0[i] = s.py[i];
+      s.px[i] = s.tx[i];
+      s.py[i] = s.ty[i];
+      s.vx[i] = 0;
+      s.vy[i] = 0;
       s.mode[i] = toLogo ? MODE.DOCK : MODE.UNDOCK;
     }
     wake();
+  }
+
+  /** 0 = the big wordmark, 1 = the small logo; eased progress of the current dock or undock. */
+  function dockProgress(): number {
+    if (!flown) return 0;
+    const u = Math.min(1, flightT / C.dock.travel);
+    const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    return docked ? e : 1 - e;
   }
 
   /** Advance the simulation one frame and fill the GPU buffers. */
@@ -258,8 +250,6 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     const b = brush; // rebuilt once per frame in frame()
     const widthEdge = C.streams.widthEdge * scale;
     const widthEnd = C.streams.widthEnd * scale;
-    const dockW = C.dock.width * scale;
-    const dur = C.dock.duration;
 
     let parked = 0;
     let settled = 0;
@@ -331,53 +321,14 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         continue;
       }
 
-      if (mode === MODE.DOCK || mode === MODE.UNDOCK) {
-        const u = Math.min(1, Math.max(0, (flightT - s.fdelay[i]) / dur));
-        const e = easeInOutQuad(u);
-        const ex = mode === MODE.DOCK ? s.lx[i] : s.tx[i];
-        const ey = mode === MODE.DOCK ? s.ly[i] : s.ty[i];
-        const ie = 1 - e;
-        const side = Math.sin(Math.PI * e) * s.lat[i] * dockW;
-        // Cubic bezier: start -> c1 -> c2 -> end. Undocking flies the same curve backwards.
-        const toLogo = mode === MODE.DOCK;
-        const c1x = toLogo ? s.fcx[i] : s.fc2x[i];
-        const c1y = toLogo ? s.fcy[i] : s.fc2y[i];
-        const c2x = toLogo ? s.fc2x[i] : s.fcx[i];
-        const c2y = toLogo ? s.fc2y[i] : s.fcy[i];
-        const a = ie * ie * ie;
-        const bb = 3 * ie * ie * e;
-        const cc = 3 * ie * e * e;
-        const d3 = e * e * e;
-        let x = a * s.fx0[i] + bb * c1x + cc * c2x + d3 * ex;
-        let y = a * s.fy0[i] + bb * c1y + cc * c2y + d3 * ey;
-        x += side * 0.6;
-        y -= side * 0.8;
-        s.px[i] = x;
-        s.py[i] = y;
-        if (u >= 1) {
-          if (mode === MODE.DOCK) s.mode[i] = MODE.DOCKED;
-          else {
-            s.mode[i] = MODE.FREE;
-            s.vx[i] = 0;
-            s.vy[i] = 0;
-          }
-        }
-        points[o] = x;
-        points[o + 1] = y;
-        points[o + 2] = y > clipY - C.dock.clipMargin * scale ? 0 : u > 0 ? Math.max(s.galpha[i], 0.7) : mode === MODE.UNDOCK ? 1 : 0;
-        if (u <= 0 && mode === MODE.DOCK) {
-          // Not departed yet: still part of the crisp wordmark.
-          mask[s.cell[i]] = 255;
-          points[o + 2] = 0;
-        }
-        continue;
-      }
-
-      if (mode === MODE.DOCKED) {
-        points[o] = s.lx[i];
-        points[o + 1] = s.ly[i];
-        points[o + 2] = 1;
-        parked++;
+      if (mode === MODE.DOCK || mode === MODE.UNDOCK || mode === MODE.DOCKED) {
+        // In flight or docked the grains are hidden at home and the crisp quad (full mask) does the moving.
+        mask[s.cell[i]] = 255;
+        points[o] = s.tx[i];
+        points[o + 1] = s.ty[i];
+        points[o + 2] = 0;
+        if (mode !== MODE.DOCKED && flightT >= C.dock.travel) s.mode[i] = mode === MODE.DOCK ? MODE.DOCKED : MODE.FREE;
+        if (s.mode[i] === MODE.DOCKED) parked++;
         continue;
       }
 
@@ -400,9 +351,8 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       points[o + 2] = alpha;
     }
 
-    // Hand over to the crisp text logo as soon as most grains have landed, and fade the grains out into it, so the
-    // docked state is always the legible small wordmark, never a cloud of grains.
-    if (docked && parked >= s.n * C.dock.handover && !dockedReached) {
+    // Once the shrinking wordmark sits exactly on the logo, the real text logo takes over and the quad fades out.
+    if (docked && parked === s.n && !dockedReached) {
       dockedReached = true;
       opts.onDocked?.(true);
     }
@@ -434,6 +384,16 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     render();
   }
 
+  /** The wordmark quad at dock progress p: scaled about the ink box so the word lands exactly on the logo text. */
+  function quadRect(p: number): [number, number, number, number] {
+    const [x, y, w, h] = renderer.textRect;
+    if (p <= 0) return [x, y, w, h];
+    const k = (logoBox.bottom - logoBox.top) / Math.max(1, word.bottom - word.top);
+    const lx = logoBox.left + (x - word.left) * k;
+    const ly = logoBox.top + (y - word.top) * k;
+    return [x + (lx - x) * p, y + (ly - y) * p, w + (w * k - w) * p, h + (h * k - h) * p];
+  }
+
   function render() {
     renderer.draw({
       viewW,
@@ -441,8 +401,9 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       dpr,
       grainSize: C.grain.size * Math.max(1, scale),
       color,
-      quadOpacity: docked && dockedReached ? 0 : 1,
-      pointOpacity: docked && dockedReached ? dockFade : 1,
+      quadOpacity: docked && dockedReached ? dockFade : 1,
+      pointOpacity: 1,
+      quadRect: quadRect(dockProgress()),
     });
     needsDraw = false;
   }
@@ -602,8 +563,8 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       if (!next && dockedReached) opts.onDocked?.(false);
       startFlight(next);
     },
-    setClip(y) {
-      clipY = y;
+    setClip() {
+      // Nothing flies over the page any more (the wordmark itself shrinks into the logo); kept for the hero's calls.
     },
     skipIntro: skip,
     get introDone() {

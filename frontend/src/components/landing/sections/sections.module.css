@@ -92,8 +92,11 @@
   font-size: clamp(84px, 12vw, 260px);
   line-height: 0.78;
   letter-spacing: -0.05em;
-  color: transparent;
-  -webkit-text-stroke: max(1px, 0.012em) var(--foreground);
+  /* One clean outline: the stroke is painted first and the fill (the band colour) on top of it, so only the outer
+     half of the stroke shows and the overlapping contours inside the variable font's digits are covered. */
+  color: var(--background);
+  -webkit-text-stroke: max(2px, 0.024em) var(--foreground);
+  paint-order: stroke fill;
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
@@ -379,7 +382,7 @@
 /* Nothing between .ringWrap and the panels may set filter, opacity < 1 or overflow: any of them flattens the 3D. */
 .ringStage {
   position: relative;
-  height: clamp(340px, 52vh, 560px);
+  height: clamp(360px, 62vh, 680px);
   margin: 0 calc(var(--side) * -1);
   /* Clips the side panels at the screen edge (this sits outside the 3D chain, so it does not flatten it). */
   overflow: clip;
@@ -390,7 +393,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: clamp(250px, 34vw, 560px);
+  width: clamp(270px, 50vw, 860px);
   aspect-ratio: 16 / 10;
   transform: translate(-50%, -50%);
   perspective: 2000px;
