@@ -32,7 +32,8 @@ async function emptyBand(page: Page) {
       }
       return true;
     };
-    for (const el of document.querySelectorAll("main *")) {
+    // The hero copy is fixed outside <main>; it holds the screen while the hero is pinned.
+    for (const el of document.querySelectorAll("main *, [data-hero-copy] *")) {
       const leaf = el.matches("svg, img, hr, [data-band]") || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
       if (leaf && visible(el)) add(el.getBoundingClientRect());
     }
@@ -63,7 +64,7 @@ test.describe("landing scroll", () => {
       for (let f = 0.25; ; f += 0.25) {
         const y = Math.round(f * size.height);
         await page.evaluate((top) => window.scrollTo(0, top), y);
-        await page.waitForTimeout(1100); // the spacer's rise runs for about 1 s
+        await page.waitForTimeout(700); // the dock flight (~0.45 s) and the scroll-linked fades settle
         const band = await emptyBand(page);
         expect(band.docked).toBe(true);
         if (band.max > worst.max) worst = band;
