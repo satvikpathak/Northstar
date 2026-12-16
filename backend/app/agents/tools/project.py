@@ -8,6 +8,7 @@ from typing import Any
 from sqlmodel import Session, col, select
 
 from app.agents.tools.registry import ToolContext, ToolError, ToolOutput, obj, tool
+from app.ml.settings import get_ml_settings
 from app.models import (
     Checklist,
     DatasetCandidate,
@@ -217,7 +218,7 @@ async def get_checklist(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
         stage = submission.stage if submission else None
     applicable_ids = {i.get("id") for i in applicable_items(checklist, stage)}
     items = [{**item, "applicable": item.get("id") in applicable_ids} for item in checklist.items]
-    if ctx.extra.get("submission_id"):
+    if ctx.extra.get("submission_id") and get_ml_settings().prior_in_checklist:
         from app.agents.tools.evidence import priors_for  # local import: evidence imports this module
 
         priors = await priors_for(ctx, checklist)

@@ -72,3 +72,14 @@ async def test_checklist_and_assessments_carry_the_ml_prior(session, project, ch
 async def test_checklist_outside_a_review_has_no_prior(session, project, checklist):
     out = await get_tool("get_checklist").handler(ctx_for(session, project, "planner"), {})
     assert all("ml_prior" not in i for i in out.output["items"])
+
+
+async def test_the_prior_can_be_hidden_from_the_reviewer(
+    session, project, checklist, long_submission, monkeypatch
+):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ml_prior_in_checklist", False, raising=False)
+    ctx = ctx_for(session, project, "reviewer", submission_id=long_submission.id, checklist_id=checklist.id)
+    out = await get_tool("get_checklist").handler(ctx, {})
+    assert all("ml_prior" not in i for i in out.output["items"])

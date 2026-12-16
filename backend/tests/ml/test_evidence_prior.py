@@ -86,3 +86,18 @@ def test_ml_parameters_list_every_config_field():
     assert params["evidence_top_k"]["env"] == "ML_EVIDENCE_TOP_K" and params["evidence_top_k"]["description"]
     assert all(p["description"] for p in params.values())
     assert params["chunk_words"]["value"] == get_ml_settings().chunk_words
+
+
+def test_prior_signal_variants(monkeypatch):
+    from app.config import get_settings
+    from app.ml.prior import classify
+
+    index = _index("Our dataset is the IMDB movie review corpus with 50,000 labelled reviews.", 40, 10)
+    item = {"id": "data", "title": "Dataset", "description": "Named dataset", "evidence": "dataset with link"}
+    for variant, key in (("coverage", "coverage"), ("similarity", "similarity")):
+        monkeypatch.setattr(get_settings(), "ml_prior_signal", variant, raising=False)
+        row = classify([item], index)[0]
+        assert row["signal"] == row[key] and row["variant"] == variant
+    monkeypatch.setattr(get_settings(), "ml_prior_signal", "combined", raising=False)
+    row = classify([item], index)[0]
+    assert abs(row["signal"] - (0.5 * row["similarity"] + 0.5 * row["coverage"])) < 1e-3
