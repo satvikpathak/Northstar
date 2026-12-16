@@ -30,6 +30,26 @@ def test_adds_the_chat_message_synthetic_marker():
         assert not conn.execute(text("SELECT synthetic FROM chatmessage")).scalar_one()
 
 
+def test_old_server_notices_are_marked_synthetic_when_the_column_is_added():
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE chatmessage (id INTEGER PRIMARY KEY, role VARCHAR, content TEXT)"))
+        conn.execute(
+            text(
+                "INSERT INTO chatmessage (role, content) VALUES "
+                "('user', 'Sorry, I could not answer this time (x). Please try again.'), "
+                "('assistant', 'Sorry, I could not answer this time (the run failed). Please try again.'), "
+                "('assistant', 'A real answer.')"
+            )
+        )
+    upgrade_agent_tables(engine)
+    with engine.connect() as conn:
+        flags = [
+            bool(v) for v in conn.execute(text("SELECT synthetic FROM chatmessage ORDER BY id")).scalars()
+        ]
+    assert flags == [False, True, False]
+
+
 def test_no_table_is_a_no_op():
     engine = create_engine("sqlite://")
     assert upgrade_agent_tables(engine) == []
