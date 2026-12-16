@@ -20,6 +20,8 @@ from app.models import Project
 BUILTIN_TOOL_MODULES: tuple[str, ...] = (
     "app.agents.tools.project",
     "app.agents.tools.web",
+    "app.agents.tools.huggingface",
+    "app.agents.tools.papers",
 )
 
 
