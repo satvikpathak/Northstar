@@ -14,6 +14,30 @@ import json
 import shutil
 from pathlib import Path
 
+import numpy as np
+
+from common import sha256_file
+
+
+def export_wide_deep(run: Path, out: Path, head: dict) -> None:
+    """Deep part -> model.safetensors (same layer names as the plain MLP). Wide part -> int8 weights with one
+    float scale per vocabulary term (row): w ~= scale x q, q in -127..127. Also copies the TF-IDF files."""
+    from safetensors.numpy import load_file, save_file
+
+    state = load_file(str(run / "model.safetensors"))
+    deep = {k.removeprefix("deep."): v for k, v in state.items() if k.startswith("deep.")}
+    save_file(deep, str(out / "model.safetensors"))
+    w = state["wide.weight"].astype(np.float32)  # (vocabulary, labels)
+    scale = np.abs(w).max(axis=1) / 127.0
+    scale[scale == 0] = 1.0
+    q = np.clip(np.round(w / scale[:, None]), -127, 127).astype(np.int8)
+    np.save(out / "wide_int8.npy", q)
+    np.save(out / "wide_scale.npy", scale.astype(np.float32))
+    tfidf = Path(head["wide"]["tfidf_dir"])
+    for name in ("vocabulary.json", "idf.npy", "settings.json"):
+        shutil.copyfile(tfidf / name, out / name)
+    head["wide"]["int8_max_abs_error"] = float(np.abs(q * scale[:, None] - w).max())
+
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -45,6 +69,10 @@ def main() -> None:
             "num_parameters": cfg["num_parameters"],
             "loss": cfg["loss"],
             "optimiser": cfg["optimiser"],
+            # wide & deep: size of the TF-IDF vocabulary of the wide part (None = embedding MLP only)
+            "word_features": json.loads((run / "head.json").read_text())
+            .get("wide", {})
+            .get("vocabulary_size"),
         },
         "hardware": cfg["hardware"].get("cpu_model", cfg["hardware"].get("machine")),
         "train_wall_seconds": test["train_wall_seconds"],
@@ -84,10 +112,27 @@ def main() -> None:
     }
     out = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("model.safetensors", "model.onnx"):
-        shutil.copyfile(run / name, out / name)
     head = json.loads((run / "head.json").read_text())
     head["run_dir"] = run.as_posix()
+    for stale in (
+        "model.onnx",
+        "wide_int8.npy",
+        "wide_scale.npy",
+        "vocabulary.json",
+        "idf.npy",
+        "settings.json",
+    ):
+        (out / stale).unlink(missing_ok=True)
+    if "wide" in head:
+        export_wide_deep(run, out, head)
+    else:
+        for name in ("model.safetensors", "model.onnx"):
+            shutil.copyfile(run / name, out / name)
+    head["artifact_files"] = {
+        f.name: {"bytes": f.stat().st_size, "sha256": sha256_file(f)}
+        for f in sorted(out.iterdir())
+        if f.name not in ("head.json", "summary.json")
+    }
     (out / "head.json").write_text(json.dumps(head, indent=1))
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     print(f"exported {run} -> {out}: {sorted(f.name for f in out.iterdir())}")

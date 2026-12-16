@@ -4,6 +4,7 @@ Used for both trained models:
     Model A (research area): python training/train_classifier.py --config training/configs/research_area.json
     Model B (HF task types): python training/train_classifier.py --config training/configs/task_types.json
     Logistic-regression baseline: add  --set hidden_sizes=[] name=research_area_linear
+    Wide & deep model (MLP + TF-IDF words): the configs set tfidf_dir, see model.WideDeepClassifier
 
 How training works, in plain words:
   * Loss: binary cross-entropy on each label's logit (BCEWithLogitsLoss). Every label is its own yes/no
@@ -34,6 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
+import scipy.sparse as sp
 import torch
 from torch import nn
 
@@ -49,7 +51,7 @@ from common import (
     write_json,
 )
 from config import TrainConfig
-from model import ClassifierHead
+from model import ClassifierHead, WideDeepClassifier
 
 
 def class_weights(y_train: np.ndarray, cap: float) -> torch.Tensor | None:
@@ -70,28 +72,44 @@ def warmup_cosine(step: int, warmup_steps: int, total_steps: int) -> float:
     return 0.5 * (1 + math.cos(math.pi * progress))
 
 
-@torch.no_grad()
-def predict_logits(model: nn.Module, x: np.ndarray, batch: int = 8192) -> np.ndarray:
-    model.eval()
-    return np.concatenate(
-        [model(torch.from_numpy(x[i : i + batch])).numpy() for i in range(0, len(x), batch)]
+def model_inputs(x: np.ndarray, words: sp.csr_matrix | None, rows) -> tuple[torch.Tensor, ...]:
+    """The tensors the model takes for some rows: the embeddings, plus (wide & deep only) the rows'
+    TF-IDF terms in the flat form nn.EmbeddingBag reads: term ids, where each row starts, TF-IDF values."""
+    embeddings = torch.from_numpy(np.ascontiguousarray(x[rows]))
+    if words is None:
+        return (embeddings,)
+    part = words[rows]
+    return (
+        embeddings,
+        torch.from_numpy(part.indices.astype(np.int64)),
+        torch.from_numpy(part.indptr[:-1].astype(np.int64)),
+        torch.from_numpy(part.data.astype(np.float32)),
     )
 
 
-def train_one_epoch(
-    model, loss_fn, optimiser, scheduler, x: torch.Tensor, y: torch.Tensor, cfg, gen
-) -> float:
+@torch.no_grad()
+def predict_logits(model: nn.Module, x: np.ndarray, words: sp.csr_matrix | None = None, batch: int = 8192):
+    model.eval()
+    return np.concatenate(
+        [model(*model_inputs(x, words, slice(i, i + batch))).numpy() for i in range(0, len(x), batch)]
+    )
+
+
+def train_one_epoch(model, loss_fn, optimisers, schedulers, x, words, y, cfg, gen) -> float:
+    """One pass over the training rows in a new random order, one optimiser step per batch."""
     model.train()
-    order = torch.randperm(len(x), generator=gen)  # new random order every epoch
+    order = torch.randperm(len(x), generator=gen).numpy()  # new random order every epoch
     total_loss = 0.0
     for start in range(0, len(order), cfg.batch_size):
         idx = order[start : start + cfg.batch_size]
-        logits = model(x[idx])
-        loss = loss_fn(logits, y[idx].float())
-        optimiser.zero_grad(set_to_none=True)
+        logits = model(*model_inputs(x, words, idx))
+        loss = loss_fn(logits, torch.from_numpy(y[idx]).float())
+        for optimiser in optimisers:
+            optimiser.zero_grad(set_to_none=True)
         loss.backward()  # gradients of the loss for every weight
-        optimiser.step()  # AdamW update
-        scheduler.step()  # next learning rate
+        for optimiser, scheduler in zip(optimisers, schedulers, strict=True):
+            optimiser.step()  # Adam update
+            scheduler.step()  # next learning rate
         total_loss += loss.item() * len(idx)
     return total_loss / len(order)
 
@@ -119,15 +137,35 @@ def main() -> None:
     df_va, x_va, y_va = load_split(data_dir, emb_dir, "val", codes)
     df_te, x_te, y_te = load_split(data_dir, emb_dir, "test", codes)
     print(f"train={len(x_tr)} val={len(x_va)} test={len(x_te)} labels={len(codes)}")
+    w_tr = w_va = w_te = None  # TF-IDF rows (wide & deep only)
+    if cfg.tfidf_dir:
+        w_tr, w_va, w_te = (
+            sp.load_npz(Path(cfg.tfidf_dir) / f"{s}.npz").tocsr() for s in ("train", "val", "test")
+        )
+        assert w_tr.shape[0] == len(x_tr) and w_va.shape[0] == len(x_va) and w_te.shape[0] == len(x_te)
 
     # ---- model, loss, optimiser, learning-rate schedule
-    model = ClassifierHead(x_tr.shape[1], len(codes), cfg.hidden_sizes, cfg.dropout)
+    if cfg.tfidf_dir:
+        model = WideDeepClassifier(x_tr.shape[1], w_tr.shape[1], len(codes), cfg.hidden_sizes, cfg.dropout)
+        # MLP weights: AdamW. Word weights: SparseAdam, which updates only the rows of the words that occur
+        # in the batch (a few thousand of 200,000), so a step costs little despite 29 million word weights.
+        optimisers = [
+            torch.optim.AdamW(model.deep.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay),
+            torch.optim.SparseAdam(model.wide.parameters(), lr=cfg.wide_learning_rate),
+        ]
+    else:
+        model = ClassifierHead(x_tr.shape[1], len(codes), cfg.hidden_sizes, cfg.dropout)
+        optimisers = [
+            torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay)
+        ]
     pos_weight = class_weights(y_tr, cfg.pos_weight_cap)
     loss_fn = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
-    optimiser = torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay)
     steps_per_epoch = math.ceil(len(x_tr) / cfg.batch_size)
     warmup, total = int(steps_per_epoch * cfg.warmup_epochs), steps_per_epoch * cfg.epochs
-    scheduler = torch.optim.lr_scheduler.LambdaLR(optimiser, lambda s: warmup_cosine(s, warmup, total))
+    schedulers = [
+        torch.optim.lr_scheduler.LambdaLR(opt, lambda s: warmup_cosine(s, warmup, total))
+        for opt in optimisers
+    ]
 
     n_params = sum(p.numel() for p in model.parameters())
     write_json(
@@ -145,7 +183,7 @@ def main() -> None:
             if pos_weight is not None
             else None,
             "loss": "BCEWithLogitsLoss" + (" with pos_weight" if pos_weight is not None else ""),
-            "optimiser": "AdamW",
+            "optimiser": "AdamW" + (" (MLP) + SparseAdam (word weights)" if cfg.tfidf_dir else ""),
             "schedule": "linear warm-up + cosine decay",
             "started_utc": started.isoformat(),
             "hardware": hardware(),
@@ -155,15 +193,14 @@ def main() -> None:
     print(f"{n_params:,} trainable parameters")
 
     # ---- training loop with early stopping on validation micro-F1
-    x_tr_t, y_tr_t = torch.from_numpy(x_tr), torch.from_numpy(y_tr)
     gen = torch.Generator().manual_seed(cfg.seed)
     best_f1, best_epoch, best_state, epochs_without_gain = -1.0, 0, None, 0
     train_start = time.perf_counter()
     for epoch in range(1, cfg.epochs + 1):
         t0 = time.perf_counter()
-        train_loss = train_one_epoch(model, loss_fn, optimiser, scheduler, x_tr_t, y_tr_t, cfg, gen)
+        train_loss = train_one_epoch(model, loss_fn, optimisers, schedulers, x_tr, w_tr, y_tr, cfg, gen)
         train_seconds = time.perf_counter() - t0
-        logits_va = predict_logits(model, x_va)
+        logits_va = predict_logits(model, x_va, w_va)
         val_loss = float(loss_fn(torch.from_numpy(logits_va), torch.from_numpy(y_va).float()))
         probs_va = sigmoid(logits_va)
         threshold, val_f1 = best_global_threshold(y_va, probs_va)
@@ -176,7 +213,7 @@ def main() -> None:
             "val_macro_f1": report["macro_f1"],
             "val_precision_at_1": report["precision_at_1"],
             "val_threshold": threshold,
-            "learning_rate": scheduler.get_last_lr()[0],
+            "learning_rate": schedulers[0].get_last_lr()[0],
             "epoch_train_seconds": round(train_seconds, 2),
             "epoch_total_seconds": round(time.perf_counter() - t0, 2),
             "ts_utc": datetime.now(UTC).isoformat(),
@@ -196,7 +233,7 @@ def main() -> None:
     model.load_state_dict(best_state)
 
     # ---- calibration and threshold, chosen on validation only
-    logits_va = predict_logits(model, x_va)
+    logits_va = predict_logits(model, x_va, w_va)
     temperature = fit_temperature(logits_va, y_va.astype(np.float64))
     probs_va = sigmoid(logits_va / temperature)
     threshold, _ = best_global_threshold(y_va, probs_va)
@@ -209,7 +246,7 @@ def main() -> None:
             return None
         return np.array([index.get(p, -1) for p in df[cfg.primary_column]], dtype=np.int64)
 
-    logits_te = predict_logits(model, x_te)
+    logits_te = predict_logits(model, x_te, w_te)
     probs_te = sigmoid(logits_te / temperature)
     test = full_report(y_te, probs_te, threshold, codes, primary_index(df_te))
     ece_raw, _ = expected_calibration_error(y_te, sigmoid(logits_te))
@@ -231,6 +268,8 @@ def main() -> None:
     write_json(run_dir / "metrics_test.json", test)
     write_json(run_dir / "metrics_val.json", val)
     np.save(run_dir / "test_probs.npy", probs_te.astype(np.float16))  # for evaluate.py; not committed
+    np.save(run_dir / "val_logits.npy", logits_va / temperature)  # for ensembles chosen on validation
+    np.save(run_dir / "test_logits.npy", logits_te / temperature)
 
     # ---- save weights (safetensors + PyTorch + ONNX) and the inference config head.json
     from safetensors.torch import save_file
@@ -238,7 +277,8 @@ def main() -> None:
     state = {k: v.contiguous() for k, v in model.state_dict().items()}
     torch.save(state, run_dir / "model.pt")
     save_file(state, str(run_dir / "model.safetensors"))
-    export_onnx(model, temperature, x_tr.shape[1], run_dir / "model.onnx")
+    if not cfg.tfidf_dir:  # the ONNX copy covers the embedding-only MLP
+        export_onnx(model, temperature, x_tr.shape[1], run_dir / "model.onnx")
     head = {
         "name": cfg.name,
         "run_dir": run_dir.as_posix(),
@@ -251,6 +291,13 @@ def main() -> None:
         "labels": label_info,
         "weights": {},
     }
+    if cfg.tfidf_dir:  # the wide part needs the same vocabulary and IDF weights at inference time
+        head["wide"] = {
+            "tfidf_dir": cfg.tfidf_dir,
+            "vocabulary_size": int(w_tr.shape[1]),
+            "vocabulary_sha256": sha256_file(Path(cfg.tfidf_dir) / "vocabulary.json"),
+            "settings": json.loads((Path(cfg.tfidf_dir) / "settings.json").read_text()),
+        }
     for name in ("model.safetensors", "model.pt", "model.onnx"):
         path = run_dir / name
         if path.exists():
