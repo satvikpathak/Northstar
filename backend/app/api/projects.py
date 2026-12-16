@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import delete, func, or_, update
 from sqlmodel import Session, col, select
 
-from app.api.deps import CurrentUser, ProjectDep, SessionDep
+from app.api.deps import CurrentUser, ProjectDep, SessionDep, get_child_or_404
 from app.config import get_settings
 from app.models import (
     AgentRun,
@@ -30,6 +30,8 @@ from app.models import (
 )
 from app.schemas import (
     MemberIn,
+    NudgeOut,
+    NudgeUpdate,
     ProjectCreate,
     ProjectDetail,
     ProjectOut,
@@ -277,3 +279,24 @@ def remove_member(project: ProjectDep, user_id: int, session: SessionDep, user: 
     session.delete(member)
     session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------- nudges
+
+
+@router.get("/{project_id}/nudges", response_model=list[NudgeOut])
+def list_nudges(project: ProjectDep, session: SessionDep, unread: bool = False) -> list[Nudge]:
+    query = select(Nudge).where(Nudge.project_id == project.id)
+    if unread:
+        query = query.where(col(Nudge.read).is_(False))
+    return list(session.exec(query.order_by(col(Nudge.created_at).desc(), col(Nudge.id).desc())))
+
+
+@router.patch("/{project_id}/nudges/{nudge_id}", response_model=NudgeOut)
+def update_nudge(project: ProjectDep, nudge_id: int, body: NudgeUpdate, session: SessionDep) -> Nudge:
+    nudge = get_child_or_404(session, Nudge, nudge_id, project.id, "Nudge")
+    nudge.read = body.read
+    session.add(nudge)
+    session.commit()
+    session.refresh(nudge)
+    return nudge
