@@ -33,18 +33,18 @@ export const PARTICLE_CONFIG = {
   /** The intro streams (the "tendrils" that pour into the wordmark). */
   streams: {
     /** Travel speed along a path, ref px per second (measured: heads cover ~470 px per second). */
-    speed: 470,
+    speed: 340,
     /** +- fraction of random speed variation per particle. */
     speedJitter: 0.12,
     /** Ribbon half-width at the screen edge and at the wordmark end, ref px. Narrow + dense at the edge, wide + sparse inside. */
     widthEdge: 3,
     widthEnd: 40,
     /** Seconds over which each stream emits its particles. The tail leaves the edge when emission stops. */
-    emitWindow: 1.45,
-    /** Emission ramps up (launch = window * u^ramp): sparse heads, dense bodies, like the reference. */
+    emitWindow: 1.5,
+    /** Emission ramps up (launch = window * u^(1/ramp), density grows like t^(ramp-1)): sparse heads, dense bodies, like the reference. */
     ramp: 1.5,
     /** Longest time any particle may spend on its path, s. Long streams speed up so every tail drains by ~3.2 s. */
-    maxTravel: 1.45,
+    maxTravel: 1.55,
     /** Delay between stream starts, seconds. */
     stagger: 0.035,
   },
@@ -82,16 +82,18 @@ export const PARTICLE_CONFIG = {
     /** Scroll distance (CSS px) that triggers the dock, and the one that releases it again. */
     enterAt: 24,
     leaveAt: 8,
-    /** Flight time of one particle, seconds. With the stagger the whole move takes ~0.5 s, like the reference. */
-    duration: 0.36,
-    /** Left-to-right departure stagger across the wordmark, seconds. It also sets how long each ribbon looks. */
-    stagger: 0.18,
+    /** Flight time of one particle, seconds. With stagger and drain the whole move takes ~0.48 s (reference 8.0-8.45 s). */
+    duration: 0.28,
+    /** Left-to-right dissolve across the block, seconds. */
+    stagger: 0.14,
+    /** Random extra delay per particle, seconds. It sets how long each ribbon looks in flight. */
+    drain: 0.06,
     /** Number of ribbons the particles group into while flying. */
-    bundles: 5,
+    bundles: 4,
     /** Ribbon half-width mid-flight, ref px. */
     width: 3,
     /** Spacing between neighbouring ribbons at their widest, ref px. */
-    spread: 34,
+    spread: 30,
   },
 
   /**
