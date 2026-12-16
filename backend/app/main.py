@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
+from app.agents import fake_llm, llm
 from app.agents.schema import upgrade_agent_tables
 from app.agents.seed import ensure_agent_configs
 from app.api import auth, checklists, datasets, faculty, plan, projects, proposals, scope, submissions
@@ -33,6 +34,7 @@ async def lifespan(app: FastAPI):
             else:
                 seed_demo(session)  # only when the database has no users yet
         ensure_agent_configs(session)
+    fake_llm.install_from_env(get_settings().is_production)  # LLM_FAKE=1: scripted model, test/demo only
     start_scheduler(settings)
     yield
     shutdown_scheduler()
@@ -65,4 +67,9 @@ for _router in (
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "app": settings.app_name, "llm_configured": bool(settings.anthropic_api_key)}
+    return {
+        "status": "ok",
+        "app": settings.app_name,
+        "llm_configured": llm.llm_configured(),
+        "llm_fake": fake_llm.fake_enabled() and not get_settings().is_production,
+    }
