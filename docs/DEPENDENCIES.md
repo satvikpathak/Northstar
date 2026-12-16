@@ -123,8 +123,7 @@ The API image grows from 411 MB to 831 MB with fastembed, ONNX Runtime and the m
 `docker image inspect`).
 
 **Small hosts (0.1 CPU / 512 MB, for example Render's free size).** There the model load took 14 s and
-encoding about 0.5 s per chunk (measured by the deploy lane), so the API never waits for the model in a
-request:
+encoding about 0.5 s per chunk (measured by the deploy lane), so no request waits for the model for long:
 - At start-up the model loads in a background thread (`ML_WARMUP`). Until it is ready, a request waits at
   most `ML_MODEL_WAIT_SECONDS` (2 s) and then falls back: `find_evidence` ranks passages by BM25 only and
   says so (`"retrieval": "bm25_only"` with a note), `get_checklist` leaves out the prior with an
@@ -135,6 +134,8 @@ request:
   `indexed`, or `failed` if the model was unavailable. A text submission with no chunks and no task (for
   example uploaded before a restart) is `not_indexed`. In both of those cases the review's `find_evidence`
   indexes it when it runs. The task state is kept in the API process (the image runs one worker).
+- Background work that has to wait for the model (and every upload's indexing) runs in a thread of its own,
+  not in FastAPI's background task, so the request's database connection is released at once.
 - ONNX Runtime uses 1 thread and batches of 4 (`ML_EMBED_THREADS`, `ML_EMBED_BATCH_SIZE`): peak memory of a
   load plus 32 passages fell from 295 to 264 MiB (*measured*, model alone). The whole app process, started
   under a 0.1 CPU / 512 MB Docker limit with the model loaded and 28 chunks encoded, peaked at 393 MiB

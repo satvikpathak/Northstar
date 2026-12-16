@@ -48,6 +48,19 @@ def loading(monkeypatch):
     warmup.reset_warmup()
 
 
+def _status_eventually(client, project, student, sid, wanted, timeout=5.0) -> bool:
+    """Indexing runs in a detached thread: poll the submission until it reaches ``wanted``."""
+    import time
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        url = f"/api/projects/{project.id}/submissions/{sid}"
+        if client.get(url, headers=student.headers).json()["index_status"] == wanted:
+            return True
+        time.sleep(0.02)
+    return False
+
+
 def _embeddings() -> int:
     with Session(engine) as db:
         return db.exec(select(func.count()).select_from(Embedding)).one()
@@ -163,8 +176,7 @@ def test_upload_is_indexed_in_the_background(client, project, student):
     assert response.status_code == 201
     assert response.json()["index_status"] == "indexing"  # the response is sent before the task runs
     sid = response.json()["id"]
-    listed = client.get(f"/api/projects/{project.id}/submissions", headers=student.headers).json()
-    assert [s["index_status"] for s in listed if s["id"] == sid] == ["indexed"]
+    assert _status_eventually(client, project, student, sid, "indexed")
     with Session(engine) as db:
         rows = db.exec(select(Embedding).where(Embedding.owner_type == "submission")).all()
     assert rows and all(r.owner_id == sid for r in rows)
@@ -177,8 +189,8 @@ def test_upload_while_loading_stays_unindexed_and_reports_failed(client, project
         headers=student.headers,
     )
     sid = response.json()["id"]
-    detail = client.get(f"/api/projects/{project.id}/submissions/{sid}", headers=student.headers).json()
-    assert detail["index_status"] == "failed"  # the task gave up waiting (0 s here); the review indexes it
+    # the task gave up waiting (0 s here); the review indexes it when it runs
+    assert _status_eventually(client, project, student, sid, "failed")
     assert _embeddings() == 0
 
 
@@ -228,3 +240,17 @@ def test_link_submission_has_nothing_to_index(client, project, student):
 def test_memory_friendly_onnx_defaults():
     settings = get_settings()
     assert settings.ml_embed_threads == 1 and settings.ml_embed_batch_size <= 8
+
+
+def test_tasks_do_not_wait_for_the_model_in_the_request_task(loading, monkeypatch):
+    """While loading, the BackgroundTasks entry returns at once and the waiting happens in its own thread
+    (so the request's database connection is released)."""
+    import time
+
+    from app.ml import refresh
+
+    monkeypatch.setattr(get_settings(), "ml_background_wait_seconds", 1.0)
+    started = time.time()
+    refresh.refresh_project_ml(12345)
+    refresh.index_submission_ml(12345)
+    assert time.time() - started < 0.2

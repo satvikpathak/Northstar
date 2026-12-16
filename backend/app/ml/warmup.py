@@ -65,6 +65,19 @@ def wait_for_model(timeout: float) -> bool:
     return model_status() == "ready"
 
 
+def run_when_ready(fn, /, *args, detach: bool = False):
+    """Run a background task's work now when the model is ready (and ``detach`` is off); otherwise in a
+    daemon thread of its own that waits for the model.
+
+    FastAPI runs BackgroundTasks before it closes the request's database session, so a task that waits for
+    the model, or embeds a long upload, must not run there: it would keep that connection checked out.
+    """
+    if not detach and model_status() == "ready":
+        return fn(*args)
+    threading.Thread(target=fn, args=args, name=f"ml-{fn.__name__}", daemon=True).start()
+    return None
+
+
 def reset_warmup() -> None:
     """Forget the warm-up state (tests)."""
     global _started, _error
