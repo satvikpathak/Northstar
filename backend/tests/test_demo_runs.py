@@ -54,3 +54,29 @@ def test_demo_runs_seed_traced_runs_and_a_chat(session, monkeypatch):
     chat = session.exec(select(ChatMessage).order_by(ChatMessage.id)).all()
     assert [m.role for m in chat] == ["user", "assistant", "user", "assistant"]
     assert all(m.run_id for m in chat if m.role == "assistant")
+
+
+def test_demo_runs_replay_after_a_crash_but_keep_real_chat(session, monkeypatch):
+    seed_checklists(session)
+    seed_demo(session)
+    project_id = session.exec(select(AgentRun.project_id)).first()  # none yet
+    assert project_id is None
+    from app.models import Project
+
+    pid = session.exec(select(Project.id)).one()
+    # A crashed start: the first scripted question was stored, no reply. A student's own question is kept.
+    session.add(
+        ChatMessage(project_id=pid, role="user", content="What should we focus on this week?", agent="mentor")
+    )
+    session.add(ChatMessage(project_id=pid, role="user", content="My own question", agent="mentor"))
+    session.commit()
+    monkeypatch.setenv("LLM_FAKE", "1")
+    monkeypatch.setenv("LLM_FAKE_DELAY_MS", "0")
+    assert fake_llm.install_from_env(is_production=False)
+    try:
+        assert asyncio.run(seed_demo_runs()) == 4
+    finally:
+        llm.set_client_factory(None)
+    contents = [m.content for m in session.exec(select(ChatMessage).where(ChatMessage.role == "user"))]
+    assert contents.count("What should we focus on this week?") == 1
+    assert "My own question" in contents
