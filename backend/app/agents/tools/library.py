@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 from sqlmodel import select
 
+from app.agents.tools.papers import recalled_abstract
 from app.agents.tools.registry import ToolContext, ToolError, ToolOutput, integer, obj, string, tool
 from app.agents.tools.web import verify_url
 from app.ml.models import MLScore
@@ -134,6 +135,9 @@ async def save_paper(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     row.authors = args["authors"].strip()
     row.cited_by = args.get("cited_by")
     row.summary = args["summary"].strip()
+    abstract = recalled_abstract(ctx, args["url"], row.title)
+    if abstract or not existing:
+        row.abstract = abstract  # the authors' text for the ML layer; never the summary
     row.relevance = args["relevance"].strip()
     ctx.session.add(row)
     ctx.session.commit()
