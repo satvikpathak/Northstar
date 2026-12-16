@@ -1,0 +1,18 @@
+{
+  "name": "research_area",
+  "data_dir": "/data/processed/arxiv",
+  "embeddings_dir": "/data/emb/arxiv",
+  "hidden_sizes": [1024, 512],
+  "dropout": 0.3,
+  "learning_rate": 0.002,
+  "weight_decay": 0.0001,
+  "batch_size": 1024,
+  "epochs": 30,
+  "warmup_epochs": 1.0,
+  "patience": 4,
+  "pos_weight_cap": 10.0,
+  "default_threshold": 0.5,
+  "seed": 13,
+  "threads": 32,
+  "primary_column": "primary"
+}

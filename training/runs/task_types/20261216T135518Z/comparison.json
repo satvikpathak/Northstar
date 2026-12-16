@@ -1,0 +1,29 @@
+[
+ {
+  "model": "Neural MLP head (ours)",
+  "micro_f1": 0.6226216500688204,
+  "macro_f1": 0.37704564480574526,
+  "precision_at_1": 0.6965224278205774,
+  "precision_at_3": 0.3516451868385053,
+  "primary_top1_accuracy": null,
+  "primary_top3_accuracy": null
+ },
+ {
+  "model": "Logistic regression (same embeddings)",
+  "micro_f1": 0.5666675970636671,
+  "macro_f1": 0.32697090171296317,
+  "precision_at_1": 0.6460508315933473,
+  "precision_at_3": 0.3348933208534332,
+  "primary_top1_accuracy": null,
+  "primary_top3_accuracy": null
+ },
+ {
+  "model": "TF-IDF + linear (no NN)",
+  "micro_f1": 0.6664881653636072,
+  "macro_f1": 0.3883017537416109,
+  "precision_at_1": 0.7462740298077616,
+  "precision_at_3": 0.35925312597499215,
+  "primary_top1_accuracy": null,
+  "primary_top3_accuracy": null
+ }
+]

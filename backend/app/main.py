@@ -29,6 +29,7 @@ from app.api import (
     proposals,
     scope,
     submissions,
+    trained_models,
 )
 from app.api.agents_routes import router as agents_router
 from app.api.insights import router as ml_router
@@ -153,6 +154,7 @@ def create_app() -> FastAPI:
         submissions.router,
         faculty.router,
         ops.router,
+        trained_models.router,
         ml_router,
     ):
         app.include_router(_router)

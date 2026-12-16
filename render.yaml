@@ -13,14 +13,16 @@ services:
     runtime: docker
     plan: free
     region: singapore          # same region as the Neon database (aws-ap-southeast-1): several queries per request
-    rootDir: backend
-    dockerfilePath: ./Dockerfile
+    # Repository root as the build context: the image also needs training/artifacts (the trained models' weights).
+    dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     healthCheckPath: /api/health   # no database, exempt from the edge secret
     autoDeployTrigger: checksPass  # deploy main only after GitHub checks (CI) pass
     buildFilter:
       paths:
         - backend/**
+        - training/artifacts/**
+        - .dockerignore
       ignoredPaths:
         - backend/tests/**
     envVars:

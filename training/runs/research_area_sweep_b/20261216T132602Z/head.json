@@ -1,0 +1,904 @@
+{
+ "name": "research_area_sweep_b",
+ "embedding_model": "BAAI/bge-small-en-v1.5",
+ "embedding_dim": 384,
+ "hidden_sizes": [
+  2048,
+  1024
+ ],
+ "dropout": 0.1,
+ "threshold": 0.8,
+ "temperature": 1.0099999999999998,
+ "labels": [
+  {
+   "code": "astro-ph",
+   "name": "astro-ph",
+   "archive": "astro-ph",
+   "train_support": 12674
+  },
+  {
+   "code": "astro-ph.CO",
+   "name": "Cosmology and Nongalactic Astrophysics",
+   "archive": "astro-ph",
+   "train_support": 16729
+  },
+  {
+   "code": "astro-ph.EP",
+   "name": "Earth and Planetary Astrophysics",
+   "archive": "astro-ph",
+   "train_support": 14119
+  },
+  {
+   "code": "astro-ph.GA",
+   "name": "Astrophysics of Galaxies",
+   "archive": "astro-ph",
+   "train_support": 16912
+  },
+  {
+   "code": "astro-ph.HE",
+   "name": "High Energy Astrophysical Phenomena",
+   "archive": "astro-ph",
+   "train_support": 16438
+  },
+  {
+   "code": "astro-ph.IM",
+   "name": "Instrumentation and Methods for Astrophysics",
+   "archive": "astro-ph",
+   "train_support": 15952
+  },
+  {
+   "code": "astro-ph.SR",
+   "name": "Solar and Stellar Astrophysics",
+   "archive": "astro-ph",
+   "train_support": 18068
+  },
+  {
+   "code": "chao-dyn",
+   "name": "chao-dyn",
+   "archive": "chao-dyn",
+   "train_support": 1843
+  },
+  {
+   "code": "cond-mat",
+   "name": "cond-mat",
+   "archive": "cond-mat",
+   "train_support": 10966
+  },
+  {
+   "code": "cond-mat.dis-nn",
+   "name": "Disordered Systems and Neural Networks",
+   "archive": "cond-mat",
+   "train_support": 15709
+  },
+  {
+   "code": "cond-mat.mes-hall",
+   "name": "Mesoscale and Nanoscale Physics",
+   "archive": "cond-mat",
+   "train_support": 19917
+  },
+  {
+   "code": "cond-mat.mtrl-sci",
+   "name": "Materials Science",
+   "archive": "cond-mat",
+   "train_support": 24616
+  },
+  {
+   "code": "cond-mat.other",
+   "name": "Other Condensed Matter",
+   "archive": "cond-mat",
+   "train_support": 9079
+  },
+  {
+   "code": "cond-mat.quant-gas",
+   "name": "Quantum Gases",
+   "archive": "cond-mat",
+   "train_support": 13484
+  },
+  {
+   "code": "cond-mat.soft",
+   "name": "Soft Condensed Matter",
+   "archive": "cond-mat",
+   "train_support": 17419
+  },
+  {
+   "code": "cond-mat.stat-mech",
+   "name": "Statistical Mechanics",
+   "archive": "cond-mat",
+   "train_support": 26724
+  },
+  {
+   "code": "cond-mat.str-el",
+   "name": "Strongly Correlated Electrons",
+   "archive": "cond-mat",
+   "train_support": 18951
+  },
+  {
+   "code": "cond-mat.supr-con",
+   "name": "Superconductivity",
+   "archive": "cond-mat",
+   "train_support": 13951
+  },
+  {
+   "code": "cs.AI",
+   "name": "Artificial Intelligence",
+   "archive": "cs",
+   "train_support": 51712
+  },
+  {
+   "code": "cs.AR",
+   "name": "Hardware Architecture",
+   "archive": "cs",
+   "train_support": 6732
+  },
+  {
+   "code": "cs.CC",
+   "name": "Computational Complexity",
+   "archive": "cs",
+   "train_support": 8997
+  },
+  {
+   "code": "cs.CE",
+   "name": "Computational Engineering, Finance, and Science",
+   "archive": "cs",
+   "train_support": 7990
+  },
+  {
+   "code": "cs.CG",
+   "name": "Computational Geometry",
+   "archive": "cs",
+   "train_support": 6208
+  },
+  {
+   "code": "cs.CL",
+   "name": "Computation and Language",
+   "archive": "cs",
+   "train_support": 22825
+  },
+  {
+   "code": "cs.CR",
+   "name": "Cryptography and Security",
+   "archive": "cs",
+   "train_support": 16095
+  },
+  {
+   "code": "cs.CV",
+   "name": "Computer Vision and Pattern Recognition",
+   "archive": "cs",
+   "train_support": 28075
+  },
+  {
+   "code": "cs.CY",
+   "name": "Computers and Society",
+   "archive": "cs",
+   "train_support": 16744
+  },
+  {
+   "code": "cs.DB",
+   "name": "Databases",
+   "archive": "cs",
+   "train_support": 9316
+  },
+  {
+   "code": "cs.DC",
+   "name": "Distributed, Parallel, and Cluster Computing",
+   "archive": "cs",
+   "train_support": 15900
+  },
+  {
+   "code": "cs.DL",
+   "name": "Digital Libraries",
+   "archive": "cs",
+   "train_support": 5020
+  },
+  {
+   "code": "cs.DM",
+   "name": "Discrete Mathematics",
+   "archive": "cs",
+   "train_support": 9329
+  },
+  {
+   "code": "cs.DS",
+   "name": "Data Structures and Algorithms",
+   "archive": "cs",
+   "train_support": 16627
+  },
+  {
+   "code": "cs.ET",
+   "name": "Emerging Technologies",
+   "archive": "cs",
+   "train_support": 4603
+  },
+  {
+   "code": "cs.FL",
+   "name": "Formal Languages and Automata Theory",
+   "archive": "cs",
+   "train_support": 4772
+  },
+  {
+   "code": "cs.GR",
+   "name": "Graphics",
+   "archive": "cs",
+   "train_support": 5077
+  },
+  {
+   "code": "cs.GT",
+   "name": "Computer Science and Game Theory",
+   "archive": "cs",
+   "train_support": 11765
+  },
+  {
+   "code": "cs.HC",
+   "name": "Human-Computer Interaction",
+   "archive": "cs",
+   "train_support": 15561
+  },
+  {
+   "code": "cs.IR",
+   "name": "Information Retrieval",
+   "archive": "cs",
+   "train_support": 14403
+  },
+  {
+   "code": "cs.IT",
+   "name": "Information Theory",
+   "archive": "cs",
+   "train_support": 16534
+  },
+  {
+   "code": "cs.LG",
+   "name": "Machine Learning",
+   "archive": "cs",
+   "train_support": 67168
+  },
+  {
+   "code": "cs.LO",
+   "name": "Logic in Computer Science",
+   "archive": "cs",
+   "train_support": 15281
+  },
+  {
+   "code": "cs.MA",
+   "name": "Multiagent Systems",
+   "archive": "cs",
+   "train_support": 7896
+  },
+  {
+   "code": "cs.MM",
+   "name": "Multimedia",
+   "archive": "cs",
+   "train_support": 5064
+  },
+  {
+   "code": "cs.MS",
+   "name": "Mathematical Software",
+   "archive": "cs",
+   "train_support": 1931
+  },
+  {
+   "code": "cs.NE",
+   "name": "Neural and Evolutionary Computing",
+   "archive": "cs",
+   "train_support": 10538
+  },
+  {
+   "code": "cs.NI",
+   "name": "Networking and Internet Architecture",
+   "archive": "cs",
+   "train_support": 14055
+  },
+  {
+   "code": "cs.OH",
+   "name": "Other Computer Science",
+   "archive": "cs",
+   "train_support": 2004
+  },
+  {
+   "code": "cs.PF",
+   "name": "Performance",
+   "archive": "cs",
+   "train_support": 3455
+  },
+  {
+   "code": "cs.PL",
+   "name": "Programming Languages",
+   "archive": "cs",
+   "train_support": 7909
+  },
+  {
+   "code": "cs.RO",
+   "name": "Robotics",
+   "archive": "cs",
+   "train_support": 14346
+  },
+  {
+   "code": "cs.SC",
+   "name": "Symbolic Computation",
+   "archive": "cs",
+   "train_support": 2135
+  },
+  {
+   "code": "cs.SD",
+   "name": "Sound",
+   "archive": "cs",
+   "train_support": 17002
+  },
+  {
+   "code": "cs.SE",
+   "name": "Software Engineering",
+   "archive": "cs",
+   "train_support": 13855
+  },
+  {
+   "code": "cs.SI",
+   "name": "Social and Information Networks",
+   "archive": "cs",
+   "train_support": 16890
+  },
+  {
+   "code": "econ.EM",
+   "name": "Econometrics",
+   "archive": "econ",
+   "train_support": 4736
+  },
+  {
+   "code": "econ.GN",
+   "name": "General Economics",
+   "archive": "econ",
+   "train_support": 6428
+  },
+  {
+   "code": "econ.TH",
+   "name": "Theoretical Economics",
+   "archive": "econ",
+   "train_support": 3837
+  },
+  {
+   "code": "eess.AS",
+   "name": "Audio and Speech Processing",
+   "archive": "eess",
+   "train_support": 17123
+  },
+  {
+   "code": "eess.IV",
+   "name": "Image and Video Processing",
+   "archive": "eess",
+   "train_support": 13597
+  },
+  {
+   "code": "eess.SP",
+   "name": "Signal Processing",
+   "archive": "eess",
+   "train_support": 17128
+  },
+  {
+   "code": "eess.SY",
+   "name": "Systems and Control",
+   "archive": "eess",
+   "train_support": 17713
+  },
+  {
+   "code": "gr-qc",
+   "name": "General Relativity and Quantum Cosmology",
+   "archive": "gr-qc",
+   "train_support": 20041
+  },
+  {
+   "code": "hep-ex",
+   "name": "High Energy Physics - Experiment",
+   "archive": "hep-ex",
+   "train_support": 20466
+  },
+  {
+   "code": "hep-lat",
+   "name": "High Energy Physics - Lattice",
+   "archive": "hep-lat",
+   "train_support": 12577
+  },
+  {
+   "code": "hep-ph",
+   "name": "High Energy Physics - Phenomenology",
+   "archive": "hep-ph",
+   "train_support": 25422
+  },
+  {
+   "code": "hep-th",
+   "name": "High Energy Physics - Theory",
+   "archive": "hep-th",
+   "train_support": 27190
+  },
+  {
+   "code": "math-ph",
+   "name": "Mathematical Physics",
+   "archive": "math-ph",
+   "train_support": 29685
+  },
+  {
+   "code": "math.AC",
+   "name": "Commutative Algebra",
+   "archive": "math",
+   "train_support": 10679
+  },
+  {
+   "code": "math.AG",
+   "name": "Algebraic Geometry",
+   "archive": "math",
+   "train_support": 21420
+  },
+  {
+   "code": "math.AP",
+   "name": "Analysis of PDEs",
+   "archive": "math",
+   "train_support": 17844
+  },
+  {
+   "code": "math.AT",
+   "name": "Algebraic Topology",
+   "archive": "math",
+   "train_support": 13363
+  },
+  {
+   "code": "math.CA",
+   "name": "Classical Analysis and ODEs",
+   "archive": "math",
+   "train_support": 14419
+  },
+  {
+   "code": "math.CO",
+   "name": "Combinatorics",
+   "archive": "math",
+   "train_support": 25427
+  },
+  {
+   "code": "math.CT",
+   "name": "Category Theory",
+   "archive": "math",
+   "train_support": 8093
+  },
+  {
+   "code": "math.CV",
+   "name": "Complex Variables",
+   "archive": "math",
+   "train_support": 13269
+  },
+  {
+   "code": "math.DG",
+   "name": "Differential Geometry",
+   "archive": "math",
+   "train_support": 18051
+  },
+  {
+   "code": "math.DS",
+   "name": "Dynamical Systems",
+   "archive": "math",
+   "train_support": 19903
+  },
+  {
+   "code": "math.FA",
+   "name": "Functional Analysis",
+   "archive": "math",
+   "train_support": 18201
+  },
+  {
+   "code": "math.GM",
+   "name": "General Mathematics",
+   "archive": "math",
+   "train_support": 4015
+  },
+  {
+   "code": "math.GN",
+   "name": "General Topology",
+   "archive": "math",
+   "train_support": 4621
+  },
+  {
+   "code": "math.GR",
+   "name": "Group Theory",
+   "archive": "math",
+   "train_support": 16334
+  },
+  {
+   "code": "math.GT",
+   "name": "Geometric Topology",
+   "archive": "math",
+   "train_support": 15643
+  },
+  {
+   "code": "math.HO",
+   "name": "History and Overview",
+   "archive": "math",
+   "train_support": 3191
+  },
+  {
+   "code": "math.KT",
+   "name": "K-Theory and Homology",
+   "archive": "math",
+   "train_support": 4699
+  },
+  {
+   "code": "math.LO",
+   "name": "Logic",
+   "archive": "math",
+   "train_support": 12607
+  },
+  {
+   "code": "math.MG",
+   "name": "Metric Geometry",
+   "archive": "math",
+   "train_support": 9062
+  },
+  {
+   "code": "math.NA",
+   "name": "Numerical Analysis",
+   "archive": "math",
+   "train_support": 16819
+  },
+  {
+   "code": "math.NT",
+   "name": "Number Theory",
+   "archive": "math",
+   "train_support": 15669
+  },
+  {
+   "code": "math.OA",
+   "name": "Operator Algebras",
+   "archive": "math",
+   "train_support": 10798
+  },
+  {
+   "code": "math.OC",
+   "name": "Optimization and Control",
+   "archive": "math",
+   "train_support": 19374
+  },
+  {
+   "code": "math.PR",
+   "name": "Probability",
+   "archive": "math",
+   "train_support": 21404
+  },
+  {
+   "code": "math.QA",
+   "name": "Quantum Algebra",
+   "archive": "math",
+   "train_support": 14179
+  },
+  {
+   "code": "math.RA",
+   "name": "Rings and Algebras",
+   "archive": "math",
+   "train_support": 15645
+  },
+  {
+   "code": "math.RT",
+   "name": "Representation Theory",
+   "archive": "math",
+   "train_support": 17646
+  },
+  {
+   "code": "math.SG",
+   "name": "Symplectic Geometry",
+   "archive": "math",
+   "train_support": 6738
+  },
+  {
+   "code": "math.SP",
+   "name": "Spectral Theory",
+   "archive": "math",
+   "train_support": 6825
+  },
+  {
+   "code": "math.ST",
+   "name": "Statistics Theory",
+   "archive": "math",
+   "train_support": 15530
+  },
+  {
+   "code": "nlin.AO",
+   "name": "Adaptation and Self-Organizing Systems",
+   "archive": "nlin",
+   "train_support": 6315
+  },
+  {
+   "code": "nlin.CD",
+   "name": "Chaotic Dynamics",
+   "archive": "nlin",
+   "train_support": 11954
+  },
+  {
+   "code": "nlin.PS",
+   "name": "Pattern Formation and Solitons",
+   "archive": "nlin",
+   "train_support": 7597
+  },
+  {
+   "code": "nlin.SI",
+   "name": "Exactly Solvable and Integrable Systems",
+   "archive": "nlin",
+   "train_support": 7864
+  },
+  {
+   "code": "nucl-ex",
+   "name": "Nuclear Experiment",
+   "archive": "nucl-ex",
+   "train_support": 16171
+  },
+  {
+   "code": "nucl-th",
+   "name": "Nuclear Theory",
+   "archive": "nucl-th",
+   "train_support": 17107
+  },
+  {
+   "code": "physics.acc-ph",
+   "name": "Accelerator Physics",
+   "archive": "physics",
+   "train_support": 7486
+  },
+  {
+   "code": "physics.ao-ph",
+   "name": "Atmospheric and Oceanic Physics",
+   "archive": "physics",
+   "train_support": 6311
+  },
+  {
+   "code": "physics.app-ph",
+   "name": "Applied Physics",
+   "archive": "physics",
+   "train_support": 14774
+  },
+  {
+   "code": "physics.atm-clus",
+   "name": "Atomic and Molecular Clusters",
+   "archive": "physics",
+   "train_support": 2058
+  },
+  {
+   "code": "physics.atom-ph",
+   "name": "Atomic Physics",
+   "archive": "physics",
+   "train_support": 14472
+  },
+  {
+   "code": "physics.bio-ph",
+   "name": "Biological Physics",
+   "archive": "physics",
+   "train_support": 12899
+  },
+  {
+   "code": "physics.chem-ph",
+   "name": "Chemical Physics",
+   "archive": "physics",
+   "train_support": 16033
+  },
+  {
+   "code": "physics.class-ph",
+   "name": "Classical Physics",
+   "archive": "physics",
+   "train_support": 6653
+  },
+  {
+   "code": "physics.comp-ph",
+   "name": "Computational Physics",
+   "archive": "physics",
+   "train_support": 16950
+  },
+  {
+   "code": "physics.data-an",
+   "name": "Data Analysis, Statistics and Probability",
+   "archive": "physics",
+   "train_support": 7888
+  },
+  {
+   "code": "physics.ed-ph",
+   "name": "Physics Education",
+   "archive": "physics",
+   "train_support": 3912
+  },
+  {
+   "code": "physics.flu-dyn",
+   "name": "Fluid Dynamics",
+   "archive": "physics",
+   "train_support": 16446
+  },
+  {
+   "code": "physics.gen-ph",
+   "name": "General Physics",
+   "archive": "physics",
+   "train_support": 9338
+  },
+  {
+   "code": "physics.geo-ph",
+   "name": "Geophysics",
+   "archive": "physics",
+   "train_support": 6567
+  },
+  {
+   "code": "physics.hist-ph",
+   "name": "History and Philosophy of Physics",
+   "archive": "physics",
+   "train_support": 3726
+  },
+  {
+   "code": "physics.ins-det",
+   "name": "Instrumentation and Detectors",
+   "archive": "physics",
+   "train_support": 14852
+  },
+  {
+   "code": "physics.med-ph",
+   "name": "Medical Physics",
+   "archive": "physics",
+   "train_support": 7333
+  },
+  {
+   "code": "physics.optics",
+   "name": "Optics",
+   "archive": "physics",
+   "train_support": 19416
+  },
+  {
+   "code": "physics.plasm-ph",
+   "name": "Plasma Physics",
+   "archive": "physics",
+   "train_support": 13898
+  },
+  {
+   "code": "physics.pop-ph",
+   "name": "Popular Physics",
+   "archive": "physics",
+   "train_support": 1999
+  },
+  {
+   "code": "physics.soc-ph",
+   "name": "Physics and Society",
+   "archive": "physics",
+   "train_support": 18989
+  },
+  {
+   "code": "physics.space-ph",
+   "name": "Space Physics",
+   "archive": "physics",
+   "train_support": 4297
+  },
+  {
+   "code": "q-bio.BM",
+   "name": "Biomolecules",
+   "archive": "q-bio",
+   "train_support": 5037
+  },
+  {
+   "code": "q-bio.CB",
+   "name": "Cell Behavior",
+   "archive": "q-bio",
+   "train_support": 1963
+  },
+  {
+   "code": "q-bio.GN",
+   "name": "Genomics",
+   "archive": "q-bio",
+   "train_support": 3108
+  },
+  {
+   "code": "q-bio.MN",
+   "name": "Molecular Networks",
+   "archive": "q-bio",
+   "train_support": 3475
+  },
+  {
+   "code": "q-bio.NC",
+   "name": "Neurons and Cognition",
+   "archive": "q-bio",
+   "train_support": 9592
+  },
+  {
+   "code": "q-bio.PE",
+   "name": "Populations and Evolution",
+   "archive": "q-bio",
+   "train_support": 10598
+  },
+  {
+   "code": "q-bio.QM",
+   "name": "Quantitative Methods",
+   "archive": "q-bio",
+   "train_support": 9818
+  },
+  {
+   "code": "q-bio.TO",
+   "name": "Tissues and Organs",
+   "archive": "q-bio",
+   "train_support": 2096
+  },
+  {
+   "code": "q-fin.CP",
+   "name": "Computational Finance",
+   "archive": "q-fin",
+   "train_support": 2563
+  },
+  {
+   "code": "q-fin.GN",
+   "name": "General Finance",
+   "archive": "q-fin",
+   "train_support": 2533
+  },
+  {
+   "code": "q-fin.MF",
+   "name": "Mathematical Finance",
+   "archive": "q-fin",
+   "train_support": 2708
+  },
+  {
+   "code": "q-fin.PM",
+   "name": "Portfolio Management",
+   "archive": "q-fin",
+   "train_support": 2022
+  },
+  {
+   "code": "q-fin.PR",
+   "name": "Pricing of Securities",
+   "archive": "q-fin",
+   "train_support": 1866
+  },
+  {
+   "code": "q-fin.RM",
+   "name": "Risk Management",
+   "archive": "q-fin",
+   "train_support": 2498
+  },
+  {
+   "code": "q-fin.ST",
+   "name": "Statistical Finance",
+   "archive": "q-fin",
+   "train_support": 3442
+  },
+  {
+   "code": "q-fin.TR",
+   "name": "Trading and Market Microstructure",
+   "archive": "q-fin",
+   "train_support": 1970
+  },
+  {
+   "code": "quant-ph",
+   "name": "Quantum Physics",
+   "archive": "quant-ph",
+   "train_support": 30198
+  },
+  {
+   "code": "stat.AP",
+   "name": "Applications",
+   "archive": "stat",
+   "train_support": 16882
+  },
+  {
+   "code": "stat.CO",
+   "name": "Computation",
+   "archive": "stat",
+   "train_support": 6854
+  },
+  {
+   "code": "stat.ME",
+   "name": "Methodology",
+   "archive": "stat",
+   "train_support": 17420
+  },
+  {
+   "code": "stat.ML",
+   "name": "Machine Learning",
+   "archive": "stat",
+   "train_support": 23730
+  }
+ ],
+ "weights": {
+  "model.safetensors": {
+   "bytes": 12170632,
+   "sha256": "dc321e828a1178fb5d5e4a030d63ef32959c2e76d971f3d2fa892e08e07a66fb"
+  },
+  "model.pt": {
+   "bytes": 12173157,
+   "sha256": "148cd858ecc1ab61ec12d2f4fab154d37bcc93d0c31c0d7e5a754f3bcc85bc60"
+  },
+  "model.onnx": {
+   "bytes": 12173625,
+   "sha256": "c6a65b0b44bfff63baafea1bbcafee6083678b717d90ffe37af2cfec7716b0ab"
+  }
+ }
+}
