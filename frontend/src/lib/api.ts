@@ -100,7 +100,7 @@ function errorMessage(status: number, body: unknown): string {
         })
         .join("; ");
   }
-  if (status === 0) return "Cannot reach the Tessa API. Is the backend running?";
+  if (status === 0) return "Cannot reach the Northstar API. Is the backend running?";
   return `Request failed (${status})`;
 }
 

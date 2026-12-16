@@ -31,7 +31,7 @@ const figtree = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Tessa - autonomous project mentor", template: "%s · Tessa" },
+  title: { default: "Northstar - autonomous project mentor", template: "%s · Northstar" },
   description:
     "An autonomous multi-agent mentor that helps student teams scope, plan, research and review their final-year projects.",
 };

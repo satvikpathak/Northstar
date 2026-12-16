@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/** The stacked "tessa / mentor" wordmark in the display face, as in the landing page's top-left logo. */
+/** The stacked "north / star" wordmark in the wordmark face (--font-wordmark), as in the landing page's top-left logo. */
 export function Wordmark({ className }: { className?: string }) {
   return (
     <span aria-hidden className={cn("block font-display-tight text-[15px] whitespace-nowrap", className)}>
-      <span className="block">tessa</span>
-      <span className="block">mentor</span>
+      <span className="block">north</span>
+      <span className="block">star</span>
     </span>
   );
 }
@@ -15,7 +15,7 @@ export function Logo({ href = "/", className }: { href?: string; className?: str
   return (
     <Link
       href={href}
-      aria-label="Tessa"
+      aria-label="Northstar"
       className={cn("flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background", className)}
     >
       <Wordmark />
