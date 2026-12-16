@@ -147,11 +147,30 @@ class ChecklistBrief(ORMModel):
 # ---------------------------------------------------------------- project children
 
 
+Level = Literal["low", "medium", "high"]
+_LEVEL_ALIASES = {
+    "moderate": "medium",
+    "med": "medium",
+    "mid": "medium",
+    "very high": "high",
+    "very low": "low",
+}
+
+
 class RiskIn(BaseModel):
     risk: str = Field(min_length=1, max_length=2000)
-    likelihood: Literal["low", "medium", "high"] = "medium"
-    impact: Literal["low", "medium", "high"] = "medium"
+    likelihood: Level = "medium"
+    impact: Level = "medium"
     mitigation: str = Field(default="", max_length=2000)
+
+    @field_validator("likelihood", "impact", mode="before")
+    @classmethod
+    def _level(cls, value: Any) -> Any:
+        # Agents write "Medium" or "moderate"; accept those spellings instead of rejecting the whole scope.
+        if isinstance(value, str):
+            value = value.strip().lower()
+            return _LEVEL_ALIASES.get(value, value)
+        return value
 
 
 class ScopeIn(BaseModel):
@@ -164,6 +183,18 @@ class ScopeIn(BaseModel):
     risks: list[RiskIn] = Field(default_factory=list, max_length=50)
     feasibility_score: int = Field(default=0, ge=0, le=100)
     feasibility_notes: str = Field(default="", max_length=10_000)
+
+    @field_validator("problem_statement")
+    @classmethod
+    def _statement(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Must not be blank")
+        return value.strip()
+
+    @field_validator("objectives", "in_scope", "out_of_scope", "deliverables", "success_metrics")
+    @classmethod
+    def _clean_list(cls, values: list[str]) -> list[str]:
+        return [v.strip() for v in values if v.strip()]
 
 
 class ScopeOut(ORMModel):
