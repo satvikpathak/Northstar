@@ -172,7 +172,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const active = links.find((l) => l.match && pathname.startsWith(l.match))?.match;
   return (
     <div className="min-h-dvh">
-      <SiteNav links={links} active={active} right={<AccountButton />} />
+      <SiteNav
+        links={links}
+        active={active}
+        right={<AccountButton />}
+        menuExtra={
+          <div className="lg:hidden">
+            <SidebarNav />
+            <MockBanner />
+          </div>
+        }
+      />
       <div className="flex pt-14 md:pt-16">
         <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-60 shrink-0 flex-col border-r bg-sidebar lg:flex">
           <SidebarNav />

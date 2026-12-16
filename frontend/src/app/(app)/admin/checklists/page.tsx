@@ -310,7 +310,7 @@ export default function AdminChecklistsPage() {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[16rem_1fr]">
-      <div className="grid gap-2 lg:sticky lg:top-4">
+      <div className="grid gap-2 lg:sticky lg:top-20">
         <Button variant="outline" className="justify-start" onClick={() => choose("new")}>
           <Plus /> New checklist
         </Button>

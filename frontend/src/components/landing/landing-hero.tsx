@@ -62,6 +62,8 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
   const wordRef = React.useRef<HTMLHeadingElement>(null);
   const logoRef = React.useRef<HTMLSpanElement>(null);
   const [active, setActive] = React.useState<string | undefined>(undefined);
+  // The bar is invisible (opacity var(--ui) = 0) while the intro plays: keep it out of the tab order until then.
+  const [navInert, setNavInert] = React.useState(false);
   const sectionIdsRef = React.useRef(nav.filter((n) => n.match).map((n) => n.match as string));
   const statRefs = React.useRef<(HTMLElement | null)[]>([]);
   const statsRef = React.useRef(stats);
@@ -103,6 +105,7 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
       html.style.overflow = "";
     };
     const showFinal = () => {
+      setNavInert(false);
       setVar("--curtain", "0");
       setVar("--ui", "1");
       setCounts(1);
@@ -240,6 +243,7 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
         const intro = performance.now() < 1400 && !window.location.hash;
         root.dataset.mode = "engine";
         if (intro) {
+          setNavInert(true);
           setVar("--curtain", "1");
           setVar("--ui", "0");
           setCounts(0);
@@ -267,6 +271,13 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
           },
           onDocked: (d) => {
             root.dataset.logo = d ? "on" : "off";
+          },
+          onLost: () => {
+            // The GPU context is gone: show the real text wordmark instead of a transparent one.
+            engine = null;
+            root.dataset.mode = "static";
+            root.dataset.logo = "off";
+            showFinal();
           },
         });
         engine.setColor(intro ? INTRO_INK : ink);
@@ -358,6 +369,8 @@ export function LandingHero({ stats, nav }: { stats: HeroStat[]; nav: HeroNavIte
       <SiteNav
         transparentAtTop
         style={{ opacity: "var(--ui)" }}
+        inert={navInert}
+        menuExtra={<TryDemo className="inline-flex min-h-11 items-center text-base font-medium">Try the demo →</TryDemo>}
         logo={
           <Link href="/" className={styles.logo} aria-label="Northstar, back to top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
             {/* The particles dock into this element: the engine measures it. */}

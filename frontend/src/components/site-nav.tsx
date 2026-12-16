@@ -32,6 +32,10 @@ export interface SiteNavProps {
   transparentAtTop?: boolean;
   /** Extra style, e.g. the landing's intro fade (opacity: var(--ui)). */
   style?: React.CSSProperties;
+  /** Not interactive and out of the tab order (the landing sets this while the bar is faded out for the intro). */
+  inert?: boolean;
+  /** Extra content at the bottom of the phone menu (project links, demo entry, notices). */
+  menuExtra?: React.ReactNode;
   className?: string;
 }
 
@@ -40,7 +44,7 @@ export interface SiteNavProps {
  * hairline once the page scrolls; slides away while scrolling down and returns on the way up; the active link is
  * underlined. Under 768 px it collapses to the logo and a menu button that opens a full-screen menu.
  */
-export function SiteNav({ links, active, logo, cta, signIn, right, transparentAtTop = false, style, className }: SiteNavProps) {
+export function SiteNav({ links, active, logo, cta, signIn, right, transparentAtTop = false, style, inert, menuExtra, className }: SiteNavProps) {
   const [scrolled, setScrolled] = React.useState(false);
   const [hidden, setHidden] = React.useState(false);
   const [open, setOpen] = React.useState(false);
@@ -74,6 +78,9 @@ export function SiteNav({ links, active, logo, cta, signIn, right, transparentAt
   return (
     <header
       style={style}
+      inert={inert}
+      // A keyboard user tabbing into the bar while it is slid away brings it back, so focus is never off-screen.
+      onFocusCapture={() => setHidden(false)}
       className={cn(
         "fixed inset-x-0 top-0 z-40 transition-[transform,background-color,border-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
         solid ? "border-b border-foreground/10 bg-background/75 backdrop-blur-md backdrop-saturate-150" : "border-b border-transparent bg-transparent",
@@ -149,7 +156,12 @@ export function SiteNav({ links, active, logo, cta, signIn, right, transparentAt
                   </Link>
                 ))}
               </nav>
-              <div className="motion-enter flex items-center justify-between gap-4 border-t border-foreground/10 px-6 py-5" style={{ "--i": links.length } as React.CSSProperties}>
+              {menuExtra && (
+                <div className="motion-enter max-h-[40dvh] overflow-y-auto border-t border-foreground/10 px-6 py-4" style={{ "--i": links.length } as React.CSSProperties} onClick={() => setOpen(false)}>
+                  {menuExtra}
+                </div>
+              )}
+              <div className="motion-enter flex items-center justify-between gap-4 border-t border-foreground/10 px-6 py-5" style={{ "--i": links.length + 1 } as React.CSSProperties}>
                 <ThemeToggle />
                 <div className="flex items-center gap-4">
                   {signIn && (
