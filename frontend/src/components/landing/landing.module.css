@@ -138,8 +138,7 @@
   opacity: calc(1 - var(--pin, 0));
 }
 
-/* While the hero is pinned (--pin 0..1, set from the scroll position, then up to 2 past it) the copy rises to the
-   middle, where the word was, and fades while section 01 comes up over it; the bottom row fades in the first third. */
+/* The copy and the bottom row scroll away with the page (--scroll) and fade in the first ~0.14 of the dock. */
 .copy,
 .bottomInner {
   opacity: calc(1 - clamp(0, var(--pin, 0) / 0.14, 1));
@@ -346,10 +345,11 @@
   white-space: nowrap;
 }
 
-/* Space the fixed hero occupies in the scroll flow: one screen plus the pin (HERO_PIN in landing-hero.tsx). The
-   dock is scrubbed over the pin; then section 01 comes up at normal scroll speed. It never changes height. */
+/* Space the fixed hero occupies in the scroll flow. The dock is scrubbed over 1.1 screens of scroll (HERO_PIN in
+   landing-hero.tsx); section 01 starts rising at 0.4 screens, under the travelling grains, so it is nearly up when the
+   logo lands and the page then scrolls normally. It never changes height. */
 .spacer {
-  height: calc(100svh + 110vh);
+  height: calc(100svh + 40vh);
 }
 
 /* ---- phones ---------------------------------------------------------------------------------------------------- */
