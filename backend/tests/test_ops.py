@@ -21,9 +21,12 @@ def test_health_does_not_touch_the_database(client, monkeypatch):
     assert client.get("/api/health").status_code == 200
 
 
-def test_ready_checks_the_database(client):
+def test_ready_checks_the_database_and_reports_its_round_trip(client):
+    """db_ms is the time of one SELECT 1: in production, the API -> Neon round trip."""
     res = client.get("/api/ready")
-    assert res.status_code == 200 and res.json() == {"status": "ready", "db": True}
+    body = res.json()
+    assert res.status_code == 200 and body["status"] == "ready" and body["db"] is True
+    assert isinstance(body["db_ms"], float) and 0 <= body["db_ms"] < 5000
 
 
 def test_ready_is_503_when_the_database_fails(client, monkeypatch):

@@ -2,6 +2,7 @@
 
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
@@ -139,13 +140,18 @@ def create_app() -> FastAPI:
 
     @app.get("/api/ready")
     def ready() -> JSONResponse:
-        """Readiness: the database answers (used by the deploy smoke test, not by keep-warm)."""
+        """Readiness: the database answers (used by the deploy smoke test, not by keep-warm).
+
+        db_ms is how long one SELECT 1 took: the API -> database round trip (plus a pooled connection check).
+        """
+        started = time.perf_counter()
         try:
             ping_database()
         except Exception:
             log.exception("Readiness check failed")
             return JSONResponse({"status": "unavailable", "db": False}, status_code=503)
-        return JSONResponse({"status": "ready", "db": True})
+        db_ms = round((time.perf_counter() - started) * 1000, 1)
+        return JSONResponse({"status": "ready", "db": True, "db_ms": db_ms})
 
     return app
 
