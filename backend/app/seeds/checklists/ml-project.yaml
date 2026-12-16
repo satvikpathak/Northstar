@@ -1,0 +1,69 @@
+# Checklist for machine-learning projects. Item ids are stable; never reuse an id.
+slug: ml-project
+name: Machine learning project
+description: >-
+  Checks the practices that make an ML project's results trustworthy: clean data splits,
+  honest baselines, ablations, tracked experiments, the right metrics, error analysis and
+  documentation of the final model.
+is_default: false
+items:
+  - id: ml-problem-framing
+    title: Problem framed as an ML task
+    stage: proposal
+    weight: 2
+    description: Inputs, outputs, the task type and the success criterion are defined.
+    evidence: A statement such as "multi-class image classification over 38 classes; success is macro-F1 >= 0.85 on the held-out test set".
+  - id: ml-data-card
+    title: Dataset documented
+    stage: proposal
+    weight: 2
+    description: Data source, licence, size, class balance and known biases are recorded.
+    evidence: A data section or datasheet with counts per class or label distribution and the licence.
+  - id: ml-data-splits
+    title: Data splits without leakage
+    stage: midterm
+    weight: 3
+    description: Train, validation and test sets are fixed, and no information leaks between them.
+    evidence: Split code with a fixed seed, and an argument for why near-duplicates, the same subject or future data cannot cross splits.
+  - id: ml-baselines
+    title: Baselines
+    stage: midterm
+    weight: 2
+    description: The model is compared with trivial and standard baselines.
+    evidence: Results for a majority-class or simple heuristic baseline and at least one standard model.
+  - id: ml-metrics
+    title: Appropriate evaluation metrics
+    stage: midterm
+    weight: 2
+    description: Metrics fit the task and the class balance, and are reported with variance.
+    evidence: Metrics such as macro-F1, AUROC or MAE (not accuracy alone on imbalanced data), with mean and spread over seeds or folds.
+  - id: ml-experiment-tracking
+    title: Hyperparameters and experiments logged
+    stage: midterm
+    weight: 2
+    description: Every reported run can be traced to its configuration.
+    evidence: Config files or a tracker (MLflow, Weights & Biases, CSV log) recording hyperparameters, data version, seed and results.
+  - id: ml-ablations
+    title: Ablation study
+    stage: final
+    weight: 2
+    description: The contribution of each main component is measured by removing or replacing it.
+    evidence: An ablation table showing the effect of each component on the main metric.
+  - id: ml-error-analysis
+    title: Error analysis
+    stage: final
+    weight: 2
+    description: The team studies where and why the model fails.
+    evidence: A confusion matrix or per-slice metrics and examples of typical failure cases with explanations.
+  - id: ml-model-card
+    title: Model card
+    stage: final
+    weight: 1
+    description: The final model's intended use, limits and risks are documented.
+    evidence: A model card with intended use, training data, metrics per group, limitations and ethical considerations.
+  - id: ml-reproducibility
+    title: Reproducible training and inference
+    stage: final
+    weight: 2
+    description: The final results can be regenerated from the repository.
+    evidence: Pinned environment, a training command, saved weights or a download link, and an inference script or notebook.
