@@ -147,6 +147,8 @@ class Checklist(SQLModel, table=True):
     # items: [{id, title, description, stage, weight, evidence}] ; stage in proposal|midterm|final|any
     items: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
     is_default: bool = False
+    # True once edited through the API: the YAML seeder then leaves this checklist alone.
+    customized: bool = False
     updated_at: datetime = Field(default_factory=utcnow)
 
 

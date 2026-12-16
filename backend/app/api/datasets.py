@@ -1,0 +1,54 @@
+"""Dataset candidates and papers found by the Dataset Scout (the team shortlists or removes them)."""
+
+from fastapi import APIRouter, Query, Response, status
+from sqlmodel import col, select
+
+from app.api.deps import ProjectDep, SessionDep, get_child_or_404
+from app.models import DatasetCandidate, Paper
+from app.schemas import DatasetOut, DatasetUpdate, PaperOut
+
+router = APIRouter(prefix="/api/projects/{project_id}", tags=["datasets"])
+
+
+@router.get("/datasets", response_model=list[DatasetOut])
+def list_datasets(
+    project: ProjectDep,
+    session: SessionDep,
+    status_filter: str | None = Query(default=None, alias="status"),
+) -> list[DatasetCandidate]:
+    query = select(DatasetCandidate).where(DatasetCandidate.project_id == project.id)
+    if status_filter:
+        query = query.where(DatasetCandidate.status == status_filter)
+    return list(session.exec(query.order_by(col(DatasetCandidate.fit_score).desc(), DatasetCandidate.id)))
+
+
+@router.patch("/datasets/{dataset_id}", response_model=DatasetOut)
+def update_dataset(
+    project: ProjectDep, dataset_id: int, body: DatasetUpdate, session: SessionDep
+) -> DatasetCandidate:
+    dataset = get_child_or_404(session, DatasetCandidate, dataset_id, project.id, "Dataset")
+    dataset.status = body.status
+    session.add(dataset)
+    session.commit()
+    session.refresh(dataset)
+    return dataset
+
+
+@router.delete("/datasets/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_dataset(project: ProjectDep, dataset_id: int, session: SessionDep) -> Response:
+    session.delete(get_child_or_404(session, DatasetCandidate, dataset_id, project.id, "Dataset"))
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/papers", response_model=list[PaperOut])
+def list_papers(project: ProjectDep, session: SessionDep) -> list[Paper]:
+    query = select(Paper).where(Paper.project_id == project.id)
+    return list(session.exec(query.order_by(col(Paper.year).desc().nulls_last(), Paper.id)))
+
+
+@router.delete("/papers/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_paper(project: ProjectDep, paper_id: int, session: SessionDep) -> Response:
+    session.delete(get_child_or_404(session, Paper, paper_id, project.id, "Paper"))
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
