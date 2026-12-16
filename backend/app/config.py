@@ -195,6 +195,8 @@ def production_problems(settings: Settings, env: Mapping[str, str] | None = None
         problems.append("MAX_DAILY_COST_USD_GLOBAL is 0 or below (no cap on the total Claude spend)")
     if env.get("LLM_FAKE", "").strip().lower() in ("1", "true", "yes", "on"):
         problems.append("LLM_FAKE is on (scripted fake model)")
+    if settings.ml_encoder.strip().lower() == "hash":  # every production ML score must come from the model
+        problems.append("ML_ENCODER is hash (the no-model test encoder); use fastembed")
     url = settings.database_url
     if url.startswith("sqlite"):
         problems.append("DATABASE_URL is SQLite; production needs Postgres")
