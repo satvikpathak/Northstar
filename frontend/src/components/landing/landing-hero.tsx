@@ -56,6 +56,34 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
   const [active, setActive] = React.useState<string | undefined>(undefined);
   // The bar is invisible (opacity var(--ui) = 0) while the intro plays: keep it out of the tab order until then.
   const [navInert, setNavInert] = React.useState(false);
+  const [navOnDark, setNavOnDark] = React.useState(false);
+
+  // Invert the bar while an inverted band passes under it (the strip behind the bar's middle line).
+  React.useEffect(() => {
+    const bands = [...document.querySelectorAll<HTMLElement>('[data-surface="invert"]')];
+    if (!bands.length) return;
+    const under = new Set<Element>();
+    let io: IntersectionObserver | null = null;
+    const watch = () => {
+      io?.disconnect();
+      under.clear();
+      const half = (window.innerWidth >= 768 ? 64 : 56) / 2;
+      io = new IntersectionObserver(
+        (es) => {
+          es.forEach((e) => (e.isIntersecting ? under.add(e.target) : under.delete(e.target)));
+          setNavOnDark(under.size > 0);
+        },
+        { rootMargin: `-${half}px 0px -${Math.max(0, window.innerHeight - half - 1)}px 0px` },
+      );
+      bands.forEach((b) => io?.observe(b));
+    };
+    watch();
+    window.addEventListener("resize", watch);
+    return () => {
+      io?.disconnect();
+      window.removeEventListener("resize", watch);
+    };
+  }, []);
   const sectionIdsRef = React.useRef(nav.filter((n) => n.match).map((n) => n.match as string));
 
   React.useEffect(() => {
@@ -336,6 +364,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       <SiteNav
         transparentAtTop
         hideOnScroll={false}
+        className={navOnDark ? styles.navInvert : undefined}
         style={{ opacity: "var(--ui)" }}
         inert={navInert}
         menuExtra={<TryDemo className="inline-flex min-h-11 items-center text-base font-medium">Try the demo →</TryDemo>}

@@ -136,23 +136,9 @@ export const PARTICLE_CONFIG = {
     /** Scroll distance (CSS px) that triggers the dock, and the one that releases it again. */
     enterAt: 24,
     leaveAt: 8,
-    /** Flight time of one particle, seconds. With stagger and drain the whole move takes ~0.48 s (reference 8.0-8.45 s). */
-    duration: 0.28,
-    /** Left-to-right dissolve across the block, seconds. */
-    stagger: 0.14,
-    /** Random extra delay per particle, seconds. It sets how long each ribbon looks in flight. */
-    drain: 0.06,
-    /** Number of ribbons the particles group into while flying. */
-    bundles: 4,
-    /** Ribbon half-width mid-flight, ref px. */
-    width: 3,
-    /** Spacing between neighbouring ribbons at their widest, ref px. */
-    spread: 30,
-    /** Flying grains closer than this (ref px) above the top of the page content are hidden (see setClip). */
-    clipMargin: 16,
-    /** Share of grains that must have landed before the crisp text logo takes over. */
-    handover: 0.85,
-    /** Fade of the landed grains into the text logo, seconds. */
+    /** The crisp wordmark shrinks and slides into the logo (and back) in this many seconds, eased in and out. */
+    travel: 0.6,
+    /** Cross-fade from the shrunken wordmark to the real text logo, seconds. */
     fadeOut: 0.25,
   },
 

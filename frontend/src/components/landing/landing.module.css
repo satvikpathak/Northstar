@@ -204,6 +204,20 @@
   opacity: 0.85;
 }
 
+/* The top bar while it sits over an inverted (dark in the light theme) band: dark glass with white type, the same
+   tokens as the band, so it never turns a muddy grey. */
+.navInvert {
+  --background: #111111;
+  --foreground: #ededed;
+  --muted-foreground: #9a9a9a;
+  color: var(--foreground);
+}
+:global(.dark) .navInvert {
+  --background: #efefef;
+  --foreground: #111111;
+  --muted-foreground: #5f5f5f;
+}
+
 /* The small wordmark in the top bar (SiteNav logo slot); the particles dock into it, then it takes over. */
 .logo {
   display: inline-block;
