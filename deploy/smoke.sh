@@ -1,42 +1,56 @@
 #!/usr/bin/env bash
-# Post-deploy smoke test (run by .github/workflows/deploy.yml; works locally against `wrangler dev` too).
-# Proves the deploy works AND that the origin lock is enforcing: the raw Cloud Run URLs refuse requests without the
-# edge secret, and accept them with it.
+# Post-deploy smoke test (run by .github/workflows/deploy.yml and smoke.yml; works locally against `wrangler dev`).
+# Proves the site works AND that the origin lock is enforcing: the public Render URL refuses requests without the
+# edge secret and accepts them with it, and the web Worker has no public URL.
 #
-#   EDGE_SECRET=... deploy/smoke.sh <public-url> <api-origin-url> <web-origin-url>
+#   EDGE_SECRET=... deploy/smoke.sh <public-url> <api-origin-url> [expected-api-commit]
+#     public-url          https://northstar-edge.<account>.workers.dev (or the custom domain)
+#     api-origin-url      https://northstar-api.onrender.com
+#     expected-api-commit optional: the git commit Render should be serving (/api/health "revision", 12 chars)
+#   WEB_WORKERS_DEV_URL=https://northstar-web.<account>.workers.dev (optional) checks that it serves nothing.
 #
 # EDGE_SECRET comes from the environment, never from argv (argv is visible in `ps` and CI logs); curl reads the
 # header from a file descriptor.
+# ok and bad only echo, so "test && ok || bad" is a safe if-then-else here.
+# shellcheck disable=SC2015
 set -uo pipefail
-PUBLIC="${1:?public url}"; API="${2:?api origin url}"; WEB="${3:?web origin url}"
-PUBLIC="${PUBLIC%/}"; API="${API%/}"; WEB="${WEB%/}"
+PUBLIC="${1:?public url}"; API="${2:?api origin url}"; EXPECT_REV="${3:-}"
+PUBLIC="${PUBLIC%/}"; API="${API%/}"
 : "${EDGE_SECRET:?EDGE_SECRET must be set in the environment}"
 fail=0
 bad() { echo "FAIL: $*"; fail=1; }
 ok() { echo "ok:   $*"; }
-code() { curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$@"; }
-with_secret() { curl -s --max-time 30 -H @<(printf 'x-pp-edge-secret: %s\n' "$EDGE_SECRET") "$@"; }
+code() { curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$@"; }
+with_secret() { curl -s --max-time 90 -H @<(printf 'x-pp-edge-secret: %s\n' "$EDGE_SECRET") "$@"; }
 
-# The first request may meet a cold start (or Neon waking up): wait up to ~2 minutes.
-for _ in $(seq 1 40); do
-  health="$(curl -fsS --max-time 15 "$PUBLIC/api/health" 2>/dev/null)" && break
-  sleep 3
+# The free Render service may be asleep (it wakes in about a minute) and Neon may be suspended: wait up to ~4 minutes.
+for _ in $(seq 1 48); do
+  health="$(curl -fsS --max-time 15 "$PUBLIC/api/health" 2>/dev/null)" && [ "$(jq -r .status <<<"$health" 2>/dev/null)" = ok ] && break
+  health=""
+  sleep 5
 done
 echo "public health: ${health:-<none>}"
 [ -n "${health:-}" ] || { echo "FAIL: $PUBLIC/api/health never answered"; exit 1; }
 [ "$(jq -r .edge <<<"$health")" = "true" ] && ok "Worker sends the right edge secret (edge:true)" \
-  || bad "public /api/health says edge:false: the Worker's EDGE_SECRET does not match the services'"
+  || bad "public /api/health says edge:false: the Worker's EDGE_SECRET does not match the API's"
+if [ -n "$EXPECT_REV" ]; then
+  rev="$(jq -r .revision <<<"$health")"
+  [ "$rev" = "${EXPECT_REV:0:12}" ] && ok "API serves commit $rev" || bad "API serves commit $rev, expected ${EXPECT_REV:0:12}"
+fi
 
-ready="$(curl -sS --max-time 30 "$PUBLIC/api/ready")"
+ready="$(curl -sS --max-time 60 "$PUBLIC/api/ready")"
 [ "$(jq -r .db <<<"$ready" 2>/dev/null)" = "true" ] && ok "database reachable (/api/ready)" || bad "/api/ready: $ready"
 
-# Origin lock: the gate must be ENFORCING on both raw origins.
+# Origin lock: the gate must be ENFORCING on the public Render URL.
 c="$(code "$API/api/auth/me")";               [ "$c" = 403 ] && ok "API origin without secret -> 403" || bad "API origin without secret -> $c (gate not enforcing)"
 c="$(code -H 'x-pp-edge-secret: wrong' "$API/api/auth/me")"; [ "$c" = 403 ] && ok "API origin wrong secret -> 403" || bad "API origin wrong secret -> $c"
 c="$(code "$API/api/health/x")";              [ "$c" = 403 ] && ok "API origin /api/health/x -> 403 (only the exact path is exempt)" || bad "/api/health/x -> $c"
+c="$(code "$API/docs")";                      [ "$c" = 403 ] && ok "API origin /docs -> 403" || bad "API origin /docs -> $c"
 c="$(with_secret -o /dev/null -w '%{http_code}' "$API/api/auth/me")"; [ "$c" = 401 ] && ok "API origin with secret -> 401 (gate passes, login needed)" || bad "API origin with secret -> $c"
-c="$(code "$WEB/")";                          case "$c" in 403|308) ok "web origin without secret -> $c";; *) bad "web origin without secret -> $c (gate not enforcing)";; esac
-c="$(with_secret -o /dev/null -w '%{http_code}' "$WEB/")"; [ "$c" = 200 ] && ok "web origin with secret -> 200" || bad "web origin with secret -> $c"
+c="$(with_secret -o /dev/null -w '%{http_code}' "$API/openapi.json")"; [ "$c" = 404 ] && ok "no OpenAPI schema in production" || bad "API origin /openapi.json with secret -> $c"
+if [ -n "${WEB_WORKERS_DEV_URL:-}" ]; then
+  c="$(code "${WEB_WORKERS_DEV_URL%/}/")"; [ "$c" != 200 ] && ok "web Worker has no public URL ($c)" || bad "web Worker answers 200 on workers.dev"
+fi
 
 # Through the edge: pages, headers, API, scanner paths, docs.
 hdr="$(curl -sS -D - -o /tmp/smoke-home.html --max-time 30 "$PUBLIC/")"

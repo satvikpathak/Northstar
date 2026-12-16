@@ -1,20 +1,21 @@
-# Production deploy: test -> build -> Artifact Registry -> Cloud Run (API, web) -> Cloudflare Worker -> smoke test.
+# Production deploy of the two Cloudflare Workers: tests -> northstar-web (OpenNext) -> northstar-edge -> smoke test.
+# The API is not deployed from here: Render builds backend/ itself from main once the GitHub checks pass
+# (render.yaml: autoDeployTrigger checksPass). This workflow never waits for Render, because Render waits for this
+# workflow's checks; run the "Smoke" workflow after Render's deploy finishes to check the new API commit.
 # docs/DEPLOYMENT.md explains every step and lists the owner's one-time setup.
 #
-# OFF until the owner turns it on: the deploy job runs only when the repository variable DEPLOY_ENABLED is "true".
+# OFF until the owner turns it on: the jobs run only when the repository variable DEPLOY_ENABLED is "true".
 # Then it runs on every push to main, or by hand (Actions -> Deploy -> Run workflow).
 #
-# Google auth is keyless (Workload Identity Federation): GitHub gives the job a short-lived OIDC token, Google
-# trusts it only for this repo, branch main and this file (deploy/gcp-setup.sh), and no JSON key exists anywhere.
-# App secrets never pass through GitHub: Cloud Run reads them from Secret Manager by name.
-#
 # Repository variables (Settings -> Secrets and variables -> Actions -> Variables; none is secret):
-#   DEPLOY_ENABLED, GCP_PROJECT_ID, GCP_REGION, GCP_WIF_PROVIDER, GCP_DEPLOY_SA, GCP_API_SA, GCP_WEB_SA,
-#   PUBLIC_URL (the Worker URL, no trailing slash)
-#   optional spend guards: MAX_DAILY_COST_USD_GLOBAL (3.0), MAX_DAILY_COST_USD_PER_PROJECT (1.0),
-#   MAX_RUNS_PER_HOUR_PER_USER (10), AGENT_RUN_RATE_LIMIT_IP (10)
+#   DEPLOY_ENABLED   "true" to deploy
+#   PUBLIC_URL       https://northstar-edge.<account>.workers.dev (no trailing slash)
+#   API_ORIGIN_URL   https://northstar-api.onrender.com
 # Repository secrets (Settings -> Secrets and variables -> Actions -> Secrets):
-#   CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers"), CLOUDFLARE_ACCOUNT_ID
+#   CLOUDFLARE_API_TOKEN   scoped token (docs/DEPLOYMENT.md): Workers Scripts Edit, Account Settings Read
+#   CLOUDFLARE_ACCOUNT_ID
+#   EDGE_SECRET            the same value as on Render and in both Workers; only the smoke test uses it
+# App secrets (database URL, JWT, Claude key) never pass through GitHub: they live in Render and in the Workers.
 name: Deploy
 
 on:
@@ -36,6 +37,12 @@ jobs:
     if: vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres: # the startup-race and NUL tests need a real Postgres
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: ci, POSTGRES_DB: ci }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,6 +51,8 @@ jobs:
         with: { node-version: "22", cache: npm, cache-dependency-path: "frontend/package-lock.json" }
       - name: Backend
         working-directory: backend
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:ci@127.0.0.1:5432/ci
         run: |
           pip install -r requirements-dev.txt
           ruff check . && ruff format --check . && pytest -q
@@ -55,108 +64,60 @@ jobs:
         run: npm ci && npm run typecheck && npm test
 
   deploy:
-    name: Build and deploy
+    name: Deploy Workers
     needs: test
     if: vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      id-token: write # Workload Identity Federation
+    timeout-minutes: 30
     environment:
       name: production
       url: ${{ vars.PUBLIC_URL }}
     env:
-      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      REGION: ${{ vars.GCP_REGION || 'asia-southeast1' }}
-      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
-      API_SA: ${{ vars.GCP_API_SA }}
-      WEB_SA: ${{ vars.GCP_WEB_SA }}
-      MAX_DAILY_COST_USD_GLOBAL: ${{ vars.MAX_DAILY_COST_USD_GLOBAL || '3.0' }}
-      MAX_DAILY_COST_USD_PER_PROJECT: ${{ vars.MAX_DAILY_COST_USD_PER_PROJECT || '1.0' }}
-      MAX_RUNS_PER_HOUR_PER_USER: ${{ vars.MAX_RUNS_PER_HOUR_PER_USER || '10' }}
-      AGENT_RUN_RATE_LIMIT_IP: ${{ vars.AGENT_RUN_RATE_LIMIT_IP || '10' }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check the configuration
-        run: |
-          fail=0
-          for v in PROJECT_ID PUBLIC_URL API_SA WEB_SA; do [ -n "${!v}" ] || { echo "::error::variable for $v is not set"; fail=1; }; done
-          case "$PUBLIC_URL" in https://*/) echo "::error::PUBLIC_URL must not end with /"; fail=1;; https://*) ;; *) echo "::error::PUBLIC_URL must be https"; fail=1;; esac
-          exit $fail
-
-      - name: Names for this deploy
-        id: names
-        run: |
-          base="${REGION}-docker.pkg.dev/${PROJECT_ID}/projectpilot"
-          {
-            echo "api_image=${base}/api:${GITHUB_SHA}"
-            echo "web_image=${base}/web:${GITHUB_SHA}"
-            echo "short_sha=${GITHUB_SHA::7}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Authenticate to Google Cloud (keyless)
-        uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOY_SA }}
-      - uses: google-github-actions/setup-gcloud@v2
-
-      - name: Build and push the images
-        run: |
-          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
-          docker build -t "${{ steps.names.outputs.api_image }}" backend
-          docker build -t "${{ steps.names.outputs.web_image }}" frontend
-          docker push "${{ steps.names.outputs.api_image }}"
-          docker push "${{ steps.names.outputs.web_image }}"
-
-      - name: Deploy to Cloud Run
-        id: run
-        env:
-          API_IMAGE: ${{ steps.names.outputs.api_image }}
-          WEB_IMAGE: ${{ steps.names.outputs.web_image }}
-          SHORT_SHA: ${{ steps.names.outputs.short_sha }}
-        run: bash deploy/deploy-cloudrun.sh
-
-      - name: Collect the static files the Worker serves (from the image that was just deployed)
-        run: |
-          cid="$(docker create "${{ steps.names.outputs.web_image }}")"
-          mkdir -p web-out/.next
-          docker cp "$cid:/app/.next/static" web-out/.next/static
-          docker cp "$cid:/app/public" web-out/public
-          docker rm "$cid"
-          bash edge/scripts/collect-assets.sh web-out
-
       - uses: actions/setup-node@v4
-        with: { node-version: "22", cache: npm, cache-dependency-path: "edge/package-lock.json" }
-      - name: Deploy the Cloudflare Worker
+        with: { node-version: "22", cache: npm, cache-dependency-path: "frontend/package-lock.json" }
+
+      - name: Build the web Worker (OpenNext)
+        working-directory: frontend
+        run: npm ci && npm run cf:build
+
+      # Web first: the edge's WEB service binding needs northstar-web to exist.
+      - name: Deploy northstar-web
+        id: web
+        working-directory: frontend
+        run: npx wrangler deploy
+
+      - name: Deploy northstar-edge (with the web build's static files)
+        id: edge
         working-directory: edge
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npm ci
-          npx wrangler deploy --var "API_ORIGIN:${{ steps.run.outputs.api_url }}" --var "WEB_ORIGIN:${{ steps.run.outputs.web_url }}"
+          bash scripts/collect-assets.sh ../frontend
+          npx wrangler deploy
 
-      - name: Smoke test (edge gate enforcing, headers, database)
+      - name: Smoke test
+        id: smoke
+        env:
+          EDGE_SECRET: ${{ secrets.EDGE_SECRET }}
+        run: deploy/smoke.sh "${{ vars.PUBLIC_URL }}" "${{ vars.API_ORIGIN_URL }}"
+
+      # A failed smoke test puts both Workers back on their previous versions (the API is Render's; roll it back in
+      # the Render dashboard if needed: docs/DEPLOYMENT.md, "Rollback").
+      - name: Roll back the Workers
+        if: failure() && (steps.web.outcome == 'success' || steps.edge.outcome == 'success')
         run: |
-          EDGE_SECRET="$(gcloud secrets versions access latest --secret pp-edge-secret --project "$PROJECT_ID")"
-          echo "::add-mask::$EDGE_SECRET"
-          export EDGE_SECRET
-          bash deploy/smoke.sh "$PUBLIC_URL" "${{ steps.run.outputs.api_url }}" "${{ steps.run.outputs.web_url }}"
-
-      - name: Roll back Cloud Run if the smoke test failed
-        if: failure() && steps.run.outputs.prev_api != '' && steps.run.outputs.prev_web != ''
-        run: bash deploy/rollback.sh "${{ steps.run.outputs.prev_api }}" "${{ steps.run.outputs.prev_web }}"
+          (cd edge && npx wrangler rollback --name northstar-edge -m "smoke test failed for ${GITHUB_SHA}" -y) || true
+          (cd frontend && npx wrangler rollback --name northstar-web -m "smoke test failed for ${GITHUB_SHA}" -y) || true
 
       - name: Summary
         if: always()
         run: |
           {
-            echo "### Deploy ${{ steps.names.outputs.short_sha }}"
-            echo "- public: $PUBLIC_URL"
-            echo "- api: ${{ steps.run.outputs.api_url }} (previous revision: ${{ steps.run.outputs.prev_api }})"
-            echo "- web: ${{ steps.run.outputs.web_url }} (previous revision: ${{ steps.run.outputs.prev_web }})"
-            echo "- roll back: \`deploy/rollback.sh <api-revision> <web-revision>\`"
+            echo "### Deploy ${GITHUB_SHA::12}"
+            echo "- web Worker: ${{ steps.web.outcome }}, edge Worker: ${{ steps.edge.outcome }}, smoke: ${{ steps.smoke.outcome }}"
+            echo "- public URL: ${{ vars.PUBLIC_URL }}"
+            echo "- the API deploys on Render after the checks; run the Smoke workflow with this commit when it is live"
           } >> "$GITHUB_STEP_SUMMARY"
