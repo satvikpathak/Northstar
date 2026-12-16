@@ -98,6 +98,16 @@ def test_deadline_overrun_is_reported_in_calendar_days():
     assert r.warnings  # 160 h needed vs 120 h available
 
 
+def test_parallel_work_beyond_team_capacity_does_not_fit():
+    # two independent 40 h tasks, one person at 40 h/week, deadline on Friday: CPM finishes Friday,
+    # but 80 h of work cannot be done in 40 h of capacity
+    r = _run([PlanTask("A", "a", 40), PlanTask("B", "b", 40)], deadline=date(2027, 1, 8))
+    assert r.finishes_before_deadline is True
+    assert r.within_capacity is False
+    assert r.fits_deadline is False and r.overrun_days == 0
+    assert "exceeds the team's capacity" in r.warnings[0]
+
+
 def test_team_capacity_and_buffer_shorten_or_lengthen_durations():
     assert duration_days(40, daily_capacity=8) == 5
     assert duration_days(40, daily_capacity=16) == 3  # 2.5 rounds up

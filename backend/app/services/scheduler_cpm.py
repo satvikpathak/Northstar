@@ -59,7 +59,9 @@ class ScheduleResult:
     project_finish: date
     deadline: date
     duration_days: int  # working days
-    fits_deadline: bool
+    fits_deadline: bool  # finishes by the deadline AND the total effort fits the team's capacity
+    finishes_before_deadline: bool  # the CPM finish date alone
+    within_capacity: bool
     overrun_days: int  # calendar days past the deadline (0 if it fits)
     daily_capacity_hours: float
     capacity_hours: float  # team hours available from start to deadline
@@ -271,11 +273,12 @@ def schedule(
 
     critical_path = _critical_path(order, deps, es, ef, slack)
     project_finish = workday_at(first_day, project_duration - 1, hol)
-    fits = project_finish <= deadline
+    on_time = project_finish <= deadline
     required = sum(t.effort_hours for t in tasks) * (1 + buffer_pct / 100.0)
     capacity = workdays_between(first_day, deadline, hol) * daily_capacity
+    within_capacity = required <= capacity + 1e-9
     warnings: list[str] = []
-    if required > capacity:
+    if not within_capacity:
         warnings.append(
             f"Total effort ({required:.0f} h) exceeds the team's capacity before the deadline "
             f"({capacity:.0f} h); parallel tasks will compete for the same people."
@@ -287,8 +290,10 @@ def schedule(
         project_finish=project_finish,
         deadline=deadline,
         duration_days=project_duration,
-        fits_deadline=fits,
-        overrun_days=0 if fits else (project_finish - deadline).days,
+        fits_deadline=on_time and within_capacity,
+        finishes_before_deadline=on_time,
+        within_capacity=within_capacity,
+        overrun_days=0 if on_time else (project_finish - deadline).days,
         daily_capacity_hours=round(daily_capacity, 2),
         capacity_hours=round(capacity, 1),
         required_hours=round(required, 1),
