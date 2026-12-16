@@ -42,7 +42,9 @@ def dataset_text(d: DatasetCandidate) -> str:
 
 
 def paper_text(p: Paper) -> str:
-    return ". ".join(x for x in (p.title, p.summary) if x)
+    """Title and the real abstract (from the search tool). Only a paper saved without a search result falls
+    back to the agent's summary, which is LLM-written and therefore a weaker signal."""
+    return ". ".join(x for x in (p.title, p.abstract or p.summary) if x)
 
 
 def project_vector(session: Session, project: Project, encoder: Encoder | None = None) -> np.ndarray:
