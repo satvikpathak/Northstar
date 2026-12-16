@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -12,6 +13,7 @@ from app.db import engine, init_db
 from app.seeds.loader import seed_checklists, seed_demo
 
 settings = get_settings()
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -20,7 +22,11 @@ async def lifespan(app: FastAPI):
     with Session(engine) as session:
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
         if get_settings().seed_demo:
-            seed_demo(session)  # only when the database has no users yet
+            if get_settings().environment == "production":
+                # The demo accounts have a public password; never create them on a production database.
+                log.warning("SEED_DEMO is ignored when ENVIRONMENT=production")
+            else:
+                seed_demo(session)  # only when the database has no users yet
     yield
 
 

@@ -142,3 +142,20 @@ def test_only_admin_deletes_and_in_use_checklists_are_kept(client, faculty, admi
     session.add(Review(project_id=project.id, submission_id=sub.id, checklist_id=capstone["id"]))
     session.commit()
     assert client.delete(f"/api/checklists/{capstone['id']}", headers=admin.headers).status_code == 409
+
+
+def test_changed_default_survives_a_restart(client, faculty, session):
+    res = client.post("/api/checklists", json=_body(is_default=True), headers=faculty.headers)
+    assert res.status_code == 201
+    seed_checklists(session)  # what the next start-up does
+    defaults = session.exec(select(Checklist).where(Checklist.is_default)).all()
+    assert [c.slug for c in defaults] == ["iot-project"]
+
+
+def test_seeder_adds_missing_customized_column(session):
+    from sqlalchemy import text
+
+    session.exec(text("ALTER TABLE checklist DROP COLUMN customized"))
+    session.commit()
+    assert seed_checklists(session) == 3
+    assert all(c.customized is False for c in session.exec(select(Checklist)))

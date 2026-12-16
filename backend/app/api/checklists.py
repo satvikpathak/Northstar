@@ -32,7 +32,12 @@ def _apply(session: Session, checklist: Checklist, body: ChecklistIn) -> None:
     checklist.customized = True
     checklist.updated_at = utcnow()
     if body.is_default:  # only one default checklist at a time
-        session.exec(update(Checklist).where(col(Checklist.id) != checklist.id).values(is_default=False))
+        # The previous default is marked customized too, so the YAML seeder does not make it default again.
+        session.exec(
+            update(Checklist)
+            .where(col(Checklist.id) != checklist.id, col(Checklist.is_default).is_(True))
+            .values(is_default=False, customized=True)
+        )
 
 
 @router.get("", response_model=list[ChecklistOut])

@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 
 import yaml
+from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
 from app.models import Checklist, utcnow
@@ -28,12 +29,23 @@ def load_checklist_files(directory: Path = CHECKLIST_DIR) -> list[ChecklistIn]:
     return checklists
 
 
+def ensure_checklist_columns(session: Session) -> None:
+    """Add `checklist.customized` to databases created before the column existed (create_all skips it)."""
+    bind = session.get_bind()
+    columns = {c["name"] for c in inspect(bind).get_columns("checklist")}
+    if "customized" not in columns:
+        session.exec(text("ALTER TABLE checklist ADD COLUMN customized BOOLEAN NOT NULL DEFAULT FALSE"))
+        session.commit()
+        log.info("Added checklist.customized column")
+
+
 def seed_checklists(session: Session, directory: Path = CHECKLIST_DIR) -> int:
     """Insert or update the YAML checklists by slug. Safe to run on every start.
 
     A checklist edited through the API is marked `customized` and is never overwritten here, so a change
     made live in the Admin page survives a restart. Returns the number of rows inserted or updated.
     """
+    ensure_checklist_columns(session)
     changed = 0
     for spec in load_checklist_files(directory):
         items = [item.model_dump() for item in spec.items]

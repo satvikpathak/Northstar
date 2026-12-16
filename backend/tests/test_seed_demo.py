@@ -71,3 +71,11 @@ def test_demo_users_can_log_in_and_see_the_project(client, session, monkeypatch)
 
 def test_no_demo_when_disabled(client, session):
     assert session.exec(select(User)).all() == []
+
+
+def test_demo_is_never_seeded_in_production(client, session, monkeypatch):
+    monkeypatch.setattr(get_settings(), "seed_demo", True)
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    with TestClient(app):
+        pass
+    assert session.exec(select(User)).all() == []
