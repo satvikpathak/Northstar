@@ -152,7 +152,11 @@ export async function* stream(path: string, body: unknown, signal?: AbortSignal)
   yield* readAgentEvents(res, signal);
 }
 
-/** Runs endpoint may return a bare list or `{runs, totals}`; normalise to the latter. */
+/**
+ * `GET /projects/{id}/runs` returns a bare list (docs/API.md "runs with totals": each run carries
+ * `total_cost_usd`/`total_tokens` for itself plus its children). Tolerate `{runs, totals}` too.
+ * With `include_children=true` every run is in the list, so summing each run's own cost counts nothing twice.
+ */
 function normaliseRuns(data: AgentRun[] | RunsResponse): RunsResponse {
   const runs = Array.isArray(data) ? data : (data.runs ?? []);
   const totals =
@@ -255,7 +259,9 @@ export const api = {
     checkin: (id: number | string) => request<Nudge>("POST", `${p(id)}/checkin`),
   },
   runs: {
-    list: async (id: number | string) => normaliseRuns(await request<AgentRun[] | RunsResponse>("GET", `${p(id)}/runs`)),
+    /** Top-level runs and their delegated children (the Activity page nests them by parent_run_id). */
+    list: async (id: number | string) =>
+      normaliseRuns(await request<AgentRun[] | RunsResponse>("GET", `${p(id)}/runs`, { query: { include_children: true } })),
     get: (runId: number | string) => request<RunDetail>("GET", `/runs/${runId}`),
   },
   nudges: {
