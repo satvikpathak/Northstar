@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlmodel import Session, col, select
 from sse_starlette.sse import EventSourceResponse
 
@@ -22,6 +22,7 @@ from app.agents.tools.registry import all_tools, list_tools
 from app.auth import can_access_project, get_current_user, get_project_for_user, require_role
 from app.db import engine, get_session
 from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
+from app.schemas import StrictModel
 from app.services.checkin import run_checkin
 from app.services.usage_limits import run_limit_exceeded
 
@@ -41,20 +42,20 @@ def get_runtime() -> AgentRuntime:
 # ---------------------------------------------------------------- request bodies
 
 
-class ChatIn(BaseModel):
+class ChatIn(StrictModel):
     message: str = Field(min_length=1, max_length=8000)
     agent: str = "mentor"
 
 
-class RunIn(BaseModel):
+class RunIn(StrictModel):
     task: str = Field(min_length=1, max_length=8000)
 
 
-class ReviewIn(BaseModel):
+class ReviewIn(StrictModel):
     checklist_id: int | None = None
 
 
-class AgentConfigUpdate(BaseModel):
+class AgentConfigUpdate(StrictModel):
     system_prompt: str | None = Field(default=None, min_length=1, max_length=30000)
     model: str | None = None
     effort: str | None = None

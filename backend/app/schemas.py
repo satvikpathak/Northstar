@@ -65,6 +65,13 @@ def normalize_github_repo_url(value: str) -> str:
     return f"https://github.com/{match['owner']}/{match['repo']}"
 
 
+class StrictModel(BaseModel):
+    """Base of every request body: unknown keys are a 422, so a client can never set a field we did not list
+    (mass assignment, e.g. sending "owner_id" or "role" with a project update)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -79,7 +86,7 @@ class UserOut(ORMModel):
     role: Role
 
 
-class RegisterIn(BaseModel):
+class RegisterIn(StrictModel):
     email: str
     name: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=8, max_length=128)
@@ -107,7 +114,7 @@ class RegisterIn(BaseModel):
         return value
 
 
-class LoginIn(BaseModel):
+class LoginIn(StrictModel):
     email: str
     password: str
 
@@ -127,7 +134,7 @@ class TokenOut(BaseModel):
 Stage = Literal["proposal", "midterm", "final", "any"]
 
 
-class ChecklistItem(BaseModel):
+class ChecklistItem(StrictModel):
     id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
     title: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=4000)
@@ -136,7 +143,7 @@ class ChecklistItem(BaseModel):
     evidence: str = Field(default="", max_length=4000)
 
 
-class ChecklistIn(BaseModel):
+class ChecklistIn(StrictModel):
     slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,63}$")
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=4000)
@@ -182,7 +189,7 @@ _LEVEL_ALIASES = {
 }
 
 
-class RiskIn(BaseModel):
+class RiskIn(StrictModel):
     risk: str = Field(min_length=1, max_length=2000)
     likelihood: Level = "medium"
     impact: Level = "medium"
@@ -198,7 +205,7 @@ class RiskIn(BaseModel):
         return value
 
 
-class ScopeIn(BaseModel):
+class ScopeIn(StrictModel):
     problem_statement: str = Field(min_length=1, max_length=10_000)
     objectives: list[str] = Field(default_factory=list, max_length=50)
     in_scope: list[str] = Field(default_factory=list, max_length=50)
@@ -258,7 +265,7 @@ class MilestoneOut(ORMModel):
     completed_at: UTCDateTime | None
 
 
-class MilestoneUpdate(BaseModel):
+class MilestoneUpdate(StrictModel):
     """Only the fields sent are changed. Setting status to done records completed_at."""
 
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -288,7 +295,7 @@ class DatasetOut(ORMModel):
     created_at: UTCDateTime
 
 
-class DatasetUpdate(BaseModel):
+class DatasetUpdate(StrictModel):
     status: Literal["suggested", "shortlisted", "rejected"]
 
 
@@ -356,7 +363,7 @@ class NudgeOut(ORMModel):
     created_at: UTCDateTime
 
 
-class NudgeUpdate(BaseModel):
+class NudgeUpdate(StrictModel):
     read: bool
 
 
@@ -376,7 +383,7 @@ class ProposalOut(ORMModel):
 # ---------------------------------------------------------------- projects
 
 
-class ProjectCreate(BaseModel):
+class ProjectCreate(StrictModel):
     title: str = Field(min_length=1, max_length=200)
     idea: str = Field(min_length=1, max_length=20_000)
     course: str = Field(default="", max_length=120)
@@ -407,7 +414,7 @@ class ProjectCreate(BaseModel):
         return self
 
 
-class ProjectUpdate(BaseModel):
+class ProjectUpdate(StrictModel):
     """Every field optional; only the fields sent are changed."""
 
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -485,7 +492,7 @@ class ProjectDetail(ProjectOut):
     pending_proposals: list[ProposalOut]
 
 
-class MemberIn(BaseModel):
+class MemberIn(StrictModel):
     email: str
 
     @field_validator("email")
@@ -525,7 +532,10 @@ class PlanMilestoneIn(BaseModel):
 
 
 class PlanPayload(BaseModel):
-    """Payload of a `kind="plan"` proposal (see docs/API.md)."""
+    """Payload of a `kind="plan"` proposal (see docs/API.md).
+
+    Lenient on purpose for the agent's own payload (extra keys from the model are dropped); a payload
+    edited by the student is validated with extra="forbid" in app/services/proposals.py."""
 
     summary: str = Field(default="", max_length=10_000)
     fits_deadline: bool = True
@@ -585,7 +595,7 @@ class ScopePayload(ScopeIn):
     """Payload of a `kind="scope"` proposal: the scope fields (see docs/API.md)."""
 
 
-class ProposalAccept(BaseModel):
+class ProposalAccept(StrictModel):
     """Optional body of the accept endpoint: an edited payload that replaces the agent's one."""
 
     payload: dict[str, Any] | None = None
