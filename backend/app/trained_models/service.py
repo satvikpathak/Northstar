@@ -76,6 +76,7 @@ class TrainedModels:
         self.folder = folder
         self.heads: dict[str, TrainedHead] = {}
         self.problems: dict[str, str] = {}
+        self.encoder_problem: str | None = None
         self._encoder = encoder
         self._settings = settings or TrainedSettings()
         self._lock = threading.Lock()
@@ -91,13 +92,20 @@ class TrainedModels:
             log.warning("Trained model %s is unavailable (%s); the feature is hidden", name, problem)
 
     def available(self, name: str) -> bool:
-        return name in self.heads
+        return name in self.heads and self.encoder_problem is None
 
     def encode(self, texts: list[str]) -> np.ndarray:
         if self._encoder is None:
             with self._lock:
                 if self._encoder is None:
-                    self._encoder = default_encoder(self._settings)
+                    if self.encoder_problem is not None:
+                        raise RuntimeError(self.encoder_problem)
+                    try:
+                        self._encoder = default_encoder(self._settings)
+                    except Exception as exc:  # e.g. no network to fetch the model: stop retrying
+                        self.encoder_problem = f"embedding model failed to load: {type(exc).__name__}"
+                        log.warning("Trained models disabled: %s", self.encoder_problem)
+                        raise
         return self._encoder(texts)
 
     def classify(self, name: str, text: str, top_k: int = 5) -> dict:
@@ -114,11 +122,18 @@ class TrainedModels:
         """Training curves and test metrics written by training/export_summary.py (for the UI)."""
         if self.folder is None or not (self.folder / name / "summary.json").exists():
             return None
-        return json.loads((self.folder / name / "summary.json").read_text())
+        try:
+            return json.loads((self.folder / name / "summary.json").read_text())
+        except (OSError, ValueError):
+            log.warning("Unreadable summary.json for trained model %s", name)
+            return None
 
     def status(self) -> dict:
         return {
-            name: {"available": name in self.heads, "problem": self.problems.get(name)}
+            name: {
+                "available": self.available(name),
+                "problem": self.problems.get(name) or (self.encoder_problem if name in self.heads else None),
+            }
             for name in MODEL_NAMES
         }
 

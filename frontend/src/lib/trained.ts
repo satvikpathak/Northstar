@@ -101,7 +101,7 @@ export function useTrainedPrediction(model: TrainedModelName, text: string) {
   const available = status.data?.models.find((m) => m.name === model)?.available ?? false;
   const query = useQuery({
     queryKey: ["trained-prediction", model, text],
-    queryFn: () => trainedApi.predict(model, text),
+    queryFn: () => trainedApi.predict(model, text.slice(0, 8000)),
     enabled: available && text.trim().length >= 3,
     staleTime: Infinity,
     retry: false,

@@ -224,3 +224,70 @@ def test_scope_and_dataset_agents_have_the_tool():
     for key in ("scope", "datasets"):
         assert "classify_project" in agents[key]["tools"]
         assert "classify_project" in agents[key]["system_prompt"]
+
+
+def test_top_label_always_counts_as_predicted(tmp_path):
+    make_head(tmp_path / "m", ["a", "b", "c"], threshold=0.9999)
+    head = TrainedHead(tmp_path / "m")
+    top = head.top_k(np.random.default_rng(1).normal(size=DIM).astype(np.float32), 3)
+    assert top[0]["above_threshold"] is True
+    assert [t["above_threshold"] for t in top[1:]] == [t["probability"] >= 0.9999 for t in top[1:]]
+
+
+def test_long_text_is_cut_not_rejected(client, student, fake_models):
+    seen = []
+    encoder = fake_models._encoder
+
+    def spy(texts):
+        seen.extend(texts)
+        return encoder(texts)
+
+    fake_models._encoder = spy
+    r = client.post("/api/ml/task-types", json={"text": "x" * 20_000}, headers=student.headers)
+    assert r.status_code == 200 and len(seen[0]) == 8000
+
+
+def test_encoder_failure_disables_models(models_dir, monkeypatch, session, project):
+    import app.trained_models.service as service
+
+    calls = []
+
+    def broken(settings):
+        calls.append(1)
+        raise OSError("no network")
+
+    monkeypatch.setattr(service, "default_encoder", broken)
+    models = TrainedModels(models_dir)
+    assert models.available("research_area")
+    with pytest.raises(OSError):
+        models.classify("research_area", "some idea", 3)
+    assert not models.available("research_area") and len(calls) == 1
+    assert "embedding model failed" in models.status()["research_area"]["problem"]
+    set_trained_models(models)
+    try:
+        with pytest.raises(ToolError):
+            asyncio.run(
+                registry.get_tool("classify_project").handler(_ctx(session, project), {"text": "x y z"})
+            )
+    finally:
+        set_trained_models(None)
+
+
+def test_tool_turns_encoder_errors_into_tool_errors(models_dir, session, project):
+    def boom(texts):
+        raise RuntimeError("encoder crashed")
+
+    set_trained_models(TrainedModels(models_dir, encoder=boom))
+    try:
+        with pytest.raises(ToolError):
+            asyncio.run(
+                registry.get_tool("classify_project").handler(_ctx(session, project), {"text": "x y z"})
+            )
+    finally:
+        set_trained_models(None)
+
+
+def test_bad_summary_file_is_ignored(models_dir):
+    (models_dir / "task_types" / "summary.json").write_text("{broken")
+    models = TrainedModels(models_dir, encoder=FakeEncoder())
+    assert models.summary("task_types") is None

@@ -32,7 +32,12 @@ async def classify_project(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput
     output: dict[str, Any] = {}
     for name in ("research_area", "task_types"):
         if models.available(name):
-            result = await asyncio.to_thread(models.classify, name, text, 5)
+            try:
+                result = await asyncio.to_thread(models.classify, name, text[:8000], 5)
+            except Exception as exc:  # noqa: BLE001 - e.g. the embedding model cannot load
+                raise ToolError(
+                    f"The trained models failed ({type(exc).__name__}); continue without them."
+                ) from exc
             output[name] = result["labels"]
     if not output:
         raise ToolError("The trained models are not available on this server; continue without them.")
