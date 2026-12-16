@@ -38,7 +38,7 @@ from app.agents.tools.github import commits_since
 from app.agents.tools.project import today as project_today
 from app.agents.tools.registry import ToolError
 from app.models import AgentConfig, AgentRun, Health, Milestone, Nudge, Project, ProjectStatus, Review, utcnow
-from app.services.usage_limits import project_budget_exceeded
+from app.services.usage_limits import budget_exceeded
 
 log = logging.getLogger(__name__)
 
@@ -324,7 +324,7 @@ async def run_checkin(
     assessment = assess_health(facts)
     body = template_message(facts, assessment)
     source = "template"
-    over_budget = project_budget_exceeded(session, project.id)
+    over_budget = budget_exceeded(session, project.id)
     if over_budget is not None:
         log.info("Check-in nudge for project %s uses the template: %s", project.id, over_budget.message)
     elif llm.llm_configured():

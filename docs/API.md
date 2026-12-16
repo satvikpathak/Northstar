@@ -73,16 +73,19 @@ Item: `{id, title, description, stage: proposal|midterm|final|any, weight: numbe
 ### Cost and abuse guard (429)
 
 Before any agent run starts (chat, `/agents/{agent}/run`, a review, and a check-in that uses the model), the
-server checks two caps and answers `429 {"detail": "..."}` with a `Retry-After` header (seconds) instead of
+server checks three caps and answers `429 {"detail": "..."}` with a `Retry-After` header (seconds) instead of
 opening the stream:
 
+- the model spend today across every project and user (the daily budget of the one API key), against
+  `MAX_DAILY_COST_USD_GLOBAL` (default 3.0);
 - the project's model spend today: the sum of `agent_run.cost_usd` since 00:00 UTC, against
   `MAX_DAILY_COST_USD_PER_PROJECT` (default 5.0);
 - the user's agent runs started in the last hour (top-level runs; delegated child runs do not count), against
   `MAX_RUNS_PER_HOUR_PER_USER` (default 30).
 
-A value of 0 or less turns a cap off. The check runs before a run starts, so a run already going can end
-above the cap. The scheduled weekly check-in uses the template text instead of the model when the project's
+A value of 0 or less turns a cap off. The two spend caps are checked again before every model call inside a
+run (delegated runs included): once one is used up, the run stops with status `failed` and that message, so a
+run can end above a cap by at most the cost of one model call. The scheduled weekly check-in uses the template text instead of the model when the project's
 daily budget is used up.
 
 ## Admin  (lane B)

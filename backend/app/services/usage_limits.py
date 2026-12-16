@@ -1,7 +1,9 @@
 """Cost and abuse guard, checked before any agent run starts.
 
-Two caps, both from settings (a value of 0 or less turns that cap off):
+Three caps, all from settings (a value of 0 or less turns that cap off):
 
+- ``max_daily_cost_usd_global``: the sum of ``agent_run.cost_usd`` across every project and user since
+  00:00 UTC. It protects the single Anthropic API key once the site is public.
 - ``max_daily_cost_usd_per_project``: the sum of ``agent_run.cost_usd`` for the project since 00:00 UTC
   (delegated child runs carry the project id, so they count).
 - ``max_runs_per_hour_per_user``: runs the user started in the last hour (top-level runs only, so one chat
@@ -49,6 +51,41 @@ def project_cost_today(session: Session, project_id: int, now: datetime | None =
     return float(total or 0.0)
 
 
+def global_cost_today(session: Session, now: datetime | None = None) -> float:
+    start = start_of_utc_day(now or datetime.now(UTC))
+    total = session.exec(
+        select(func.coalesce(func.sum(AgentRun.cost_usd), 0.0)).where(col(AgentRun.started_at) >= start)
+    ).one()
+    return float(total or 0.0)
+
+
+def _until_utc_midnight(now: datetime) -> int:
+    reset = start_of_utc_day(now) + timedelta(days=1)
+    return max(1, int((reset - now).total_seconds()))
+
+
+def global_budget_exceeded(session: Session, now: datetime | None = None) -> LimitExceeded | None:
+    cap = get_settings().max_daily_cost_usd_global
+    if cap <= 0:
+        return None
+    now = _aware(now or datetime.now(UTC))
+    spent = global_cost_today(session, now)
+    if spent < cap:
+        return None
+    return LimitExceeded(
+        message=(
+            f"ProjectPilot has used its total daily AI budget for all projects (${spent:.2f} of "
+            f"${cap:.2f} today). Agent runs start again after 00:00 UTC."
+        ),
+        retry_after=_until_utc_midnight(now),
+    )
+
+
+def budget_exceeded(session: Session, project_id: int, now: datetime | None = None) -> LimitExceeded | None:
+    """The first daily spend cap (all projects, then this project) that is used up, or None."""
+    return global_budget_exceeded(session, now) or project_budget_exceeded(session, project_id, now)
+
+
 def project_budget_exceeded(
     session: Session, project_id: int, now: datetime | None = None
 ) -> LimitExceeded | None:
@@ -59,13 +96,12 @@ def project_budget_exceeded(
     spent = project_cost_today(session, project_id, now)
     if spent < cap:
         return None
-    reset = start_of_utc_day(now) + timedelta(days=1)
     return LimitExceeded(
         message=(
             f"This project has used its daily AI budget (${spent:.2f} of ${cap:.2f} today). "
             "Agent runs start again after 00:00 UTC."
         ),
-        retry_after=max(1, int((reset - now).total_seconds())),
+        retry_after=_until_utc_midnight(now),
     )
 
 
@@ -101,7 +137,7 @@ def run_limit_exceeded(
     session: Session, project_id: int, user_id: int | None, now: datetime | None = None
 ) -> LimitExceeded | None:
     """The first cap that blocks a new run for this project and user, or None."""
-    problem = project_budget_exceeded(session, project_id, now)
+    problem = budget_exceeded(session, project_id, now)
     if problem is None and user_id is not None:
         problem = user_rate_exceeded(session, user_id, now)
     return problem

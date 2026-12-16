@@ -99,4 +99,5 @@ it reads new GitHub commits since the last check, compares them with upcoming mi
   `backend/app/seeds/checklists/`.
 - Semester calendar and weekly hours used by the scheduler: project settings.
 - Check-in frequency: `CHECKIN_CRON` env var.
-- Cost and abuse caps: `MAX_DAILY_COST_USD_PER_PROJECT`, `MAX_RUNS_PER_HOUR_PER_USER` env vars.
+- Cost and abuse caps: `MAX_DAILY_COST_USD_GLOBAL`, `MAX_DAILY_COST_USD_PER_PROJECT`,
+  `MAX_RUNS_PER_HOUR_PER_USER` env vars.
