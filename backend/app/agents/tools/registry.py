@@ -22,6 +22,8 @@ BUILTIN_TOOL_MODULES: tuple[str, ...] = (
     "app.agents.tools.web",
     "app.agents.tools.huggingface",
     "app.agents.tools.papers",
+    "app.agents.tools.library",
+    "app.agents.tools.github",
 )
 
 
