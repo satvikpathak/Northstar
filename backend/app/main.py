@@ -27,8 +27,8 @@ log = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     init_db()
     upgrade_agent_tables(engine)
+    spend_ledger.backfill_from_runs(engine)  # once, when the spend ledger is new; under the ledger lock
     with Session(engine) as session:
-        spend_ledger.backfill_from_runs(session)  # once, when the spend ledger is new
         fail_interrupted_runs(session)  # nothing survives a restart, so "running" rows are stale
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
         if get_settings().seed_demo:

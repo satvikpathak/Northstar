@@ -140,7 +140,7 @@ async def test_a_running_agent_stops_when_the_daily_budget_is_used_up(session, p
 
 def test_spend_below_the_budget_is_allowed(client, session, project, student, fake, monkeypatch):
     monkeypatch.setattr(get_settings(), "max_daily_cost_usd_global", 10.0)  # only the project cap here
-    session.add(spend(project.id, 4.5))  # $4.50 + a ~$0.33 worst-case first call stays under $5
+    session.add(spend(project.id, 3.5))  # $3.50 + the first call (two attempts, ~$1.10) stays under $5
     session.commit()
     res = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
     assert res.status_code == 200

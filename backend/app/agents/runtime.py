@@ -233,9 +233,6 @@ class AgentRuntime:
         db.commit()
         db.refresh(run)
         assert run.id is not None
-        if parent_run_id is None:  # the hourly run limit counts top-level runs, from the ledger
-            spend_ledger.record_run_start(db, user_id=user_id, project_id=project_id, run_id=run.id)
-            db.commit()
         state = _RunState(db=db, run=run, agent=agent_key)
 
         loop = None
@@ -341,7 +338,7 @@ class AgentRuntime:
             entry_id, problem = spend_ledger.reserve(
                 bind,
                 model=cfg.model,
-                amount=spend_ledger.worst_case_cost(cfg.model, request),
+                amount=await spend_ledger.reservation(client, cfg.model, request),
                 project_id=ctx.project.id if ctx.project is not None else None,
                 user_id=state.run.user_id,
                 run_id=state.run.id,
