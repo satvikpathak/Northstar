@@ -348,6 +348,7 @@ class AgentRuntime:
         system = [{"type": "text", "text": cfg.system_prompt, "cache_control": {"type": "ephemeral"}}]
         messages = self._initial_messages(ctx, task, history)
         all_text: list[str] = []
+        scripted = llm.is_scripted(client)
 
         for turn in range(cfg.max_steps):
             request: dict[str, Any] = {
@@ -374,7 +375,7 @@ class AgentRuntime:
             entry_id, problem = spend_ledger.reserve(
                 bind,
                 model=cfg.model,
-                amount=await spend_ledger.reservation(client, cfg.model, request),
+                amount=0.0 if scripted else await spend_ledger.reservation(client, cfg.model, request),
                 project_id=ctx.project.id if ctx.project is not None else None,
                 user_id=state.run.user_id,
                 run_id=state.run.id,
@@ -399,7 +400,8 @@ class AgentRuntime:
                             yield state.event("thinking", {"text": event.delta.thinking})
                     response = await stream.get_final_message()
                 latency = int((time.monotonic() - started) * 1000)
-                charge = state.add_usage(response.usage)
+                # The LLM_FAKE script's token counts are made up: nothing is billed, so nothing is recorded.
+                charge = state.add_usage(None if scripted else response.usage)
             except llm.API_ERRORS as exc:
                 if not accepted and llm.rejected_unprocessed(exc):
                     charge = 0.0  # refused outright (a 4xx) when the stream was opened: nothing is billed

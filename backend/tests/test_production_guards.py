@@ -11,6 +11,7 @@ GOOD = {
     "seed_demo": False,
     "database_url": "postgresql://u:p@ep-x-pooler.ap-southeast-1.aws.neon.tech/db?sslmode=require",
     "max_daily_cost_usd_global": 3.0,
+    "ml_encoder": "fastembed",
 }
 
 
@@ -35,6 +36,8 @@ def test_good_production_config_passes(monkeypatch):
         ({"edge_secret": ""}, "EDGE_SECRET"),
         ({"edge_secret": "short"}, "EDGE_SECRET"),
         ({"max_daily_cost_usd_global": 0}, "MAX_DAILY_COST_USD_GLOBAL"),
+        ({"ml_encoder": "hash"}, "ML_ENCODER"),
+        ({"ml_encoder": " HASH "}, "ML_ENCODER"),
     ],
 )
 def test_each_unsafe_value_is_named(override, needle):

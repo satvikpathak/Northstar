@@ -78,6 +78,11 @@ export interface ChecklistPrior {
   similarity: number;
   coverage: number;
   best_marker: string | null;
+  /** The configured ML_PRIOR_SIGNAL variant and its weights (absent on reviews stored before they were recorded). */
+  variant?: "coverage" | "similarity" | "combined";
+  weights?: { similarity: number; coverage: number };
+  met_at?: number;
+  missing_below?: number;
 }
 
 type MetricRow = { "ndcg@5": number; "recall@5": number; "precision@5": number };

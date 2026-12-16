@@ -47,6 +47,11 @@ def llm_configured() -> bool:
     return _factory_override is not None or bool(get_settings().anthropic_api_key)
 
 
+def is_scripted(client: Any) -> bool:
+    """True for the LLM_FAKE scripted client: it calls no model, so its runs cost $0 and bill 0 tokens."""
+    return getattr(client, "scripted", False) is True
+
+
 def get_client() -> Any:
     """Return an ``anthropic.AsyncAnthropic`` (one per API key, reused) or the installed fake."""
     global _cached
@@ -58,6 +63,13 @@ def get_client() -> Any:
     if _cached is None or _cached[0] != key:
         _cached = (key, _build_client(key))
     return _cached[1]
+
+
+def forget_client() -> None:
+    """Drop the cached real client: its connection pool belongs to the event loop that first used it, so a
+    caller that runs each request on a new loop (``python -m app.cli demo-run``) needs a fresh one."""
+    global _cached
+    _cached = None
 
 
 def _build_client(key: str, **options: Any) -> Any:

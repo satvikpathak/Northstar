@@ -1,3 +1,5 @@
+from sqlmodel import select
+
 from app.models import DatasetCandidate, Paper
 
 
@@ -66,3 +68,48 @@ def test_dataset_and_paper_access_control(client, session, student, other_studen
     # And another team's project itself is hidden.
     assert client.get(f"/api/projects/{other.id}/datasets", headers=student.headers).status_code == 404
     assert client.get(f"/api/projects/{other.id}/papers", headers=student.headers).status_code == 404
+
+
+def test_fit_score_source_says_whether_the_ml_model_scored_it(client, session, student, project, monkeypatch):
+    """No ML score (encoder down or rescore failed): the number is the agent's estimate; the API says so."""
+    from app.ml import refresh, service
+    from app.ml.models import MLScore
+
+    for module in (service, refresh):  # every rescore fails, as when the encoder cannot load
+        monkeypatch.setattr(module, "rescore_project", _boom)
+    low, high, *_ = _seed(session, project.id)
+    url = f"/api/projects/{project.id}"
+    datasets = client.get(f"{url}/datasets", headers=student.headers).json()
+    assert {d["score_source"] for d in datasets} == {"agent_estimate"}
+    assert {p["score_source"] for p in client.get(f"{url}/papers", headers=student.headers).json()} == {None}
+    detail = client.get(url, headers=student.headers).json()
+    assert {d["score_source"] for d in detail["datasets"]} == {"agent_estimate"}
+    patched = client.patch(
+        f"{url}/datasets/{high.id}", json={"status": "shortlisted"}, headers=student.headers
+    )
+    assert patched.json()["score_source"] == "agent_estimate"
+
+    monkeypatch.undo()
+    assert service.safe_rescore(session, project, {})  # the model is up: ML replaces the estimates
+    session.expire_all()
+    datasets = client.get(f"{url}/datasets", headers=student.headers).json()
+    assert {d["score_source"] for d in datasets} == {"ml"}
+    assert {p["score_source"] for p in client.get(f"{url}/papers", headers=student.headers).json()} == {"ml"}
+    detail = client.get(url, headers=student.headers).json()
+    assert {d["score_source"] for d in detail["datasets"]} == {"ml"}
+
+    # The agent saves a new estimate and the rescore is dropped: the old ML row no longer matches the number.
+    row = session.get(DatasetCandidate, low.id)
+    stored = session.exec(
+        select(MLScore).where(MLScore.owner_type == "dataset", MLScore.owner_id == low.id)
+    ).one()
+    row.fit_score = (int(stored.components["fit_score"]) + 7) % 101
+    session.add(row)
+    session.commit()
+    by_id = {d["id"]: d for d in client.get(f"{url}/datasets", headers=student.headers).json()}
+    assert by_id[low.id]["score_source"] == "agent_estimate"
+    assert by_id[high.id]["score_source"] == "ml"
+
+
+def _boom(*args, **kwargs):
+    raise RuntimeError("encoder not loaded")
