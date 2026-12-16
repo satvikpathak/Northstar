@@ -4,10 +4,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlmodel import Session
 
-from app.api import auth
+from app.api import auth, checklists
 from app.config import get_settings
-from app.db import init_db
+from app.db import engine, init_db
+from app.seeds.loader import seed_checklists
 
 settings = get_settings()
 
@@ -15,6 +17,8 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    with Session(engine) as session:
+        seed_checklists(session)
     yield
 
 
@@ -28,7 +32,7 @@ app.add_middleware(
 )
 
 # Lane A REST routers (every router carries its own /api prefix).
-for _router in (auth.router,):
+for _router in (auth.router, checklists.router):
     app.include_router(_router)
 
 

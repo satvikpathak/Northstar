@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models import Role
 
@@ -82,3 +82,44 @@ class LoginIn(BaseModel):
 class TokenOut(BaseModel):
     token: str
     user: UserOut
+
+
+# ---------------------------------------------------------------- checklists
+
+Stage = Literal["proposal", "midterm", "final", "any"]
+
+
+class ChecklistItem(BaseModel):
+    id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=4000)
+    stage: Stage = "any"
+    weight: float = Field(default=1.0, gt=0, le=100)
+    evidence: str = Field(default="", max_length=4000)
+
+
+class ChecklistIn(BaseModel):
+    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,63}$")
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=4000)
+    items: list[ChecklistItem] = Field(min_length=1, max_length=100)
+    is_default: bool = False
+
+    @model_validator(mode="after")
+    def _unique_item_ids(self) -> ChecklistIn:
+        ids = [item.id for item in self.items]
+        duplicates = sorted({i for i in ids if ids.count(i) > 1})
+        if duplicates:
+            raise ValueError(f"Duplicate checklist item ids: {', '.join(duplicates)}")
+        return self
+
+
+class ChecklistOut(ORMModel):
+    id: int
+    slug: str
+    name: str
+    description: str
+    items: list[dict[str, Any]]
+    is_default: bool
+    customized: bool
+    updated_at: UTCDateTime
