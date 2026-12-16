@@ -8,6 +8,8 @@
 #     api-origin-url      https://northstar-api.onrender.com
 #     expected-api-commit optional: the git commit Render should be serving (/api/health "revision", 12 chars)
 #   WEB_WORKERS_DEV_URL=https://northstar-web.<account>.workers.dev (optional) checks that it serves nothing.
+#   SMOKE_SCOPE=web skips every check that needs the API (deploy.yml gates on this part: Render deploys the API only
+#   after that workflow passes, so a check of the OLD, broken API must not block the commit that fixes it).
 #
 # EDGE_SECRET comes from the environment, never from argv (argv is visible in `ps` and CI logs); curl reads the
 # header from a file descriptor.
@@ -23,6 +25,8 @@ ok() { echo "ok:   $*"; }
 code() { curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$@"; }
 with_secret() { curl -s --max-time 90 -H @<(printf 'x-pp-edge-secret: %s\n' "$EDGE_SECRET") "$@"; }
 
+SCOPE="${SMOKE_SCOPE:-all}"
+if [ "$SCOPE" != web ]; then
 # The free Render service may be asleep (it wakes in about a minute) and Neon may be suspended: wait up to ~4 minutes.
 for _ in $(seq 1 48); do
   health="$(curl -fsS --max-time 15 "$PUBLIC/api/health" 2>/dev/null)" && [ "$(jq -r .status <<<"$health" 2>/dev/null)" = ok ] && break
@@ -48,6 +52,9 @@ c="$(code "$API/api/health/x")";              [ "$c" = 403 ] && ok "API origin /
 c="$(code "$API/docs")";                      [ "$c" = 403 ] && ok "API origin /docs -> 403" || bad "API origin /docs -> $c"
 c="$(with_secret -o /dev/null -w '%{http_code}' "$API/api/auth/me")"; [ "$c" = 401 ] && ok "API origin with secret -> 401 (gate passes, login needed)" || bad "API origin with secret -> $c"
 c="$(with_secret -o /dev/null -w '%{http_code}' "$API/openapi.json")"; [ "$c" = 404 ] && ok "no OpenAPI schema in production" || bad "API origin /openapi.json with secret -> $c"
+c="$(code "$PUBLIC/api/auth/me")";   [ "$c" = 401 ] && ok "/api/auth/me -> 401" || bad "/api/auth/me -> $c"
+fi  # end of the API checks
+
 if [ -n "${WEB_WORKERS_DEV_URL:-}" ]; then
   c="$(code "${WEB_WORKERS_DEV_URL%/}/")"; [ "$c" != 200 ] && ok "web Worker has no public URL ($c)" || bad "web Worker answers 200 on workers.dev"
 fi
@@ -69,7 +76,6 @@ if [ -n "$asset" ]; then
   ah="$(curl -sS -D - -o /dev/null --max-time 30 "$PUBLIC$asset")"
   grep -qi '^cache-control:.*immutable' <<<"$ah" && ok "$asset is immutable-cached" || bad "$asset is not immutable"
 fi
-c="$(code "$PUBLIC/api/auth/me")";   [ "$c" = 401 ] && ok "/api/auth/me -> 401" || bad "/api/auth/me -> $c"
 for p in /.env /.git/config /wp-login.php /docs /openapi.json /redoc; do
   c="$(code "$PUBLIC$p")"; [ "$c" = 404 ] && ok "$p -> 404" || bad "$p -> $c"
 done
