@@ -1,0 +1,147 @@
+"""Your own data: download everything (export) and delete your account (erasure).
+
+Identity always comes from the login token, never from the URL or the body, so one user can never export or
+delete another user's data (no id is accepted anywhere here).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
+from pydantic import Field
+from sqlalchemy import delete, func, update
+from sqlmodel import Session, SQLModel, col, select
+
+from app.api.deps import CurrentUser, SessionDep
+from app.api.projects import delete_project_rows, project_run_ids, remove_project_uploads
+from app.auth import verify_password
+from app.config import get_settings
+from app.models import (
+    AgentRun,
+    AgentStep,
+    ChatMessage,
+    DatasetCandidate,
+    Milestone,
+    Nudge,
+    Paper,
+    Project,
+    ProjectMember,
+    Proposal,
+    Review,
+    Role,
+    ScopeVersion,
+    Submission,
+    User,
+)
+from app.schemas import StrictModel
+from app.services.rate_limit import client_ip, enforce
+
+router = APIRouter(prefix="/api/account", tags=["account"])
+
+
+class DeleteAccountIn(StrictModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+def _rows(
+    session: Session, model: type[SQLModel], *where: Any, exclude: set[str] | None = None
+) -> list[dict]:
+    return [
+        r.model_dump(mode="json", exclude=exclude) for r in session.exec(select(model).where(*where)).all()
+    ]
+
+
+def build_export(session: Session, user: User) -> dict[str, Any]:
+    projects = []
+    for project in session.exec(
+        select(Project).where(Project.owner_id == user.id).order_by(col(Project.id))
+    ).all():
+        pid = project.id
+        run_ids = project_run_ids(session, pid)
+        projects.append(
+            {
+                "project": project.model_dump(mode="json"),
+                "member_ids": session.exec(
+                    select(ProjectMember.user_id).where(ProjectMember.project_id == pid)
+                ).all(),
+                "scope_versions": _rows(session, ScopeVersion, ScopeVersion.project_id == pid),
+                "datasets": _rows(session, DatasetCandidate, DatasetCandidate.project_id == pid),
+                "papers": _rows(session, Paper, Paper.project_id == pid),
+                "milestones": _rows(session, Milestone, Milestone.project_id == pid),
+                # file_path is a server path, not your data; the extracted text is included.
+                "submissions": _rows(
+                    session, Submission, Submission.project_id == pid, exclude={"file_path"}
+                ),
+                "reviews": _rows(session, Review, Review.project_id == pid),
+                "proposals": _rows(session, Proposal, Proposal.project_id == pid),
+                "chat_messages": _rows(session, ChatMessage, ChatMessage.project_id == pid),
+                "nudges": _rows(session, Nudge, Nudge.project_id == pid),
+                "agent_runs": _rows(session, AgentRun, col(AgentRun.id).in_(run_ids)) if run_ids else [],
+                "agent_steps": _rows(session, AgentStep, col(AgentStep.run_id).in_(run_ids))
+                if run_ids
+                else [],
+            }
+        )
+    memberships = session.exec(
+        select(Project.id, Project.title)
+        .join(ProjectMember, col(ProjectMember.project_id) == col(Project.id))
+        .where(ProjectMember.user_id == user.id, Project.owner_id != user.id)
+    ).all()
+    return {
+        "format": "projectpilot-export/1",
+        "user": user.model_dump(mode="json", exclude={"password_hash"}),
+        "projects": projects,
+        "member_of": [{"project_id": pid, "title": title} for pid, title in memberships],
+        "submissions_elsewhere": _rows(
+            session,
+            Submission,
+            Submission.created_by == user.id,
+            col(Submission.project_id).not_in([p["project"]["id"] for p in projects] or [-1]),
+            exclude={"file_path"},
+        ),
+    }
+
+
+@router.get("/export")
+def export_my_data(user: CurrentUser, session: SessionDep) -> Response:
+    return JSONResponse(
+        build_export(session, user),
+        headers={
+            "Content-Disposition": 'attachment; filename="projectpilot-export.json"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    body: DeleteAccountIn, request: Request, user: CurrentUser, session: SessionDep
+) -> Response:
+    settings = get_settings()
+    enforce(
+        session,
+        [("account-delete-ip", client_ip(request), settings.auth_rate_limit_ip, settings.auth_rate_window_s)],
+    )
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Password is incorrect")
+    if user.role == Role.admin:
+        admins = session.exec(select(func.count()).select_from(User).where(User.role == Role.admin)).one()
+        if admins <= 1:
+            raise HTTPException(status.HTTP_409_CONFLICT, "The last admin account cannot be deleted")
+    uid = user.id
+    removed: list[tuple[int, list[str]]] = []
+    # One transaction: projects you own (with everything in them) go; your links in other teams' projects are
+    # cut.
+    for project in session.exec(select(Project).where(Project.owner_id == uid)).all():
+        removed.append((project.id, delete_project_rows(session, project)))
+    session.exec(delete(ProjectMember).where(col(ProjectMember.user_id) == uid))
+    session.exec(update(AgentRun).where(col(AgentRun.user_id) == uid).values(user_id=None))
+    session.exec(update(Submission).where(col(Submission.created_by) == uid).values(created_by=None))
+    session.exec(update(Proposal).where(col(Proposal.decided_by) == uid).values(decided_by=None))
+    session.delete(user)
+    session.commit()
+    for project_id, files in removed:  # files only after the rows are gone for good
+        remove_project_uploads(project_id, files)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
