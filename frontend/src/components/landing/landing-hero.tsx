@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Code, RotateCcw } from "lucide-react";
+import { TryDemo } from "@/components/landing/try-demo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { ParticleEngine } from "@/features/particles/engine";
@@ -73,6 +74,7 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
     let cancelled = false;
     let docked = false;
     let scrollLocked = false;
+    let fadeMarked = false;
     const html = document.documentElement;
 
     const setVar = (k: string, v: string) => root.style.setProperty(k, v);
@@ -173,6 +175,11 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
           intro,
           onFrame: (t) => {
             const bg = bgProgress(t);
+            // Timeline probe for DevTools and the comparison harness: wall time at which the fade really starts.
+            if (bg > 0 && !fadeMarked) {
+              fadeMarked = true;
+              performance.mark("tessa:bg-fade-start", { detail: { introTime: t } });
+            }
             setVar("--curtain", String(1 - bg));
             setVar("--ui", String(uiProgress(t)));
             setCounts(countProgress(t));
@@ -223,28 +230,26 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
 
       <div className={styles.hero}>
         <div className={styles.wordWrap}>
-          <h1 ref={wordRef} className={styles.word} aria-label="ProjectPilot">
-            <span>project</span>
-            <span>pilot</span>
+          <h1 ref={wordRef} className={styles.word} aria-label="Tessa">
+            <span>tessa</span>
+            <span>mentor</span>
           </h1>
         </div>
 
         <div className={`${styles.about} ${styles.ui}`}>
           <div className={styles.fadeOnDock}>
             <p>
-              An autonomous multi-agent mentor for final-year projects. It sharpens your scope, finds real data, plans against your deadline
-              and reviews progress, then keeps checking in on its own.
+              Tessa is an autonomous multi-agent mentor for final-year projects. It sharpens your scope, finds real data, plans against
+              your deadline and reviews progress, then keeps checking in on its own.
             </p>
             <p>
-              Demo login:
-              <br />
-              student@demo.edu / demo1234
+              <TryDemo className={styles.link}>Try the demo →</TryDemo>
             </p>
           </div>
         </div>
 
         <div className={styles.ui}>
-          <dl className={`${styles.stats} ${styles.fadeOnDock}`} aria-label="ProjectPilot in numbers (counted from the codebase)">
+          <dl className={`${styles.stats} ${styles.fadeOnDock}`} aria-label="Tessa in numbers (counted from the codebase)">
             {stats.map((s, i) => (
               <React.Fragment key={s.label}>
                 <dt>{s.label}</dt>
@@ -263,10 +268,10 @@ export function LandingHero({ stats, nav, githubUrl }: { stats: HeroStat[]; nav:
 
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden />
 
-      <Link href="/" className={styles.logo} aria-label="ProjectPilot, back to top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+      <Link href="/" className={styles.logo} aria-label="Tessa, back to top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
         <span ref={logoRef} className={styles.logoText} aria-hidden>
-          <span>project</span>
-          <span>pilot</span>
+          <span>tessa</span>
+          <span>mentor</span>
         </span>
       </Link>
 
