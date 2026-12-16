@@ -153,8 +153,8 @@ def test_public_endpoints_need_no_login(client):
 
 
 def test_no_example_from_a_run_that_cost_nothing(client, session, make_user, monkeypatch):
-    """A run the scripted model answered (it records $0) never becomes a "Recent example", even on a demo stack
-    that no longer runs the scripted model."""
+    """A run the scripted model answered (it records $0) never becomes a "Recent example", even on a demo
+    stack that no longer runs the scripted model."""
     _demo_stack(monkeypatch)
     demo = make_user("student@demo.edu", Role.student)
     project = _project(session, demo.id, "crop disease detection")

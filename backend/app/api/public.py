@@ -6,8 +6,8 @@ cached for a minute in-process: the landing page is public, so these must stay c
 
 Privacy: the agents' "recent example" lines come only from projects owned by the demo accounts, never from
 another user's project, and only on a demo stack (demo seeding on, never in production). None while the server
-runs the scripted test model, and never from a run that cost nothing: the scripted model records $0 (it calls no
-model), so only runs a real model answered (python -m app.cli demo-run) can give an example.
+runs the scripted test model, and never from a run that cost nothing: the scripted model records $0 (it calls
+no model), so only runs a real model answered (python -m app.cli demo-run) can give an example.
 """
 
 from __future__ import annotations

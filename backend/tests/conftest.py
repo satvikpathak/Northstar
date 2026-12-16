@@ -9,6 +9,7 @@ os.environ.setdefault("ML_ENCODER", "hash")  # tests that need the real model bu
 os.environ.setdefault("JWT_SECRET", "test-only-secret-that-is-at-least-32-bytes-long")
 
 from datetime import date  # noqa: E402
+from pathlib import Path  # noqa: E402
 from typing import NamedTuple  # noqa: E402
 
 import pytest  # noqa: E402
@@ -57,6 +58,28 @@ def _join_ml_background_threads(timeout_s: float = 10.0) -> None:
         name = thread.name
         if name.startswith("ml-") or "_rescore_when_ready" in name:
             thread.join(timeout_s)
+
+
+@pytest.fixture(autouse=True)
+def _ml_background_inline(request, monkeypatch):
+    """Outside tests/ml, run the ML layer's background work (upload indexing, project refreshes) inline.
+
+    The tests share one in-memory SQLite connection (StaticPool); a detached ML thread using it at the same
+    time as the test can commit or roll back the test's own rows (a submission that vanishes, a fixture user
+    that cannot be refreshed). tests/ml covers the detached threads themselves and keeps them.
+    """
+    if "ml" in request.node.path.relative_to(Path(__file__).parent).parts[:-1]:
+        yield
+        return
+    import app.ml.refresh
+    import app.ml.warmup
+
+    def inline(fn, /, *args, detach: bool = False):
+        return fn(*args)
+
+    monkeypatch.setattr(app.ml.warmup, "run_when_ready", inline)
+    monkeypatch.setattr(app.ml.refresh, "run_when_ready", inline)
+    yield
 
 
 @pytest.fixture
