@@ -84,6 +84,9 @@ class Settings(BaseSettings):
     ml_similar_threshold: float = Field(
         0.78, description="Project pairs at or above this similarity are flagged"
     )
+    ml_similar_max_projects: int = Field(
+        2000, description="Newest projects compared for similarity (bounds the faculty pair matrix)"
+    )
 
     # Checklist pre-classifier: signal = 0.5 x scaled best-chunk similarity + 0.5 x keyword coverage.
     ml_prior_met_at: float = Field(0.40, description="Signal at or above this = likely met")

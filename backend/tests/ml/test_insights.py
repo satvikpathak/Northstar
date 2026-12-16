@@ -1,10 +1,23 @@
 import json
 
+from sqlmodel import Session, func, select
+
 from app.api import insights
+from app.config import get_settings
+from app.db import engine
+from app.ml.models import Embedding
 from app.ml.novelty import novelty_from_sims
 from app.ml.settings import get_ml_settings
-from app.ml.similar import shared_terms, similar_pairs
+from app.ml.similar import refresh_project_vectors, shared_terms, similar_pairs
 from app.models import Paper
+
+
+def _embeddings(owner_type: str | None = None) -> int:
+    with Session(engine) as db:
+        query = select(func.count()).select_from(Embedding)
+        if owner_type:
+            query = query.where(Embedding.owner_type == owner_type)
+        return db.exec(query).one()
 
 
 def test_novelty_bands_follow_thresholds():
@@ -28,7 +41,11 @@ def test_similar_pairs_flags_near_duplicates_only(session, make_project, student
         idea="Detect plant leaf diseases from photos with a CNN model.",
     )
     make_project(other_student, title="Stock forecasting", idea="Forecast stock prices with an LSTM.")
-    pairs = similar_pairs(session, threshold=0.8)
+    assert similar_pairs(session, threshold=0.8) == {"pairs": [], "compared": 0, "pending": 3}
+    assert refresh_project_vectors() == 3  # the background step indexes them
+    result = similar_pairs(session, threshold=0.8)
+    assert result["compared"] == 3 and result["pending"] == 0
+    pairs = result["pairs"]
     assert [(p["a"]["id"], p["b"]["id"]) for p in pairs] == [(a.id, b.id)]
     assert "leaf" in pairs[0]["shared_terms"] and pairs[0]["similarity"] >= 0.8
     assert shared_terms("plant leaf", "stock") == []
@@ -49,12 +66,15 @@ def test_insights_hide_other_teams_from_students(
         )
     )
     session.commit()
+    refresh_project_vectors()  # what creating the projects through the API schedules
     body = client.get(f"/api/projects/{mine.id}/insights", headers=student.headers).json()
     assert body["novelty"]["compared_with"] == 1 and body["novelty"]["band"] in ("Low", "Medium", "High")
     assert body["nearest_works"][0]["title"] == "Plant leaf disease detection with CNNs"
-    assert body["similar_projects"]["count"] == 1 and "projects" not in body["similar_projects"]
+    # a count only: no titles, ids or similarity values another team's idea could be probed with
+    assert body["similar_projects"] == {"threshold": get_ml_settings().similar_threshold, "count": 1}
     staff = client.get(f"/api/projects/{mine.id}/insights", headers=faculty.headers).json()
     assert staff["similar_projects"]["projects"][0]["id"] == theirs.id
+    assert "leaf" in staff["similar_projects"]["projects"][0]["shared_terms"]
     assert client.get(f"/api/projects/{theirs.id}/insights", headers=student.headers).status_code == 404
 
 
@@ -67,9 +87,55 @@ def test_faculty_similar_projects_is_staff_only(client, make_project, student, o
     make_project(student, title="Toxic comments", idea="Detect toxic comments in online forums.")
     make_project(other_student, title="Toxic comments", idea="Detect toxic comments in online forums.")
     assert client.get("/api/faculty/similar-projects", headers=student.headers).status_code == 403
+    first = client.get("/api/faculty/similar-projects", headers=faculty.headers).json()
+    assert first["pairs"] == [] and first["pending"] == 2  # not indexed yet; the response schedules it
     body = client.get("/api/faculty/similar-projects", headers=faculty.headers).json()
-    assert len(body["pairs"]) == 1 and body["pairs"][0]["a"]["owner"] == "Alice"
+    assert len(body["pairs"]) == 1 and body["pairs"][0]["a"]["owner"] == "Alice" and body["pending"] == 0
     assert "owner_id" not in body["pairs"][0]["a"]
+
+
+def test_faculty_similar_projects_is_bounded(client, make_project, student, faculty, monkeypatch):
+    for i in range(3):
+        make_project(student, title=f"Toxic comments {i}", idea="Detect toxic comments in online forums.")
+    monkeypatch.setattr(get_settings(), "ml_similar_max_projects", 2)
+    refresh_project_vectors()
+    body = client.get("/api/faculty/similar-projects", headers=faculty.headers).json()
+    assert body["compared"] == 2 and len(body["pairs"]) == 1
+
+
+def test_insights_get_writes_nothing_and_schedules_a_refresh(client, project, student, monkeypatch):
+    scheduled = []
+    monkeypatch.setattr(insights, "refresh_project_ml", scheduled.append, raising=False)
+    body = client.get(f"/api/projects/{project.id}/insights", headers=student.headers).json()
+    assert body["novelty"]["band"] == "Unknown"
+    assert _embeddings() == 0 and scheduled == [project.id]
+
+
+def test_insights_background_refresh_stores_the_vectors(client, project, student):
+    client.get(f"/api/projects/{project.id}/insights", headers=student.headers)
+    assert _embeddings("project") == 1
+    client.get(f"/api/projects/{project.id}/insights", headers=student.headers)
+    assert _embeddings("project") == 1
+
+
+def test_creating_a_project_indexes_it_for_similarity(client, student):
+    body = {
+        "title": "Toxic comments",
+        "idea": "Detect toxic comments.",
+        "start_date": "2026-01-05",
+        "deadline": "2026-05-01",
+    }
+    assert client.post("/api/projects", json=body, headers=student.headers).status_code == 201
+    assert _embeddings("project") == 1
+
+
+def test_insights_503_does_not_leak_the_error(client, project, student, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("model file /opt/models/secret-path is corrupt")
+
+    monkeypatch.setattr(insights, "project_novelty", broken)
+    response = client.get(f"/api/projects/{project.id}/insights", headers=student.headers)
+    assert response.status_code == 503 and "secret-path" not in response.text
 
 
 def test_project_scores_endpoint(client, project, student):

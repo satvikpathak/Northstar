@@ -1,8 +1,8 @@
 """Novelty of a project idea against the related work retrieved for it.
 
 closeness s = (max similarity + mean of the top-k similarities) / 2 over the project's saved papers;
-novelty = 1 - s, reported 0-100 with a band (Low / Medium / High) from thresholds calibrated on the gold
-set (evals/results/novelty_calibration.json). With no saved papers the band is "Unknown".
+novelty = 1 - s, reported 0-100 with a band (Low / Medium / High) from the thresholds in app/config.py
+(calibration: evals/results/novelty.json). With no saved papers the band is "Unknown".
 """
 
 from __future__ import annotations
@@ -13,9 +13,9 @@ import numpy as np
 from sqlmodel import Session, col, select
 
 from app.ml.encoder import Encoder, get_encoder
-from app.ml.service import paper_text, project_vector
+from app.ml.service import paper_text, project_text
 from app.ml.settings import MLSettings, get_ml_settings
-from app.ml.store import cosine_top_k, ensure_items
+from app.ml.store import cosine_top_k, stored_vectors
 from app.models import Paper, Project
 
 
@@ -53,20 +53,39 @@ def novelty_from_sims(sims: list[float], settings: MLSettings) -> dict[str, Any]
     }
 
 
+def _vectors_readonly(
+    session: Session, owner_type: str, items: list[tuple[int, str]], encoder: Encoder
+) -> tuple[dict[int, np.ndarray], bool]:
+    """Stored vectors where they are current, the rest encoded in memory (nothing is written)."""
+    vectors, stale = stored_vectors(session, owner_type, items, encoder.name)
+    if stale:
+        vectors.update(zip([i for i, _ in stale], encoder.encode([t for _, t in stale]), strict=True))
+    return vectors, bool(stale)
+
+
 def project_novelty(
     session: Session, project: Project, encoder: Encoder | None = None, limit: int = 5
 ) -> dict[str, Any]:
-    """Novelty of the project's current idea against its saved papers, with the ``limit`` nearest ones."""
+    """Novelty of the project's current idea against its saved papers, with the ``limit`` nearest ones.
+
+    Read-only: missing or stale vectors are computed in memory and ``needs_refresh`` tells the caller to
+    store them in a background step (``app.ml.refresh.refresh_project_ml``).
+    """
     settings = get_ml_settings()
     encoder = encoder or get_encoder()
+    assert project.id is not None
     papers = list(session.exec(select(Paper).where(Paper.project_id == project.id).order_by(col(Paper.id))))
-    query = project_vector(session, project, encoder)
-    vecs = ensure_items(session, "paper", [(p.id, paper_text(p)) for p in papers], project.id, encoder)
-    session.commit()
+    qvecs, q_stale = _vectors_readonly(
+        session, "project", [(project.id, project_text(session, project))], encoder
+    )
+    query = qvecs[project.id]
+    vecs, p_stale = _vectors_readonly(session, "paper", [(p.id, paper_text(p)) for p in papers], encoder)
     matrix = np.vstack([vecs[p.id] for p in papers]) if papers else np.zeros((0, len(query)), np.float32)
     ranked = cosine_top_k(query, matrix, len(papers))
     result = novelty_from_sims([s for _, s in ranked], settings)
     result["compared_with"] = len(papers)
+    result["needs_refresh"] = q_stale or p_stale
+    result["project_vector"] = query
     result["nearest_works"] = [
         {
             "paper_id": papers[i].id,

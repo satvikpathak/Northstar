@@ -18,7 +18,6 @@ export interface NearestWork {
 export interface SimilarProjectRef {
   id: number;
   title: string;
-  owner?: string | null;
   similarity: number;
   shared_terms: string[];
 }
@@ -40,8 +39,8 @@ export interface ProjectInsights {
   nearest_works: NearestWork[];
   similar_projects: {
     threshold: number;
+    /** Students get only this count: never titles, ids or similarity values of other teams' projects. */
     count: number;
-    max_similarity: number | null;
     projects?: SimilarProjectRef[]; // staff only
   };
 }
@@ -137,7 +136,8 @@ const p = (id: number | string) => `/projects/${id}`;
 export const mlApi = {
   insights: (id: number | string) => request<ProjectInsights>("GET", `${p(id)}/insights`),
   scores: (id: number | string) => request<MlScores>("GET", `${p(id)}/ml/scores`),
-  similarProjects: () => request<{ model: string; threshold: number; pairs: SimilarPair[] }>("GET", "/faculty/similar-projects"),
+  similarProjects: () =>
+    request<{ model: string; threshold: number; pairs: SimilarPair[]; compared: number; pending: number }>("GET", "/faculty/similar-projects"),
   evals: () => request<EvalResults>("GET", "/evals/latest"),
 };
 

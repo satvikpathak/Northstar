@@ -1,9 +1,10 @@
 """Dataset candidates and papers found by the Dataset Scout (the team shortlists or removes them)."""
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Query, Response, status
 from sqlmodel import col, select
 
 from app.api.deps import ProjectDep, SessionDep, get_child_or_404
+from app.ml.refresh import refresh_project_ml
 from app.models import DatasetCandidate, Paper
 from app.schemas import DatasetOut, DatasetUpdate, PaperOut
 
@@ -35,9 +36,12 @@ def update_dataset(
 
 
 @router.delete("/datasets/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_dataset(project: ProjectDep, dataset_id: int, session: SessionDep) -> Response:
+def delete_dataset(
+    project: ProjectDep, dataset_id: int, session: SessionDep, background: BackgroundTasks
+) -> Response:
     session.delete(get_child_or_404(session, DatasetCandidate, dataset_id, project.id, "Dataset"))
     session.commit()
+    background.add_task(refresh_project_ml, project.id)  # the remaining candidates are ranked anew
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -48,7 +52,10 @@ def list_papers(project: ProjectDep, session: SessionDep) -> list[Paper]:
 
 
 @router.delete("/papers/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_paper(project: ProjectDep, paper_id: int, session: SessionDep) -> Response:
+def delete_paper(
+    project: ProjectDep, paper_id: int, session: SessionDep, background: BackgroundTasks
+) -> Response:
     session.delete(get_child_or_404(session, Paper, paper_id, project.id, "Paper"))
     session.commit()
+    background.add_task(refresh_project_ml, project.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

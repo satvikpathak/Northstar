@@ -1,5 +1,9 @@
 """ML insights: novelty and nearest works per project, reranker score breakdowns, similar projects across
-the cohort (faculty) and the latest offline evaluation results."""
+the cohort (faculty) and the latest offline evaluation results.
+
+The GET endpoints here never write to the database. Vectors that are missing or stale are computed in memory
+for the response and stored by a background task afterwards.
+"""
 
 from __future__ import annotations
 
@@ -8,60 +12,73 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from sqlmodel import col, select
 
 from app.api.deps import CurrentUser, ProjectDep, SessionDep, StaffUser
 from app.ml.encoder import get_encoder
 from app.ml.novelty import project_novelty
-from app.ml.service import score_breakdowns
+from app.ml.refresh import refresh_project_ml
+from app.ml.service import project_text, score_breakdowns
 from app.ml.settings import get_ml_settings, ml_parameters
-from app.ml.similar import similar_pairs
-from app.models import Role, User
+from app.ml.similar import refresh_project_vectors, shared_terms, similar_pairs, similar_to
+from app.models import Project, Role, User
 
 router = APIRouter(prefix="/api", tags=["ml"])
 log = logging.getLogger(__name__)
 
 EVALS_LATEST = Path(__file__).resolve().parent.parent / "ml" / "eval_results" / "latest.json"
 STAFF = (Role.faculty, Role.admin)
+STAFF_LIST_LIMIT = 20  # similar projects listed by name for staff on one project page
+UNAVAILABLE = "The local embedding model is unavailable right now; try again later."
 
 
-def _unavailable(exc: Exception) -> HTTPException:
+def _unavailable() -> HTTPException:
+    """503 with a generic message; the exception itself goes to the server log only."""
     log.exception("ML insight failed")
-    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"The embedding model is unavailable: {exc}")
+    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, UNAVAILABLE)
 
 
 @router.get("/projects/{project_id}/insights")
-def project_insights(project: ProjectDep, session: SessionDep, user: CurrentUser) -> dict[str, Any]:
+def project_insights(
+    project: ProjectDep, session: SessionDep, user: CurrentUser, background: BackgroundTasks
+) -> dict[str, Any]:
     """Novelty against the project's saved papers, the nearest works and similar projects in the cohort.
 
-    Students only see how many other projects look similar (other teams' projects stay private); staff see
-    which ones.
+    Students only see how many other projects look similar: no titles, ids or similarity values, so the
+    endpoint cannot be used to probe other teams' ideas. Staff also see which projects and how similar.
     """
+    settings = get_ml_settings()
     try:
-        novelty = project_novelty(session, project)
-        pairs = similar_pairs(session)
+        encoder = get_encoder()
+        novelty = project_novelty(session, project, encoder)
+        vector = novelty.pop("project_vector")
+        hits = similar_to(session, project, vector, settings.similar_threshold, encoder.name)
     except Exception as exc:  # noqa: BLE001
         session.rollback()
-        raise _unavailable(exc) from exc
-    mine = [p for p in pairs if project.id in (p["a"]["id"], p["b"]["id"])]
-    similar: dict[str, Any] = {
-        "threshold": get_ml_settings().similar_threshold,
-        "count": len(mine),
-        "max_similarity": max((p["similarity"] for p in mine), default=None),
-    }
-    if user.role in STAFF:
-        similar["projects"] = [
-            {
-                **(p["b"] if p["a"]["id"] == project.id else p["a"]),
-                "similarity": p["similarity"],
-                "shared_terms": p["shared_terms"],
-            }
-            for p in mine
-        ]
+        raise _unavailable() from exc
+    if novelty.pop("needs_refresh"):
+        background.add_task(refresh_project_ml, project.id)
+    similar: dict[str, Any] = {"threshold": settings.similar_threshold, "count": len(hits)}
+    if user.role in STAFF and hits:
+        sims = dict(hits[:STAFF_LIST_LIMIT])
+        others = session.exec(select(Project).where(col(Project.id).in_(list(sims)))).all()
+        mine = project_text(session, project)
+        similar["projects"] = sorted(
+            (
+                {
+                    "id": p.id,
+                    "title": p.title,
+                    "similarity": round(sims[p.id], 4),
+                    "shared_terms": shared_terms(mine, project_text(session, p)),
+                }
+                for p in others
+            ),
+            key=lambda p: -p["similarity"],
+        )
     return {
         "project_id": project.id,
-        "model": get_encoder().name,
+        "model": encoder.name,
         "novelty": {k: v for k, v in novelty.items() if k != "nearest_works"},
         "nearest_works": novelty["nearest_works"],
         "similar_projects": similar,
@@ -82,13 +99,19 @@ def project_scores(project: ProjectDep, session: SessionDep) -> dict[str, Any]:
 def faculty_similar_projects(
     session: SessionDep,
     _: StaffUser,
+    background: BackgroundTasks,
     threshold: float | None = Query(default=None, ge=0.0, le=1.0),
 ) -> dict[str, Any]:
+    """Pairs of similar projects from the stored project embeddings (cached; bounded to the newest
+    ML_SIMILAR_MAX_PROJECTS projects). Projects not indexed yet are counted in ``pending`` and indexed by a
+    background step after this response."""
     try:
-        pairs = similar_pairs(session, threshold)
+        result = similar_pairs(session, threshold)
     except Exception as exc:  # noqa: BLE001
         session.rollback()
-        raise _unavailable(exc) from exc
+        raise _unavailable() from exc
+    background.add_task(refresh_project_vectors)
+    pairs = result["pairs"]
     owner_ids = {p[side]["owner_id"] for p in pairs for side in ("a", "b")}
     names = (
         {u.id: u.name for u in session.exec(select(User).where(col(User.id).in_(owner_ids)))}
@@ -102,6 +125,8 @@ def faculty_similar_projects(
         "model": get_encoder().name,
         "threshold": get_ml_settings().similar_threshold if threshold is None else threshold,
         "pairs": pairs,
+        "compared": result["compared"],
+        "pending": result["pending"],
     }
 
 
