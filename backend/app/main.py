@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.agents import fake_llm, llm
 from app.agents.runtime import fail_interrupted_runs
@@ -16,7 +16,7 @@ from app.api.agents_routes import router as agents_router
 from app.config import get_settings
 from app.db import engine, init_db
 from app.models import User
-from app.seeds.demo import DEMO_STUDENT_EMAIL
+from app.seeds.demo import DEMO_USERS
 from app.seeds.demo_runs import seed_demo_runs
 from app.seeds.loader import seed_checklists, seed_demo
 from app.services.scheduler import shutdown_scheduler, start_scheduler
@@ -79,13 +79,15 @@ for _router in (
 
 
 def _demo_available() -> bool:
-    """One-click demo sign-in is offered only outside production, with SEED_DEMO on, and while the seeded demo
-    student account really exists (a database that already had users is never seeded)."""
+    """One-click demo sign-in is offered only outside production, with SEED_DEMO on, while every seeded demo
+    account exists (a database that already had users is never seeded). Passwords are not checked here: bcrypt
+    on a public, unauthenticated endpoint would be a cheap way to load the server."""
     s = get_settings()
     if not s.seed_demo or s.is_production:
         return False
+    emails = [email for email, _, _ in DEMO_USERS]
     with Session(engine) as session:
-        return session.exec(select(User.id).where(User.email == DEMO_STUDENT_EMAIL)).first() is not None
+        return len(session.exec(select(User.id).where(col(User.email).in_(emails))).all()) == len(emails)
 
 
 @app.get("/api/health")

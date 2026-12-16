@@ -26,21 +26,24 @@ DEMO_CHAT = (
 
 
 async def seed_demo_runs() -> int:
-    """Play the demo chat once (scripted model only, and only while no run exists). Returns the run count."""
+    """Play the demo chat once (scripted model only) until the demo project has a reply. Returns the run
+    count, or 0 when there was nothing to do."""
     if not fake_llm.fake_enabled():
         return 0
     with Session(engine) as db:
-        if db.exec(select(AgentRun.id).limit(1)).first() is not None:
-            return 0
         # Only the seeded demo student: never touch a real account on a database where LLM_FAKE is on.
         student = db.exec(select(User).where(User.email == DEMO_STUDENT_EMAIL)).first()
         project = db.exec(select(Project).where(Project.owner_id == student.id)).first() if student else None
         if student is None or project is None:
             return 0
         user_id, project_id = student.id, project.id
-        # A start that crashed mid-chat left messages without replies: replay the chat from a clean slate.
-        for message in db.exec(select(ChatMessage).where(ChatMessage.project_id == project_id)).all():
-            db.delete(message)
+        chat = db.exec(select(ChatMessage).where(ChatMessage.project_id == project_id)).all()
+        if any(m.role == "assistant" for m in chat):
+            return 0  # seeded already (or the student has chatted): leave the conversation alone
+        # A start that crashed mid-chat left a scripted question without a reply: remove those and replay.
+        for message in chat:
+            if message.role == "user" and message.content in DEMO_CHAT:
+                db.delete(message)
         db.commit()
 
     runtime = AgentRuntime()
