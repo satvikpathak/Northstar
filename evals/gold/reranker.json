@@ -1,5 +1,5 @@
 {
- "description": "Reranker gold set. Each idea's candidates are the real results of 2 Hugging Face Hub dataset searches and 1 OpenAlex search (evals/fetch_candidates.py, fetched 2026-12-16), labelled by hand by the project team: relevant (gain 2), partly (gain 1), not_relevant (gain 0). Single annotator; see docs/DEPENDENCIES.md for licences of the sources.",
+ "description": "Reranker gold set. Each idea's candidates are the real results of 2 Hugging Face Hub dataset searches and 1 OpenAlex search (evals/fetch_candidates.py, fetched 2026-12-16), labelled by hand by the project team: relevant (gain 2), partly (gain 1), not_relevant (gain 0); plus 3-4 hard negatives per idea: real Hub results of keyword-sharing searches for a different task (evals/fetch_hard_negatives.py), checked and labelled not_relevant during the review fix round (hard_negative: true). Dataset titles and empty descriptions were cleaned from the card metadata (evals/clean_reranker_gold.py; title_source / text_source). Single annotator; see docs/DEPENDENCIES.md for licences of the sources.",
  "fetched_at": "2026-12-16",
  "ideas": [
   {
@@ -9,7 +9,7 @@
     {
      "kind": "dataset",
      "ref": "dipawidia/ecommerce-product-reviews-sentiment",
-     "title": "r",
+     "title": "ecommerce product reviews sentiment",
      "url": "https://huggingface.co/datasets/dipawidia/ecommerce-product-reviews-sentiment",
      "text": "Dataset Summary This dataset contains 11,606 product reviews gathered from various indonesian brands and products in several e-commerce such as Shopee, Tokopedia, Lazada, Bukalapak, Blili, and Zalora. each row is marked as 1 for positive sentiment and 0 for negative sentiment. This dataset has been transformed, selecting in a random way a subset of them, applying a cleaning process, and dividing them between the test and train subsets, keeping a balance between the number of… See the full description on the dataset page: https://huggingface.co/datasets/dipawidia/ecommerce-product-reviews-sentiment.",
      "license": "unknown",
@@ -18,7 +18,9 @@
      "link_ok": true,
      "query": "sentiment reviews",
      "label": "partly",
-     "reason": "Product-review sentiment, but Indonesian, not English."
+     "reason": "Product-review sentiment, but Indonesian, not English.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -32,12 +34,14 @@
      "link_ok": true,
      "query": "sentiment reviews",
      "label": "relevant",
-     "reason": "English skincare product reviews with sentiment labels."
+     "reason": "English skincare product reviews with sentiment labels.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "hugginglearners/amazon-reviews-sentiment-analysis",
-     "title": "hugginglearners/amazon-reviews-sentiment-analysis",
+     "title": "amazon reviews sentiment analysis",
      "url": "https://huggingface.co/datasets/hugginglearners/amazon-reviews-sentiment-analysis",
      "text": "Dataset Card for amazon reviews for sentiment analysis Dataset Summary One of the most important problems in e-commerce is the correct calculation of the points given to after-sales products. The solution to this problem is to provide greater customer satisfaction for the e-commerce site, product prominence for sellers, and a seamless shopping experience for buyers. Another problem is the correct ordering of the comments given to the products. The prominence of… See the full description on the dataset page: https://huggingface.co/datasets/hugginglearners/amazon-reviews-sentiment-analysis.",
      "license": "cc-by-nc-sa-4.0",
@@ -46,7 +50,9 @@
      "link_ok": true,
      "query": "sentiment reviews",
      "label": "relevant",
-     "reason": "English Amazon reviews labelled for sentiment analysis (non-commercial licence)."
+     "reason": "English Amazon reviews labelled for sentiment analysis (non-commercial licence).",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -60,12 +66,14 @@
      "link_ok": true,
      "query": "sentiment reviews",
      "label": "partly",
-     "reason": "English product reviews, but labelled into operational categories rather than sentiment."
+     "reason": "English product reviews, but labelled into operational categories rather than sentiment.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Amiri/Google-Play-Reviews-for-Sentiment-Analysis",
-     "title": "Amiri/Google-Play-Reviews-for-Sentiment-Analysis",
+     "title": "Google Play Reviews for Sentiment Analysis",
      "url": "https://huggingface.co/datasets/Amiri/Google-Play-Reviews-for-Sentiment-Analysis",
      "text": "",
      "license": "unknown",
@@ -74,7 +82,9 @@
      "link_ok": true,
      "query": "sentiment reviews",
      "label": "partly",
-     "reason": "App-store reviews for sentiment; not product or movie reviews and no card describing labels."
+     "reason": "App-store reviews for sentiment; not product or movie reviews and no card describing labels.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
@@ -88,12 +98,14 @@
      "link_ok": true,
      "query": "sentiment reviews",
      "label": "relevant",
-     "reason": "English Amazon reviews with 1-5 star sentiment classes; can be binarised."
+     "reason": "English Amazon reviews with 1-5 star sentiment classes; can be binarised.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "trucmtnguyen/multimodal-product-reviews-lazada",
-     "title": "trucmtnguyen/multimodal-product-reviews-lazada",
+     "title": "multimodal product reviews lazada",
      "url": "https://huggingface.co/datasets/trucmtnguyen/multimodal-product-reviews-lazada",
      "text": "A Multimodal Product Reviews Dataset Collected from Lazada (2024) Description This dataset comprises: Product Information: including both product images and textual descriptions User-Generated Reviews: including review images and textual reviews Language: Vietnamese The data was collected from the Lazada e-commerce platform in 2024. Example { \"product_id\": \"1086202\", \"product_information\": { \"product_images\": [… See the full description on the dataset page: https://huggingface.co/datasets/trucmtnguyen/multimodal-product-reviews-lazada.",
      "license": "cc-by-nc-nd-4.0",
@@ -102,12 +114,14 @@
      "link_ok": true,
      "query": "product reviews",
      "label": "partly",
-     "reason": "Product reviews from Lazada (South-East Asian languages), multimodal, no-derivatives licence."
+     "reason": "Product reviews from Lazada (South-East Asian languages), multimodal, no-derivatives licence.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "LoganKells/amazon_product_reviews_video_games",
-     "title": "LoganKells/amazon_product_reviews_video_games",
+     "title": "amazon product reviews video games",
      "url": "https://huggingface.co/datasets/LoganKells/amazon_product_reviews_video_games",
      "text": "#Title",
      "license": "unknown",
@@ -116,7 +130,9 @@
      "link_ok": true,
      "query": "product reviews",
      "label": "partly",
-     "reason": "English Amazon video-game reviews; ratings only, no documented sentiment labels."
+     "reason": "English Amazon video-game reviews; ratings only, no documented sentiment labels.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -130,7 +146,9 @@
      "link_ok": true,
      "query": "product reviews",
      "label": "partly",
-     "reason": "Product-review sentiment, but Turkish, not English."
+     "reason": "Product-review sentiment, but Turkish, not English.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -144,7 +162,9 @@
      "link_ok": true,
      "query": "product reviews",
      "label": "partly",
-     "reason": "Small English Sephora review set (1,500) with ratings; no sentiment labels documented."
+     "reason": "Small English Sephora review set (1,500) with ratings; no sentiment labels documented.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "paper",
@@ -215,6 +235,57 @@
      "query": "sentiment classification product reviews deep learning",
      "label": "relevant",
      "reason": "Paper on sentiment classification of Amazon product reviews."
+    },
+    {
+     "kind": "dataset",
+     "ref": "sentence-transformers/amazon-qa",
+     "title": "Amazon QA",
+     "url": "https://huggingface.co/datasets/sentence-transformers/amazon-qa",
+     "text": "Dataset Card for Amazon QA This dataset is a collection of question-answer pairs collected from Amazon QA. See Amazon QA for additional information. This dataset can be used directly with Sentence Transformers to train embedding models. Dataset Subsets pair subset Columns: \"query\", \"answer\" Column types: str, str Examples:{ 'query': 'What size are the tiles and how thick and what material?', 'answer': 'Tiles are 12\" x 12\", about 1/2 inch thick… See the full description on the dataset page: https://huggingface.co/datasets/sentence-transformers/amazon-qa.",
+     "license": "unknown",
+     "popularity": 322,
+     "year": 2024,
+     "link_ok": true,
+     "query": "amazon qa",
+     "label": "not_relevant",
+     "reason": "Amazon product question-answer pairs for retrieval; no sentiment labels.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "embedding-data/Amazon-QA",
+     "title": "Amazon-QA",
+     "url": "https://huggingface.co/datasets/embedding-data/Amazon-QA",
+     "text": "Dataset Card for \"Amazon-QA\" Dataset Summary This dataset contains Question and Answer data from Amazon. Disclaimer: The team releasing Amazon-QA did not upload the dataset to the Hub and did not write a dataset card. These steps were done by the Hugging Face team. Supported Tasks Sentence Transformers training; useful for semantic search and sentence similarity. Languages English. Dataset Structure Each example in… See the full description on the dataset page: https://huggingface.co/datasets/embedding-data/Amazon-QA.",
+     "license": "mit",
+     "popularity": 159,
+     "year": 2022,
+     "link_ok": true,
+     "query": "amazon qa",
+     "label": "not_relevant",
+     "reason": "Amazon question-answer pairs for sentence similarity; no sentiment labels.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "amazon/AmazonQAC",
+     "title": "AmazonQAC",
+     "url": "https://huggingface.co/datasets/amazon/AmazonQAC",
+     "text": "AmazonQAC: A Large-Scale, Naturalistic Query Autocomplete Dataset Train Dataset Size: 395 million samplesTest Dataset Size: 20k samplesSource: Amazon Search LogsFile Format: ParquetCompression: Snappy If you use this dataset, please cite our EMNLP 2024 paper: @inproceedings{everaert-etal-2024-amazonqac, title = \"{A}mazon{QAC}: A Large-Scale, Naturalistic Query Autocomplete Dataset\", author = \"Everaert, Dante and Patki, Rohit and Zheng, Tianqi and… See the full description on the dataset page: https://huggingface.co/datasets/amazon/AmazonQAC.",
+     "license": "cdla-permissive-2.0",
+     "popularity": 837,
+     "year": 2024,
+     "link_ok": true,
+     "query": "amazon qa",
+     "label": "not_relevant",
+     "reason": "Amazon search query autocomplete; not reviews and not sentiment.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     }
    ]
   },
@@ -225,7 +296,7 @@
     {
      "kind": "dataset",
      "ref": "buildxsomnath/plantDiseaseDataset",
-     "title": "buildxsomnath/plantDiseaseDataset",
+     "title": "plantDiseaseDataset",
      "url": "https://huggingface.co/datasets/buildxsomnath/plantDiseaseDataset",
      "text": "",
      "license": "mit",
@@ -234,12 +305,14 @@
      "link_ok": true,
      "query": "plant disease",
      "label": "partly",
-     "reason": "Name suggests plant disease images, but there is no dataset card."
+     "reason": "Name suggests plant disease images, but there is no dataset card.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "EGOISTyrh/mvpdr-plant-disease",
-     "title": "EGOISTyrh/mvpdr-plant-disease",
+     "title": "mvpdr plant disease",
      "url": "https://huggingface.co/datasets/EGOISTyrh/mvpdr-plant-disease",
      "text": "Benchmarking In-the-Wild Multimodal Plant Disease Recognition and A Versatile Baseline Official implementation of 'Benchmarking In-the-Wild Multimodal Plant Disease Recognition and A Versatile Baseline' The paper has been accepted by ACM Multimedia 2024. Introduction We curate an in-the-wild multimodal plant disease recognition dataset PlantWild with the largest number of disease classes. We introduce descriptive prompts in our dataset to provide rich information… See the full description on the dataset page: https://huggingface.co/datasets/EGOISTyrh/mvpdr-plant-disease.",
      "license": "unknown",
@@ -248,7 +321,9 @@
      "link_ok": true,
      "query": "plant disease",
      "label": "relevant",
-     "reason": "In-the-wild plant disease recognition benchmark."
+     "reason": "In-the-wild plant disease recognition benchmark.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -262,12 +337,14 @@
      "link_ok": true,
      "query": "plant disease",
      "label": "partly",
-     "reason": "Cotton-only disease dataset framed as object detection (boxes)."
+     "reason": "Cotton-only disease dataset framed as object detection (boxes).",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "BrandonFors/Plant-Diseases-PlantVillage-Dataset",
-     "title": "BrandonFors/Plant-Diseases-PlantVillage-Dataset",
+     "title": "Plant Diseases PlantVillage Dataset",
      "url": "https://huggingface.co/datasets/BrandonFors/Plant-Diseases-PlantVillage-Dataset",
      "text": "Dataset Card for Dataset Name Train and Test (20%) splits for the PlantVillage-Dataset on the subject of plant disease @article{Mohanty_Hughes_Salathé_2016, title={Using deep learning for image-based plant disease detection}, volume={7}, DOI={10.3389/fpls.2016.01419}, journal={Frontiers in Plant Science}, author={Mohanty, Sharada P. and Hughes, David P. and Salathé, Marcel}, year={2016}, month={Sep}} Dataset Details Dataset Description Curated… See the full description on the dataset page: https://huggingface.co/datasets/BrandonFors/Plant-Diseases-PlantVillage-Dataset.",
      "license": "cc0-1.0",
@@ -276,7 +353,9 @@
      "link_ok": true,
      "query": "plant disease",
      "label": "relevant",
-     "reason": "PlantVillage leaf-disease images with train/test splits, CC0."
+     "reason": "PlantVillage leaf-disease images with train/test splits, CC0.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -290,12 +369,14 @@
      "link_ok": true,
      "query": "plant disease",
      "label": "relevant",
-     "reason": "17-class plant disease image dataset."
+     "reason": "17-class plant disease image dataset.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Project-AgML/BGM_YOLO_plant_disease_classification",
-     "title": "Project-AgML/BGM_YOLO_plant_disease_classification",
+     "title": "BGM YOLO plant disease classification",
      "url": "https://huggingface.co/datasets/Project-AgML/BGM_YOLO_plant_disease_classification",
      "text": "Bgm Yolo Plant Disease Classification This dataset provides real-world field images of beans, strawberries, and tomatoes, capturing plant disease symptoms under natural agricultural conditions. Acquired in RGB format during typical field operations, the collection offers a practical benchmark for developing object detection models in precision agriculture applications. The dataset contains 5,482 images with 12,224 bounding box annotations across 12 categories. This dataset is… See the full description on the dataset page: https://huggingface.co/datasets/Project-AgML/BGM_YOLO_plant_disease_classification.",
      "license": "cc-by-4.0",
@@ -304,12 +385,14 @@
      "link_ok": true,
      "query": "plant disease",
      "label": "partly",
-     "reason": "Field images of three crops; usable but narrow."
+     "reason": "Field images of three crops; usable but narrow.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Engineer101/cassava-leaf-disease-classification",
-     "title": "Engineer101/cassava-leaf-disease-classification",
+     "title": "cassava leaf disease classification",
      "url": "https://huggingface.co/datasets/Engineer101/cassava-leaf-disease-classification",
      "text": "",
      "license": "mit",
@@ -318,7 +401,9 @@
      "link_ok": true,
      "query": "leaf disease",
      "label": "partly",
-     "reason": "Cassava-only leaf disease classification."
+     "reason": "Cassava-only leaf disease classification.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
@@ -332,12 +417,14 @@
      "link_ok": true,
      "query": "leaf disease",
      "label": "partly",
-     "reason": "Leaf disease object-detection set from Roboflow 100 (boxes, not classes)."
+     "reason": "Leaf disease object-detection set from Roboflow 100 (boxes, not classes).",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Spitblaze/Corn_or_Maize_Leaf_Disease_Dataset",
-     "title": "Spitblaze/Corn_or_Maize_Leaf_Disease_Dataset",
+     "title": "Corn or Maize Leaf Disease Dataset",
      "url": "https://huggingface.co/datasets/Spitblaze/Corn_or_Maize_Leaf_Disease_Dataset",
      "text": "",
      "license": "unknown",
@@ -346,12 +433,14 @@
      "link_ok": true,
      "query": "leaf disease",
      "label": "partly",
-     "reason": "Corn-only leaf disease dataset, no card."
+     "reason": "Corn-only leaf disease dataset, no card.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "Project-AgML/plum_leaf_fruit_disease_classification",
-     "title": "Project-AgML/plum_leaf_fruit_disease_classification",
+     "title": "plum leaf fruit disease classification",
      "url": "https://huggingface.co/datasets/Project-AgML/plum_leaf_fruit_disease_classification",
      "text": "Plum Leaf Fruit Disease Classification A dataset for disease classification of plum leaves and fruit. The dataset contains raw and augmented versions.The raw dataset contains 3,554 images.Images per class: Dead Leaf: 548 Healthy Fruit: 560 Healthy Leaf: 735 Insect Hole: 643 Unhealthy Fruit: 476 Yellow: 592 The augmented dataset contains 18,000 images.Images per class: Bacterial Spot: 3,000 Healthy Fruit: 3,000 Healthy Leaf: 3,000 Shot Hole: 3,000 Unhealthy Fruit: 3,000 Wilted… See the full description on the dataset page: https://huggingface.co/datasets/Project-AgML/plum_leaf_fruit_disease_classification.",
      "license": "cc-by-4.0",
@@ -360,12 +449,14 @@
      "link_ok": true,
      "query": "leaf disease",
      "label": "partly",
-     "reason": "Plum leaf and fruit disease only."
+     "reason": "Plum leaf and fruit disease only.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Project-AgML/tea_leaf_disease_pest_detection",
-     "title": "Project-AgML/tea_leaf_disease_pest_detection",
+     "title": "tea leaf disease pest detection",
      "url": "https://huggingface.co/datasets/Project-AgML/tea_leaf_disease_pest_detection",
      "text": "Tea Leaf Disease Pest Detection This dataset provides real-world RGB images of tea leaves affected by various diseases and pests, captured directly in agricultural field conditions. It offers a field-realistic resource for developing and testing object detection models in precision agriculture applications for tea crop monitoring. The dataset contains 9,591 images with 12,812 bounding box annotations across 8 categories. This dataset is indexed on https://project-agml.github.io/… See the full description on the dataset page: https://huggingface.co/datasets/Project-AgML/tea_leaf_disease_pest_detection.",
      "license": "cc-by-4.0",
@@ -374,12 +465,14 @@
      "link_ok": true,
      "query": "leaf disease",
      "label": "partly",
-     "reason": "Tea leaf disease and pest detection only."
+     "reason": "Tea leaf disease and pest detection only.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Project-AgML/plantcity_leaf_disease_classification",
-     "title": "Project-AgML/plantcity_leaf_disease_classification",
+     "title": "plantcity leaf disease classification",
      "url": "https://huggingface.co/datasets/Project-AgML/plantcity_leaf_disease_classification",
      "text": "Plantcity Leaf Disease Classification PlantCity is a field leaf disease dataset from Khyber Pakhtunkhwa, Pakistan: 10,667 smartphone images of leaves from twelve crops (apple, apricot, bean, cherry, maize, fig, grape, loquat, pear, tomato, walnut and persimmon) in 52 classes, 41 diseased and 11 healthy. Tomato was photographed in Charsadda between April and June and the other crops in Chitral between June and July, in 2023 and 2024, under expert supervision. The raw config holds… See the full description on the dataset page: https://huggingface.co/datasets/Project-AgML/plantcity_leaf_disease_classification.",
      "license": "cc-by-4.0",
@@ -388,7 +481,9 @@
      "link_ok": true,
      "query": "leaf disease",
      "label": "relevant",
-     "reason": "Field leaf-disease classification dataset (PlantCity)."
+     "reason": "Field leaf-disease classification dataset (PlantCity).",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "paper",
@@ -459,6 +554,74 @@
      "query": "plant leaf disease detection convolutional neural network",
      "label": "relevant",
      "reason": "Paper: real-time plant leaf disease detection."
+    },
+    {
+     "kind": "dataset",
+     "ref": "InstaDeepAI/plant-multi-species-genomes",
+     "title": "Plant Multi Species Genomes",
+     "url": "https://huggingface.co/datasets/InstaDeepAI/plant-multi-species-genomes",
+     "text": "Dataset made of diverse genomes available on NCBI and coming from 48 different species. Test and validation are made of 2 species each. The rest of the genomes are used for training. Default configuration \"6kbp\" yields chunks of 6.2kbp (100bp overlap on each side). The chunks of DNA are cleaned and processed so that they can only contain the letters A, T, C, G and N.",
+     "license": "unknown",
+     "popularity": 746,
+     "year": 2024,
+     "link_ok": true,
+     "query": "plant species",
+     "label": "not_relevant",
+     "reason": "Plant genome sequences; no images and no diseases.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "zhangtaolab/plant-multi-species-promoter-strength",
+     "title": "plant multi species promoter strength",
+     "url": "https://huggingface.co/datasets/zhangtaolab/plant-multi-species-promoter-strength",
+     "text": "plant-multi-species-promoter-strength Core-promoter strength (regression). Source and provenance AgroNT plant-genomic-benchmark (Mendoza-Revilla et al., 2024); underlying measurements from plant STARR-seq core-promoter assays (Jores et al., 2021). Files and splits Fixed train / dev / test splits: 58,179 / 6,825 / 7,154. The released train.csv, dev.csv and test.csv files are used as provided by the source dataset. No re-splitting, species-held-out… See the full description on the dataset page: https://huggingface.co/datasets/zhangtaolab/plant-multi-species-promoter-strength.",
+     "license": "cc-by-nc-sa-4.0",
+     "popularity": 609,
+     "year": 2024,
+     "link_ok": true,
+     "query": "plant species",
+     "label": "not_relevant",
+     "reason": "Plant promoter-strength regression on DNA.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "avaishnav/Indian-plant-leaves-species",
+     "title": "Indian plant leaves species",
+     "url": "https://huggingface.co/datasets/avaishnav/Indian-plant-leaves-species",
+     "text": "Indian Plant Leaves Species Dataset Summary This dataset consists of 592 high-resolution images of leaves from 12 different plant species. All images were captured using a mobile phone camera under natural lighting conditions. The dataset is intended for use in plant species classification, leaf recognition, and related computer vision tasks. Supported Tasks and Leaderboards Image Classification Species Recognition Transfer Learning for Plant… See the full description on the dataset page: https://huggingface.co/datasets/avaishnav/Indian-plant-leaves-species.",
+     "license": "apache-2.0",
+     "popularity": 244,
+     "year": 2025,
+     "link_ok": true,
+     "query": "plant species",
+     "label": "not_relevant",
+     "reason": "Leaf photos labelled by species, not by disease.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "Karonwala/Tobacco-Leaf-Vein-Segmentation",
+     "title": "Tobacco Leaf Semantic Segmentation Dataset",
+     "url": "https://huggingface.co/datasets/Karonwala/Tobacco-Leaf-Vein-Segmentation",
+     "text": "Tobacco Leaf Semantic Segmentation Dataset This dataset contains RGB leaf images (tobacco leaves and ordinary leaves) and corresponding single-channel segmentation masks. Segmentation Classes background：背景 leaf blade：叶片主体 leaf vein：叶脉 leaf base：叶根 Dataset Structure",
+     "license": "cc-by-nc-4.0",
+     "popularity": 338,
+     "year": 2026,
+     "link_ok": true,
+     "query": "leaf segmentation",
+     "label": "not_relevant",
+     "reason": "Leaf vein segmentation masks; no disease labels.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     }
    ]
   },
@@ -469,7 +632,7 @@
     {
      "kind": "dataset",
      "ref": "EQ4You/Emotional_Speech",
-     "title": "EQ4You/Emotional_Speech",
+     "title": "Emotional Speech",
      "url": "https://huggingface.co/datasets/EQ4You/Emotional_Speech",
      "text": "This dataset contains audio-text pairs in the webdataset format. The audio files are short speech segments from publicly available videos & the texts are descriptions of emotions the speakers seems to be feeling. Some captions also describe the speakers gender and age. All files with the substring \"part1\" in the name contain unique audio files with unique captions. All files with the substring \"part2\" , \"part3\", ... in the name contain the same audio files as in \"part1\", but with different… See the full description on the dataset page: https://huggingface.co/datasets/EQ4You/Emotional_Speech.",
      "license": "apache-2.0",
@@ -478,12 +641,14 @@
      "link_ok": true,
      "query": "speech emotion",
      "label": "relevant",
-     "reason": "Short emotional speech segments with text pairs."
+     "reason": "Short emotional speech segments with text pairs.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "akuzdeuov/qwen3-tts-multilingual-emotional-speech",
-     "title": "akuzdeuov/qwen3-tts-multilingual-emotional-speech",
+     "title": "qwen3 tts multilingual emotional speech",
      "url": "https://huggingface.co/datasets/akuzdeuov/qwen3-tts-multilingual-emotional-speech",
      "text": "",
      "license": "unknown",
@@ -492,7 +657,9 @@
      "link_ok": true,
      "query": "speech emotion",
      "label": "partly",
-     "reason": "Synthetic TTS emotional speech, no card; synthetic speech may not transfer."
+     "reason": "Synthetic TTS emotional speech, no card; synthetic speech may not transfer.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
@@ -506,12 +673,14 @@
      "link_ok": true,
      "query": "speech emotion",
      "label": "partly",
-     "reason": "Synthetic Turkish emotional speech for TTS."
+     "reason": "Synthetic Turkish emotional speech for TTS.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "BillyLin/CASIA_speech_emotion_recognition",
-     "title": "BillyLin/CASIA_speech_emotion_recognition",
+     "title": "CASIA speech emotion recognition",
      "url": "https://huggingface.co/datasets/BillyLin/CASIA_speech_emotion_recognition",
      "text": "",
      "license": "apache-2.0",
@@ -520,7 +689,9 @@
      "link_ok": true,
      "query": "speech emotion",
      "label": "relevant",
-     "reason": "CASIA, an established acted speech-emotion corpus (Mandarin)."
+     "reason": "CASIA, an established acted speech-emotion corpus (Mandarin).",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
@@ -534,12 +705,14 @@
      "link_ok": true,
      "query": "speech emotion",
      "label": "partly",
-     "reason": "Synthetic Turkish emotional speech, smaller copy."
+     "reason": "Synthetic Turkish emotional speech, smaller copy.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "codaco/german-emotional-speech",
-     "title": "codaco/german-emotional-speech",
+     "title": "german emotional speech",
      "url": "https://huggingface.co/datasets/codaco/german-emotional-speech",
      "text": "German Emotional Speech - audios dataset This dataset was created using codaco.app. Description Audio training data for speech emotion classification models. Labels This dataset includes the following labels: Emotions License This dataset is licensed under CC BY 4.0. You are free to share and adapt it for any purpose, including commercially, as long as you give appropriate credit. See LICENSE for the full terms. Required… See the full description on the dataset page: https://huggingface.co/datasets/codaco/german-emotional-speech.",
      "license": "cc-by-4.0",
@@ -548,7 +721,9 @@
      "link_ok": true,
      "query": "speech emotion",
      "label": "partly",
-     "reason": "German emotional speech audio; labels and size not described."
+     "reason": "German emotional speech audio; labels and size not described.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -562,12 +737,14 @@
      "link_ok": true,
      "query": "emotion audio",
      "label": "not_relevant",
-     "reason": "Safety benchmark of harmful prompts rendered as emotional TTS, not an SER dataset."
+     "reason": "Safety benchmark of harmful prompts rendered as emotional TTS, not an SER dataset.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "RapidOrc121/audio-emotion-detection-dataset",
-     "title": "RapidOrc121/audio-emotion-detection-dataset",
+     "title": "audio emotion detection dataset",
      "url": "https://huggingface.co/datasets/RapidOrc121/audio-emotion-detection-dataset",
      "text": "Audio Emotion Detection Dataset Github: Audio Emotion Detection Dataset Connect with me : Linkedin Speech clips in English and Hindi annotated with emotion labels and ASR transcripts. Audio is sourced from public YouTube videos and trimmed to approximately 60 seconds per clip. Noise reduction is applied via noisereduce and silero-vad. Emotions (5 classes) Label Description angry Aggressive, confrontational speech calm… See the full description on the dataset page: https://huggingface.co/datasets/RapidOrc121/audio-emotion-detection-dataset.",
      "license": "cc-by-4.0",
@@ -576,7 +753,9 @@
      "link_ok": true,
      "query": "emotion audio",
      "label": "relevant",
-     "reason": "Speech clips labelled by emotion for audio emotion detection."
+     "reason": "Speech clips labelled by emotion for audio emotion detection.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -590,7 +769,9 @@
      "link_ok": true,
      "query": "emotion audio",
      "label": "relevant",
-     "reason": "Dusha, a Russian speech-emotion-recognition corpus."
+     "reason": "Dusha, a Russian speech-emotion-recognition corpus.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -604,7 +785,9 @@
      "link_ok": true,
      "query": "emotion audio",
      "label": "not_relevant",
-     "reason": "Avatar face blendshape teacher labels, not speech emotion classes."
+     "reason": "Avatar face blendshape teacher labels, not speech emotion classes.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -618,12 +801,14 @@
      "link_ok": true,
      "query": "emotion audio",
      "label": "relevant",
-     "reason": "Tamil speech emotion classification dataset."
+     "reason": "Tamil speech emotion classification dataset.",
+     "title_source": "card pretty_name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "AudioLLMs/meld_emotion_test",
-     "title": "AudioLLMs/meld_emotion_test",
+     "title": "meld emotion test",
      "url": "https://huggingface.co/datasets/AudioLLMs/meld_emotion_test",
      "text": "@article{poria2018meld, title={Meld: A multimodal multi-party dataset for emotion recognition in conversations}, author={Poria, Soujanya and Hazarika, Devamanyu and Majumder, Navonil and Naik, Gautam and Cambria, Erik and Mihalcea, Rada}, journal={arXiv preprint arXiv:1810.02508}, year={2018} } @article{wang2024audiobench, title={AudioBench: A Universal Benchmark for Audio Large Language Models}, author={Wang, Bin and Zou, Xunlong and Lin, Geyu and Sun, Shuo and Liu, Zhuohan and… See the full description on the dataset page: https://huggingface.co/datasets/AudioLLMs/meld_emotion_test.",
      "license": "unknown",
@@ -632,7 +817,9 @@
      "link_ok": true,
      "query": "emotion audio",
      "label": "partly",
-     "reason": "MELD conversational emotion test split only (multimodal TV dialogue)."
+     "reason": "MELD conversational emotion test split only (multimodal TV dialogue).",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "paper",
@@ -703,6 +890,74 @@
      "query": "speech emotion recognition deep learning",
      "label": "relevant",
      "reason": "Paper: deep learning techniques for SER."
+    },
+    {
+     "kind": "dataset",
+     "ref": "GudepuRakshithaReddy/emotion-text-classification",
+     "title": "Emotion Text Classification Dataset",
+     "url": "https://huggingface.co/datasets/GudepuRakshithaReddy/emotion-text-classification",
+     "text": "",
+     "license": "unknown",
+     "popularity": 28,
+     "year": 2025,
+     "link_ok": true,
+     "query": "emotion text classification",
+     "label": "not_relevant",
+     "reason": "Emotion labels on text, no audio.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "none (no card text)"
+    },
+    {
+     "kind": "dataset",
+     "ref": "techiaith/evals-speech-recognition-cy-en-2611",
+     "title": "evals speech recognition cy en 2611",
+     "url": "https://huggingface.co/datasets/techiaith/evals-speech-recognition-cy-en-2611",
+     "text": "Welsh ASR Model Evaluation Transcription Dataset This resource compiles the output transcriptions from multiple Welsh Automatic Speech Recognition (ASR) models across several test sets. The data is structured hierarchically: Splits delineate the individual test sets. Configs within each split detail the performance (transcriptions) of a specific ASR model and its version on that set. Metrics Results model test task wer cer… See the full description on the dataset page: https://huggingface.co/datasets/techiaith/evals-speech-recognition-cy-en-2611.",
+     "license": "unknown",
+     "popularity": 22517,
+     "year": 2025,
+     "link_ok": true,
+     "query": "speech recognition",
+     "label": "not_relevant",
+     "reason": "Welsh speech recognition transcripts; no emotion labels.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "eyob7/oromo-music-speech-recognition-corpus",
+     "title": "Oromo Music Speech Recognition Corpus",
+     "url": "https://huggingface.co/datasets/eyob7/oromo-music-speech-recognition-corpus",
+     "text": "Oromo Music Speech Recognition Corpus An Afaan Oromoo music corpus for Music Speech-to-Text (STT) and Singing Voice Recognition. Overview The Oromo Music Speech Recognition Corpus (OM-SRC) is a specialized dataset initiative focused on Afaan Oromoo music and singing. It aims to support the development of speech and audio technologies for Oromo music, particularly music-domain Automatic Speech Recognition (ASR) and Speech-to-Text (STT). The project focuses on… See the full description on the dataset page: https://huggingface.co/datasets/eyob7/oromo-music-speech-recognition-corpus.",
+     "license": "other",
+     "popularity": 389,
+     "year": 2026,
+     "link_ok": true,
+     "query": "speech recognition",
+     "label": "not_relevant",
+     "reason": "Speech-to-text for Afaan Oromoo music; no emotions.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "Svngoku/speech-recognition-congolese-languages",
+     "title": "speech recognition congolese languages",
+     "url": "https://huggingface.co/datasets/Svngoku/speech-recognition-congolese-languages",
+     "text": "Speech Recognition Datasets for Congolese Languages Dataset Details Dataset Description This dataset contains two new benchmark corpora designed for low-resource languages spoken in the Democratic Republic of the Congo: The Lingala Read Speech Corpus LRSC, with 4.3 hours of labelled audio, and the Congolese Speech Radio Corpus CSRC, which offers 741 hours of unlabeled audio spanning four significant low-resource languages of the region (Lingala… See the full description on the dataset page: https://huggingface.co/datasets/Svngoku/speech-recognition-congolese-languages.",
+     "license": "unknown",
+     "popularity": 358,
+     "year": 2024,
+     "link_ok": true,
+     "query": "speech recognition",
+     "label": "not_relevant",
+     "reason": "Speech recognition for Congolese languages; no emotions.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     }
    ]
   },
@@ -713,7 +968,7 @@
     {
      "kind": "dataset",
      "ref": "GonzaloA/fake_news",
-     "title": "GonzaloA/fake_news",
+     "title": "fake news",
      "url": "https://huggingface.co/datasets/GonzaloA/fake_news",
      "text": "TODO: Add YAML tags here. Copy-paste the tags obtained with the online tagging app: https://huggingface.co/spaces/huggingface/datasets-tagging annotations_creators: - no-annotation language_creators: - found language: - en license: - unknown multilinguality: - monolingual size_categories: - 30k<n<50k source_datasets: - original task_categories: - text-classification task_ids: - fact-checking - intent-classification pretty_name: GonzaloA / Fake News… See the full description on the dataset page: https://huggingface.co/datasets/GonzaloA/fake_news.",
      "license": "unknown",
@@ -722,7 +977,9 @@
      "link_ok": true,
      "query": "fake news",
      "label": "relevant",
-     "reason": "Labelled fake/real news articles."
+     "reason": "Labelled fake/real news articles.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -736,12 +993,14 @@
      "link_ok": true,
      "query": "fake news",
      "label": "relevant",
-     "reason": "Cleaned English fake news detection dataset with splits."
+     "reason": "Cleaned English fake news detection dataset with splits.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "nanyy1025/covid_fake_news",
-     "title": "nanyy1025/covid_fake_news",
+     "title": "covid fake news",
      "url": "https://huggingface.co/datasets/nanyy1025/covid_fake_news",
      "text": "Constraint@AAAI2021 - COVID19 Fake News Detection in English @misc{patwa2020fighting, title={Fighting an Infodemic: COVID-19 Fake News Dataset}, author={Parth Patwa and Shivam Sharma and Srinivas PYKL and Vineeth Guptha and Gitanjali Kumari and Md Shad Akhtar and Asif Ekbal and Amitava Das and Tanmoy Chakraborty}, year={2020}, eprint={2011.03327}, archivePrefix={arXiv}, primaryClass={cs.CL} }",
      "license": "unknown",
@@ -750,12 +1009,14 @@
      "link_ok": true,
      "query": "fake news",
      "label": "partly",
-     "reason": "COVID-19 fake news posts (social media), narrow domain."
+     "reason": "COVID-19 fake news posts (social media), narrow domain.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Ahren09/FakeNewsNet",
-     "title": "Ahren09/FakeNewsNet",
+     "title": "FakeNewsNet",
      "url": "https://huggingface.co/datasets/Ahren09/FakeNewsNet",
      "text": "",
      "license": "apache-2.0",
@@ -764,7 +1025,9 @@
      "link_ok": true,
      "query": "fake news",
      "label": "relevant",
-     "reason": "FakeNewsNet, a standard fake news benchmark."
+     "reason": "FakeNewsNet, a standard fake news benchmark.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
@@ -778,12 +1041,14 @@
      "link_ok": true,
      "query": "fake news",
      "label": "partly",
-     "reason": "Fake news in Filipino, not English."
+     "reason": "Fake news in Filipino, not English.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "ColinCcz/fake-news-80k",
-     "title": "ColinCcz/fake-news-80k",
+     "title": "fake news 80k",
      "url": "https://huggingface.co/datasets/ColinCcz/fake-news-80k",
      "text": "",
      "license": "unknown",
@@ -792,12 +1057,14 @@
      "link_ok": true,
      "query": "fake news",
      "label": "relevant",
-     "reason": "80k labelled fake/real news items (name; no card)."
+     "reason": "80k labelled fake/real news items (name; no card).",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "lucasfrag/fact-checking-nei-saes-data",
-     "title": "lucasfrag/fact-checking-nei-saes-data",
+     "title": "fact checking nei saes data",
      "url": "https://huggingface.co/datasets/lucasfrag/fact-checking-nei-saes-data",
      "text": "Fact-Checking NEI SAEs — data Companion data for lucasfrag/fact-checking-nei-saes. Per base model (llama-3.1-8b-instruct/, qwen3-8b/, gemma-3-4b-it/, deepseek-r1-distill-llama-8b/, gemma-4-e4b-it/) file content examples.jsonl the exact ordered list of training claims (VitaminC + FEVER train splits, gold evidence), one JSON per line: claim, evidence (list), label (SUP/REF/NEI), source. Line i is prompt i of the harvest, so activations can be regenerated… See the full description on the dataset page: https://huggingface.co/datasets/lucasfrag/fact-checking-nei-saes-data.",
      "license": "cc-by-sa-3.0",
@@ -806,7 +1073,9 @@
      "link_ok": true,
      "query": "fact checking",
      "label": "not_relevant",
-     "reason": "Sparse-autoencoder interpretability data for LLM fact-checking, not news labels."
+     "reason": "Sparse-autoencoder interpretability data for LLM fact-checking, not news labels.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -820,7 +1089,9 @@
      "link_ok": true,
      "query": "fact checking",
      "label": "partly",
-     "reason": "Portuguese fake/true news and fact-checking collection."
+     "reason": "Portuguese fake/true news and fact-checking collection.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -834,7 +1105,9 @@
      "link_ok": true,
      "query": "fact checking",
      "label": "not_relevant",
-     "reason": "Logic-rule reasoning task from Natural Instructions, not news."
+     "reason": "Logic-rule reasoning task from Natural Instructions, not news.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -848,7 +1121,9 @@
      "link_ok": true,
      "query": "fact checking",
      "label": "not_relevant",
-     "reason": "Disaster-type classification for fact-checking, not fake vs real."
+     "reason": "Disaster-type classification for fact-checking, not fake vs real.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -862,12 +1137,14 @@
      "link_ok": true,
      "query": "fact checking",
      "label": "not_relevant",
-     "reason": "Vietnamese evidence corpus for RAG, no fake/real labels."
+     "reason": "Vietnamese evidence corpus for RAG, no fake/real labels.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "tingchih/Multi_News_fact_checking_claims",
-     "title": "tingchih/Multi_News_fact_checking_claims",
+     "title": "Multi News fact checking claims",
      "url": "https://huggingface.co/datasets/tingchih/Multi_News_fact_checking_claims",
      "text": "Dataset Card for \"v2\" More Information needed",
      "license": "unknown",
@@ -876,7 +1153,9 @@
      "link_ok": true,
      "query": "fact checking",
      "label": "not_relevant",
-     "reason": "Fact-checking claims derived from Multi-News with no documentation."
+     "reason": "Fact-checking claims derived from Multi-News with no documentation.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "paper",
@@ -947,6 +1226,74 @@
      "query": "fake news detection deep learning",
      "label": "relevant",
      "reason": "Paper: deep ensemble model for fake news detection."
+    },
+    {
+     "kind": "dataset",
+     "ref": "alexandrainst/nordjylland-news-summarization",
+     "title": "nordjylland news summarization",
+     "url": "https://huggingface.co/datasets/alexandrainst/nordjylland-news-summarization",
+     "text": "Dataset Card for \"nordjylland-news-summarization\" Dataset Summary This dataset consists of pairs containing text and corresponding summaries extracted from the Danish newspaper TV2 Nord. Supported Tasks and Leaderboards Summarization is the intended task for this dataset. No leaderboard is active at this point. Languages The dataset is available in Danish (da). Dataset Structure An example from the dataset looks as… See the full description on the dataset page: https://huggingface.co/datasets/alexandrainst/nordjylland-news-summarization.",
+     "license": "cc0-1.0",
+     "popularity": 1137,
+     "year": 2023,
+     "link_ok": true,
+     "query": "news summarization",
+     "label": "not_relevant",
+     "reason": "Danish news summarization; no veracity labels.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "daekeun-ml/naver-news-summarization-ko",
+     "title": "Naver-News-KO",
+     "url": "https://huggingface.co/datasets/daekeun-ml/naver-news-summarization-ko",
+     "text": "Naver-News-KO: A Korean News Summarization Dataset A Korean news summarization dataset of 27,400 (document, summary) pairs, crawled from Naver News over a ten-day window in July 2022. It was originally built for a Korean NLP hands-on lab and has been publicly hosted on the Hugging Face Hub since January 2023. A technical report documenting the collection protocol, corpus statistics, contamination analysis, and reproducible baselines is available on arXiv: arXiv:2607.20442.… See the full description on the dataset page: https://huggingface.co/datasets/daekeun-ml/naver-news-summarization-ko.",
+     "license": "apache-2.0",
+     "popularity": 1018,
+     "year": 2022,
+     "link_ok": true,
+     "query": "news summarization",
+     "label": "not_relevant",
+     "reason": "Korean news summarization; no veracity labels.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "Thisisruiii/ag-news-topic-classification-processed",
+     "title": "ag news topic classification processed",
+     "url": "https://huggingface.co/datasets/Thisisruiii/ag-news-topic-classification-processed",
+     "text": "AG News Topic Classification Processed Dataset This dataset is a processed subset of the AG News Classification Dataset from Kaggle. Task The task is news topic classification. Each example contains a news title and description combined into a single text field. The goal is to classify each news text into one of four categories: World Sports Business Sci/Tech Data Source The original data comes from the AG News Classification Dataset on Kaggle.… See the full description on the dataset page: https://huggingface.co/datasets/Thisisruiii/ag-news-topic-classification-processed.",
+     "license": "unknown",
+     "popularity": 25,
+     "year": 2026,
+     "link_ok": true,
+     "query": "news topic classification",
+     "label": "not_relevant",
+     "reason": "News topic classification (AG News); no veracity.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "hugmanskj/korean-news-topic-classification",
+     "title": "Korean News Topic Classification (Synthetic)",
+     "url": "https://huggingface.co/datasets/hugmanskj/korean-news-topic-classification",
+     "text": "Korean News Topic Classification Dataset (Synthetic) 한국어 뉴스 토픽 분류를 위한 합성 데이터셋입니다. Dataset Description 이 데이터셋은 자연어처리 실습을 위해 제작된 교육용 합성 데이터셋입니다. Dataset Summary 언어: 한국어 (Korean) 도메인: 뉴스 헤드라인 스타일 태스크: 4-class 텍스트 분류 (Topic Classification) 생성 방식: 템플릿 기반 합성 데이터 (Synthetic) Supported Tasks Text Classification: 주어진 문장을 4개 카테고리 중 하나로 분류 N-to-1 Task: 입력 시퀀스 -> 단일 클래스 레이블 Languages 한국어 (Korean, ko) Dataset… See the full description on the dataset page: https://huggingface.co/datasets/hugmanskj/korean-news-topic-classification.",
+     "license": "cc-by-4.0",
+     "popularity": 53,
+     "year": 2025,
+     "link_ok": true,
+     "query": "news topic classification",
+     "label": "not_relevant",
+     "reason": "Synthetic Korean news topic classification; no veracity.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     }
    ]
   },
@@ -957,7 +1304,7 @@
     {
      "kind": "dataset",
      "ref": "iraqigold/nih-chest-xray-14-flat",
-     "title": "iraqigold/nih-chest-xray-14-flat",
+     "title": "nih chest xray 14 flat",
      "url": "https://huggingface.co/datasets/iraqigold/nih-chest-xray-14-flat",
      "text": "",
      "license": "unknown",
@@ -966,7 +1313,9 @@
      "link_ok": true,
      "query": "chest xray",
      "label": "partly",
-     "reason": "NIH ChestX-ray14 mirror: 14 findings incl. pneumonia, multi-label, no card."
+     "reason": "NIH ChestX-ray14 mirror: 14 findings incl. pneumonia, multi-label, no card.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
@@ -980,12 +1329,14 @@
      "link_ok": true,
      "query": "chest xray",
      "label": "partly",
-     "reason": "NIH ChestX-ray14: pneumonia is one of 14 noisy labels."
+     "reason": "NIH ChestX-ray14: pneumonia is one of 14 noisy labels.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "opencampus/chest-xray-pneumonia-3class-balanced",
-     "title": "opencampus/chest-xray-pneumonia-3class-balanced",
+     "title": "chest xray pneumonia 3class balanced",
      "url": "https://huggingface.co/datasets/opencampus/chest-xray-pneumonia-3class-balanced",
      "text": "Chest X-Ray (Pneumonia) — 3-class balanced (opencampus Week 6) Prepared dataset for the opencampus applied ML Week 6 assignment. Classes NORMAL BACTERIAL_PNEUMONIA VIRAL_PNEUMONIA Layout chest_xray/ ├── train/ └── val/ unseen/ Colab / notebook download For Google Colab, download the prepared archive (~1 GB) and pretrained weights from this repo: chest_xray_prepared.zip — contains chest_xray/ and unseen/… See the full description on the dataset page: https://huggingface.co/datasets/opencampus/chest-xray-pneumonia-3class-balanced.",
      "license": "cc-by-4.0",
@@ -994,12 +1345,14 @@
      "link_ok": true,
      "query": "chest xray",
      "label": "relevant",
-     "reason": "Chest X-ray pneumonia dataset, balanced 3-class."
+     "reason": "Chest X-ray pneumonia dataset, balanced 3-class.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "hf-vision/chest-xray-pneumonia",
-     "title": "hf-vision/chest-xray-pneumonia",
+     "title": "chest xray pneumonia",
      "url": "https://huggingface.co/datasets/hf-vision/chest-xray-pneumonia",
      "text": "Dataset Summary The dataset is organized into 3 folders (train, test, val) and contains subfolders for each image category (Pneumonia/Normal). There are 5,863 X-Ray images (JPEG) and 2 categories (Pneumonia/Normal). Chest X-ray images (anterior-posterior) were selected from retrospective cohorts of pediatric patients of one to five years old from Guangzhou Women and Children’s Medical Center, Guangzhou. All chest X-ray imaging was performed as part of patients’ routine clinical care. For… See the full description on the dataset page: https://huggingface.co/datasets/hf-vision/chest-xray-pneumonia.",
      "license": "cc-by-4.0",
@@ -1008,12 +1361,14 @@
      "link_ok": true,
      "query": "chest xray",
      "label": "relevant",
-     "reason": "The standard chest X-ray pneumonia dataset (normal vs pneumonia)."
+     "reason": "The standard chest X-ray pneumonia dataset (normal vs pneumonia).",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "sasi2004/chest-xrays-indiana-university",
-     "title": "sasi2004/chest-xrays-indiana-university",
+     "title": "chest xrays indiana university",
      "url": "https://huggingface.co/datasets/sasi2004/chest-xrays-indiana-university",
      "text": "",
      "license": "unknown",
@@ -1022,12 +1377,14 @@
      "link_ok": true,
      "query": "chest xray",
      "label": "partly",
-     "reason": "Indiana University chest X-rays with reports; pneumonia not a direct label."
+     "reason": "Indiana University chest X-rays with reports; pneumonia not a direct label.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "BahaaEldin0/NIH-Chest-Xray-14",
-     "title": "BahaaEldin0/NIH-Chest-Xray-14",
+     "title": "NIH Chest Xray 14",
      "url": "https://huggingface.co/datasets/BahaaEldin0/NIH-Chest-Xray-14",
      "text": "",
      "license": "unknown",
@@ -1036,12 +1393,14 @@
      "link_ok": true,
      "query": "chest xray",
      "label": "partly",
-     "reason": "Another NIH ChestX-ray14 mirror, no card."
+     "reason": "Another NIH ChestX-ray14 mirror, no card.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "Baldezo313/rsna-pneumonia-dataset",
-     "title": "Baldezo313/rsna-pneumonia-dataset",
+     "title": "rsna pneumonia dataset",
      "url": "https://huggingface.co/datasets/Baldezo313/rsna-pneumonia-dataset",
      "text": "",
      "license": "unknown",
@@ -1050,7 +1409,9 @@
      "link_ok": true,
      "query": "pneumonia",
      "label": "relevant",
-     "reason": "RSNA pneumonia detection dataset."
+     "reason": "RSNA pneumonia detection dataset.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
@@ -1064,12 +1425,14 @@
      "link_ok": true,
      "query": "pneumonia",
      "label": "relevant",
-     "reason": "Chest X-rays labelled normal vs bacterial pneumonia."
+     "reason": "Chest X-rays labelled normal vs bacterial pneumonia.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "dschaudt42/synthetic_pneumonia",
-     "title": "dschaudt42/synthetic_pneumonia",
+     "title": "synthetic pneumonia",
      "url": "https://huggingface.co/datasets/dschaudt42/synthetic_pneumonia",
      "text": "This dataset contains 70,000 synthetic images from the paper \"A critical assessment of generative models for synthetic data augmentation on limited pneumonia X-ray data\". It consists of synthetically generated X-ray images of bacterial, viral, fungal, and COVID-19 pneumonia, as well as healthy patients with no findings. CAUTION: the images are not real and do not depict real patients. Do not use for medical purposes!",
      "license": "unknown",
@@ -1078,12 +1441,14 @@
      "link_ok": true,
      "query": "pneumonia",
      "label": "partly",
-     "reason": "Synthetic pneumonia X-rays from generative models; augmentation at best."
+     "reason": "Synthetic pneumonia X-rays from generative models; augmentation at best.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "ananttripathiak/pneumonia-detection-dataset",
-     "title": "ananttripathiak/pneumonia-detection-dataset",
+     "title": "pneumonia detection dataset",
      "url": "https://huggingface.co/datasets/ananttripathiak/pneumonia-detection-dataset",
      "text": "",
      "license": "unknown",
@@ -1092,7 +1457,9 @@
      "link_ok": true,
      "query": "pneumonia",
      "label": "partly",
-     "reason": "Name suggests pneumonia X-rays but there is no card."
+     "reason": "Name suggests pneumonia X-rays but there is no card.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "paper",
@@ -1163,6 +1530,74 @@
      "query": "pneumonia detection chest x-ray deep learning",
      "label": "relevant",
      "reason": "Paper: interpretable deep learning for pneumonia detection."
+    },
+    {
+     "kind": "dataset",
+     "ref": "Perle-ai/multimodal-ct-radiology-reports",
+     "title": "Perle AI Multi-phase CECT and CT with Radiology Reports",
+     "url": "https://huggingface.co/datasets/Perle-ai/multimodal-ct-radiology-reports",
+     "text": "Perle AI Multi-phase CECT and CT with Radiology Reports Summary A de-identified CT dataset from Perle AI, paired with the original radiology reports. It supports work on multi-modal medical imaging: phase or pathology classification, report generation from images, and visual question answering. The release has three configurations: Config Modality Subjects Pairing cect_3phase 3-phase contrast-enhanced abdominal CT (DICOM) 5 per-subject text report +… See the full description on the dataset page: https://huggingface.co/datasets/Perle-ai/multimodal-ct-radiology-reports.",
+     "license": "other",
+     "popularity": 1457,
+     "year": 2026,
+     "link_ok": true,
+     "query": "radiology report",
+     "label": "not_relevant",
+     "reason": "Abdominal and chest CT with reports; not X-ray pneumonia labels.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "InfoBayAI/MRI-Radiology-Reports-Without-Findings-Dataset",
+     "title": "InfoBay.AI Healthcare Imaging Dataset Catalogue",
+     "url": "https://huggingface.co/datasets/InfoBayAI/MRI-Radiology-Reports-Without-Findings-Dataset",
+     "text": "InfoBay.AI Healthcare Imaging Dataset Catalogue Overview The InfoBay.AI Healthcare Imaging Dataset Catalogue is one of the largest enterprise-scale collections of medical imaging and clinical healthcare records curated for Artificial Intelligence, Computer Vision, Medical Imaging Research, Large Multimodal Models (LMMs), Vision Language Models (VLMs), Diagnostic AI, and Healthcare Analytics. The catalogue contains 112 Million+ medical files and images collected… See the full description on the dataset page: https://huggingface.co/datasets/InfoBayAI/MRI-Radiology-Reports-Without-Findings-Dataset.",
+     "license": "cc-by-4.0",
+     "popularity": 1703,
+     "year": 2026,
+     "link_ok": true,
+     "query": "radiology report",
+     "label": "not_relevant",
+     "reason": "MRI report catalogue; not chest X-rays.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "reza362/dental-xray-caries",
+     "title": "dental xray caries",
+     "url": "https://huggingface.co/datasets/reza362/dental-xray-caries",
+     "text": "",
+     "license": "unknown",
+     "popularity": 168,
+     "year": 2026,
+     "link_ok": true,
+     "query": "dental x-ray",
+     "label": "not_relevant",
+     "reason": "Dental X-rays for caries; not chest.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
+    },
+    {
+     "kind": "dataset",
+     "ref": "sidiki07/dental-xray-segmentation",
+     "title": "dental xray segmentation",
+     "url": "https://huggingface.co/datasets/sidiki07/dental-xray-segmentation",
+     "text": "",
+     "license": "unknown",
+     "popularity": 61,
+     "year": 2026,
+     "link_ok": true,
+     "query": "dental x-ray",
+     "label": "not_relevant",
+     "reason": "Dental X-ray segmentation; not chest.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     }
    ]
   },
@@ -1173,7 +1608,7 @@
     {
      "kind": "dataset",
      "ref": "just-me7ss/American-Sign-Language-Dataset",
-     "title": "just-me7ss/American-Sign-Language-Dataset",
+     "title": "American Sign Language Dataset",
      "url": "https://huggingface.co/datasets/just-me7ss/American-Sign-Language-Dataset",
      "text": "American Sign Language (ASL) Dataset Description:This dataset contains 108,618 videos representing 2,208 ASL words, with each word having a minimum of 30 videos. The videos were scraped, collected from multiple sources, and preprocessed to ensure consistency, quality, and usability for machine learning and gesture recognition tasks. Each video is ≤10 MB, optimized for storage and model training.The dataset can be used for ASL gesture recognition, video-based ML tasks, and model… See the full description on the dataset page: https://huggingface.co/datasets/just-me7ss/American-Sign-Language-Dataset.",
      "license": "mit",
@@ -1182,7 +1617,9 @@
      "link_ok": true,
      "query": "sign language",
      "label": "partly",
-     "reason": "ASL word-level videos (2,208 words), not alphabet images."
+     "reason": "ASL word-level videos (2,208 words), not alphabet images.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1196,12 +1633,14 @@
      "link_ok": true,
      "query": "sign language",
      "label": "relevant",
-     "reason": "ASL-MNIST alphabet hand-sign images."
+     "reason": "ASL-MNIST alphabet hand-sign images.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "FatimahEmadEldin/karsl-502-arabic-sign-language-v2",
-     "title": "FatimahEmadEldin/karsl-502-arabic-sign-language-v2",
+     "title": "karsl 502 arabic sign language v2",
      "url": "https://huggingface.co/datasets/FatimahEmadEldin/karsl-502-arabic-sign-language-v2",
      "text": "",
      "license": "unknown",
@@ -1210,7 +1649,9 @@
      "link_ok": true,
      "query": "sign language",
      "label": "not_relevant",
-     "reason": "Arabic sign language videos, a different sign language."
+     "reason": "Arabic sign language videos, a different sign language.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
@@ -1224,7 +1665,9 @@
      "link_ok": true,
      "query": "sign language",
      "label": "not_relevant",
-     "reason": "Indian sign language dictionary videos, a different sign language."
+     "reason": "Indian sign language dictionary videos, a different sign language.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1238,12 +1681,14 @@
      "link_ok": true,
      "query": "sign language",
      "label": "not_relevant",
-     "reason": "Ghanaian sign language skeleton data, a different sign language."
+     "reason": "Ghanaian sign language skeleton data, a different sign language.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "akasheroor/American-Sign-Language-Dataset",
-     "title": "akasheroor/American-Sign-Language-Dataset",
+     "title": "American Sign Language Dataset",
      "url": "https://huggingface.co/datasets/akasheroor/American-Sign-Language-Dataset",
      "text": "American Sign Language (ASL) Dataset Description:This dataset contains 108,618 videos representing 2,208 ASL words, with each word having a minimum of 30 videos. The videos were scraped, collected from multiple sources, and preprocessed to ensure consistency, quality, and usability for machine learning and gesture recognition tasks. Each video is ≤10 MB, optimized for storage and model training.The dataset can be used for ASL gesture recognition, video-based ML tasks, and model… See the full description on the dataset page: https://huggingface.co/datasets/akasheroor/American-Sign-Language-Dataset.",
      "license": "mit",
@@ -1252,12 +1697,14 @@
      "link_ok": true,
      "query": "sign language",
      "label": "partly",
-     "reason": "Duplicate of the ASL word-level video dataset."
+     "reason": "Duplicate of the ASL word-level video dataset.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Marxulia/asl_sign_languages_alphabets_v03",
-     "title": "Marxulia/asl_sign_languages_alphabets_v03",
+     "title": "asl sign languages alphabets v03",
      "url": "https://huggingface.co/datasets/Marxulia/asl_sign_languages_alphabets_v03",
      "text": "",
      "license": "unknown",
@@ -1266,12 +1713,14 @@
      "link_ok": true,
      "query": "asl alphabet",
      "label": "relevant",
-     "reason": "ASL alphabet sign images (v03)."
+     "reason": "ASL alphabet sign images (v03).",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "Marxulia/asl_sign_languages_alphabets_v02",
-     "title": "Marxulia/asl_sign_languages_alphabets_v02",
+     "title": "asl sign languages alphabets v02",
      "url": "https://huggingface.co/datasets/Marxulia/asl_sign_languages_alphabets_v02",
      "text": "",
      "license": "unknown",
@@ -1280,12 +1729,14 @@
      "link_ok": true,
      "query": "asl alphabet",
      "label": "relevant",
-     "reason": "ASL alphabet sign images (v02)."
+     "reason": "ASL alphabet sign images (v02).",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "thels07/asl_sign_languages_alphabets_v03",
-     "title": "thels07/asl_sign_languages_alphabets_v03",
+     "title": "asl sign languages alphabets v03",
      "url": "https://huggingface.co/datasets/thels07/asl_sign_languages_alphabets_v03",
      "text": "",
      "license": "unknown",
@@ -1294,12 +1745,14 @@
      "link_ok": true,
      "query": "asl alphabet",
      "label": "relevant",
-     "reason": "ASL alphabet sign images (copy of v03)."
+     "reason": "ASL alphabet sign images (copy of v03).",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "Katyaaaaae/asl-alphabet",
-     "title": "Katyaaaaae/asl-alphabet",
+     "title": "asl alphabet",
      "url": "https://huggingface.co/datasets/Katyaaaaae/asl-alphabet",
      "text": "",
      "license": "unknown",
@@ -1308,7 +1761,9 @@
      "link_ok": true,
      "query": "asl alphabet",
      "label": "relevant",
-     "reason": "ASL alphabet image dataset."
+     "reason": "ASL alphabet image dataset.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "paper",
@@ -1379,6 +1834,74 @@
      "query": "american sign language recognition deep learning",
      "label": "relevant",
      "reason": "Paper: ASL recognition using deep learning."
+    },
+    {
+     "kind": "dataset",
+     "ref": "sltAI/crowdsourced-text-to-sign-language-rule-based-translation-corpus",
+     "title": "crowdsourced text to sign language rule based translation corpus",
+     "url": "https://huggingface.co/datasets/sltAI/crowdsourced-text-to-sign-language-rule-based-translation-corpus",
+     "text": "Dataset Card for Dataset Name Dataset Details Dataset Description Curated by: [More Information Needed] Funded by [optional]: [More Information Needed] Shared by [optional]: [More Information Needed] Language(s) (NLP): [More Information Needed] License: [More Information Needed] Dataset Sources [optional] Repository: [More Information Needed] Paper [optional]: [More Information Needed] Demo [optional]: [More Information… See the full description on the dataset page: https://huggingface.co/datasets/sltAI/crowdsourced-text-to-sign-language-rule-based-translation-corpus.",
+     "license": "unknown",
+     "popularity": 18,
+     "year": 2024,
+     "link_ok": true,
+     "query": "sign language translation",
+     "label": "not_relevant",
+     "reason": "Text-to-sign gloss translation; no images.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "Selimx2001x/Arabic-Text-to-Sign-Language-Translation",
+     "title": "SignLang",
+     "url": "https://huggingface.co/datasets/Selimx2001x/Arabic-Text-to-Sign-Language-Translation",
+     "text": "",
+     "license": "apache-2.0",
+     "popularity": 22,
+     "year": 2024,
+     "link_ok": true,
+     "query": "sign language translation",
+     "label": "not_relevant",
+     "reason": "Arabic text-to-sign translation; no hand images.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "none (no card text)"
+    },
+    {
+     "kind": "dataset",
+     "ref": "Menlo/robot-hand-poses-train",
+     "title": "robot hand poses train",
+     "url": "https://huggingface.co/datasets/Menlo/robot-hand-poses-train",
+     "text": "This dataset is associated with the paper PoseLess: Depth-Free Vision-to-Joint Control via Direct Image Mapping with VLM.",
+     "license": "apache-2.0",
+     "popularity": 306,
+     "year": 2025,
+     "link_ok": true,
+     "query": "hand pose",
+     "label": "not_relevant",
+     "reason": "Robot hand joint poses for control; not sign language.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "talosdataworks/electrician-wire-nuts-tactile-glove-hand-pose-sample",
+     "title": "electrician wire nuts tactile glove hand pose sample",
+     "url": "https://huggingface.co/datasets/talosdataworks/electrician-wire-nuts-tactile-glove-hand-pose-sample",
+     "text": "Free sample: electrician joining a ceiling light's wires with wire nuts: head-mounted stereo egocentric video, 12-IMU tactile glove, force in newtons and 3D hand pose (62 s, one episode) Summary This is a free one-episode sample of a 26-minute dataset from Talos Dataworks: step 6 of the 25 steps in the job described below, renumbered as episode 0. The full dataset (all 25 steps, 26 minutes) is available from Talos Dataworks on Datarade, or through… See the full description on the dataset page: https://huggingface.co/datasets/talosdataworks/electrician-wire-nuts-tactile-glove-hand-pose-sample.",
+     "license": "cc-by-nc-4.0",
+     "popularity": 283,
+     "year": 2026,
+     "link_ok": true,
+     "query": "hand pose",
+     "label": "not_relevant",
+     "reason": "Egocentric video and glove data of electrical work.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     }
    ]
   },
@@ -1389,7 +1912,7 @@
     {
      "kind": "dataset",
      "ref": "gsasikiran/collabllm-multiturn-scientific-papers-summarization",
-     "title": "gsasikiran/collabllm-multiturn-scientific-papers-summarization",
+     "title": "collabllm multiturn scientific papers summarization",
      "url": "https://huggingface.co/datasets/gsasikiran/collabllm-multiturn-scientific-papers-summarization",
      "text": "",
      "license": "unknown",
@@ -1398,12 +1921,14 @@
      "link_ok": true,
      "query": "scientific papers summarization",
      "label": "partly",
-     "reason": "Scientific paper summarisation recast as multi-turn LLM collaboration."
+     "reason": "Scientific paper summarisation recast as multi-turn LLM collaboration.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "ccdv/arxiv-summarization",
-     "title": "ccdv/arxiv-summarization",
+     "title": "arxiv summarization",
      "url": "https://huggingface.co/datasets/ccdv/arxiv-summarization",
      "text": "Arxiv dataset for summarization Dataset for summarization of long documents.Adapted from this repo.Note that original data are pre-tokenized so this dataset returns \" \".join(text) and add \"\\n\" for paragraphs. This dataset is compatible with the run_summarization.py script from Transformers if you add this line to the summarization_name_mapping variable: \"ccdv/arxiv-summarization\": (\"article\", \"abstract\") Data Fields id: paper id article: a string containing the… See the full description on the dataset page: https://huggingface.co/datasets/ccdv/arxiv-summarization.",
      "license": "unknown",
@@ -1412,12 +1937,14 @@
      "link_ok": true,
      "query": "arxiv summarization",
      "label": "relevant",
-     "reason": "arXiv long-document summarisation dataset (article -> abstract)."
+     "reason": "arXiv long-document summarisation dataset (article -> abstract).",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "whu9/arxiv_summarization_postprocess",
-     "title": "whu9/arxiv_summarization_postprocess",
+     "title": "arxiv summarization postprocess",
      "url": "https://huggingface.co/datasets/whu9/arxiv_summarization_postprocess",
      "text": "Dataset Card for \"arxiv_summarization_postprocess\" More Information needed",
      "license": "unknown",
@@ -1426,12 +1953,14 @@
      "link_ok": true,
      "query": "arxiv summarization",
      "label": "partly",
-     "reason": "Undocumented post-processed copy of arXiv summarisation."
+     "reason": "Undocumented post-processed copy of arXiv summarisation.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "gigant/arxiv_summarization",
-     "title": "gigant/arxiv_summarization",
+     "title": "arxiv summarization",
      "url": "https://huggingface.co/datasets/gigant/arxiv_summarization",
      "text": "Dataset Card for \"arxiv_summarization\" More Information needed",
      "license": "unknown",
@@ -1440,12 +1969,14 @@
      "link_ok": true,
      "query": "arxiv summarization",
      "label": "partly",
-     "reason": "Undocumented copy of arXiv summarisation."
+     "reason": "Undocumented copy of arXiv summarisation.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Geethuzzz/formatted-arxiv-summarization",
-     "title": "Geethuzzz/formatted-arxiv-summarization",
+     "title": "formatted arxiv summarization",
      "url": "https://huggingface.co/datasets/Geethuzzz/formatted-arxiv-summarization",
      "text": "",
      "license": "unknown",
@@ -1454,12 +1985,14 @@
      "link_ok": true,
      "query": "arxiv summarization",
      "label": "partly",
-     "reason": "Reformatted arXiv summarisation copy, no card."
+     "reason": "Reformatted arXiv summarisation copy, no card.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "nianlong/long-doc-extractive-summarization-arxiv",
-     "title": "nianlong/long-doc-extractive-summarization-arxiv",
+     "title": "long doc extractive summarization arxiv",
      "url": "https://huggingface.co/datasets/nianlong/long-doc-extractive-summarization-arxiv",
      "text": "",
      "license": "apache-2.0",
@@ -1468,12 +2001,14 @@
      "link_ok": true,
      "query": "arxiv summarization",
      "label": "partly",
-     "reason": "Extractive (sentence-label) version for arXiv; idea is abstractive."
+     "reason": "Extractive (sentence-label) version for arXiv; idea is abstractive.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "Geethuzzz/arxiv-summarization-formatted-section",
-     "title": "Geethuzzz/arxiv-summarization-formatted-section",
+     "title": "arxiv summarization formatted section",
      "url": "https://huggingface.co/datasets/Geethuzzz/arxiv-summarization-formatted-section",
      "text": "",
      "license": "unknown",
@@ -1482,7 +2017,9 @@
      "link_ok": true,
      "query": "arxiv summarization",
      "label": "partly",
-     "reason": "Section-formatted arXiv summarisation copy, no card."
+     "reason": "Section-formatted arXiv summarisation copy, no card.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "paper",
@@ -1553,6 +2090,74 @@
      "query": "abstractive summarization scientific papers",
      "label": "partly",
      "reason": "Paper combining topic modelling with summarisation; partly on topic."
+    },
+    {
+     "kind": "dataset",
+     "ref": "allenai/asta-summary-citation-counts",
+     "title": "Asta AI Citation Logs",
+     "url": "https://huggingface.co/datasets/allenai/asta-summary-citation-counts",
+     "text": "Dataset Summary This dataset tracks which scientific papers are most often cited by Asta, an agentic research platform that uses retrieval-augmented generation (RAG) to answer scientific questions. Each record is a paper cited by Asta's Summarize Literature tool, ranked by the number of times the system cited that paper. Across more than 113,000 user queries, we track 4M citations to over 2M distinct papers. By making this data public, we aim to create a transparent, trackable… See the full description on the dataset page: https://huggingface.co/datasets/allenai/asta-summary-citation-counts.",
+     "license": "odc-by",
+     "popularity": 2957,
+     "year": 2025,
+     "link_ok": true,
+     "query": "citation",
+     "label": "not_relevant",
+     "reason": "Counts of which papers an agent cites; no summaries.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "Tasfiya025/Scientific_Abstract_Claim_Verification",
+     "title": "Scientific Abstract Claim Verification",
+     "url": "https://huggingface.co/datasets/Tasfiya025/Scientific_Abstract_Claim_Verification",
+     "text": "",
+     "license": "unknown",
+     "popularity": 11,
+     "year": 2025,
+     "link_ok": true,
+     "query": "scientific claim verification",
+     "label": "not_relevant",
+     "reason": "Claim verification against abstracts; no summaries.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
+    },
+    {
+     "kind": "dataset",
+     "ref": "ola13/wikipedia_citations",
+     "title": "wikipedia citations",
+     "url": "https://huggingface.co/datasets/ola13/wikipedia_citations",
+     "text": "Dataset Card for \"wikipedia_citations\" Sample usage: simple = load_dataset(\"ola13/wikipedia_citations\", split=\"train\", language=\"simple\", date=\"20230301\") More Information needed",
+     "license": "unknown",
+     "popularity": 2032,
+     "year": 2023,
+     "link_ok": true,
+     "query": "citation",
+     "label": "not_relevant",
+     "reason": "Citations extracted from Wikipedia; no summaries.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "gt-csse/false-citation-bench",
+     "title": "False Citation Bench v2",
+     "url": "https://huggingface.co/datasets/gt-csse/false-citation-bench",
+     "text": "False Citation Bench v2 False Citation Bench v2 is a document-level dataset for checking case-law citations in legal filings. It connects citation occurrences to their case, records what the filing states, and provides source-grounded annotations for citation identity, citation content, and page correctness. The collection contains 26 real federal court filings and their original PDFs. It includes both correct citations and naturally occurring citation errors; errors are not… See the full description on the dataset page: https://huggingface.co/datasets/gt-csse/false-citation-bench.",
+     "license": "unknown",
+     "popularity": 2384,
+     "year": 2026,
+     "link_ok": true,
+     "query": "citation",
+     "label": "not_relevant",
+     "reason": "Checking case-law citations in legal documents.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     }
    ]
   },
@@ -1572,7 +2177,9 @@
      "link_ok": true,
      "query": "toxic comments",
      "label": "relevant",
-     "reason": "Jigsaw toxic comment classification, the standard multi-label set (CC0)."
+     "reason": "Jigsaw toxic comment classification, the standard multi-label set (CC0).",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1586,12 +2193,14 @@
      "link_ok": true,
      "query": "toxic comments",
      "label": "partly",
-     "reason": "Toxic comments in Russian, binary."
+     "reason": "Toxic comments in Russian, binary.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "Morteza-Shahrabi-Farahani/Detecting-toxic-comments",
-     "title": "Morteza-Shahrabi-Farahani/Detecting-toxic-comments",
+     "title": "Detecting toxic comments",
      "url": "https://huggingface.co/datasets/Morteza-Shahrabi-Farahani/Detecting-toxic-comments",
      "text": "",
      "license": "mit",
@@ -1600,12 +2209,14 @@
      "link_ok": true,
      "query": "toxic comments",
      "label": "partly",
-     "reason": "Toxic comment detection set with no card."
+     "reason": "Toxic comment detection set with no card.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "dataset",
      "ref": "F1ow421/toxic-russian-comments-split",
-     "title": "F1ow421/toxic-russian-comments-split",
+     "title": "toxic russian comments split",
      "url": "https://huggingface.co/datasets/F1ow421/toxic-russian-comments-split",
      "text": "Russian Multi-Task Toxicity Dataset (Hybrid) Этот датасет представляет собой агрегированную выборку из различных источников русскоязычных комментариев, включая социальные платформы и размеченные корпуса чувствительных тем. Данные очищены от мусора (ссылок, тегов, лишних пробелов) и размечены по трем независимым классам токсичности: profanity — ненормативная лексика / нецензурные выражения. threat — прямые или косвенные угрозы. illegal — призывы к нарушению закона или обсуждение… See the full description on the dataset page: https://huggingface.co/datasets/F1ow421/toxic-russian-comments-split.",
      "license": "cc-by-4.0",
@@ -1614,7 +2225,9 @@
      "link_ok": true,
      "query": "toxic comments",
      "label": "partly",
-     "reason": "Russian multi-task toxicity data."
+     "reason": "Russian multi-task toxicity data.",
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1628,7 +2241,9 @@
      "link_ok": true,
      "query": "toxic comments",
      "label": "partly",
-     "reason": "Russian multi-label toxic comments."
+     "reason": "Russian multi-label toxic comments.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1642,7 +2257,9 @@
      "link_ok": true,
      "query": "toxic comments",
      "label": "relevant",
-     "reason": "Preprocessed Jigsaw toxic comments."
+     "reason": "Preprocessed Jigsaw toxic comments.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1656,7 +2273,9 @@
      "link_ok": true,
      "query": "hate speech",
      "label": "partly",
-     "reason": "Hate speech in Saraiki, not English."
+     "reason": "Hate speech in Saraiki, not English.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1670,7 +2289,9 @@
      "link_ok": true,
      "query": "hate speech",
      "label": "relevant",
-     "reason": "Measuring Hate Speech: large annotated English comment set."
+     "reason": "Measuring Hate Speech: large annotated English comment set.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1684,7 +2305,9 @@
      "link_ok": true,
      "query": "hate speech",
      "label": "relevant",
-     "reason": "Davidson hate speech and offensive language tweets."
+     "reason": "Davidson hate speech and offensive language tweets.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1698,7 +2321,9 @@
      "link_ok": true,
      "query": "hate speech",
      "label": "relevant",
-     "reason": "HateXplain benchmark for hate speech with rationales."
+     "reason": "HateXplain benchmark for hate speech with rationales.",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
@@ -1712,12 +2337,14 @@
      "link_ok": true,
      "query": "hate speech",
      "label": "relevant",
-     "reason": "Stormfront hate speech sentences (English)."
+     "reason": "Stormfront hate speech sentences (English).",
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
     },
     {
      "kind": "dataset",
      "ref": "SetFit/hate_speech18",
-     "title": "SetFit/hate_speech18",
+     "title": "hate speech18",
      "url": "https://huggingface.co/datasets/SetFit/hate_speech18",
      "text": "",
      "license": "unknown",
@@ -1726,7 +2353,9 @@
      "link_ok": true,
      "query": "hate speech",
      "label": "partly",
-     "reason": "Copy of hate_speech18 without a card."
+     "reason": "Copy of hate_speech18 without a card.",
+     "title_source": "repo name",
+     "text_source": "none (no card text)"
     },
     {
      "kind": "paper",
@@ -1797,6 +2426,74 @@
      "query": "toxic comment classification hate speech detection",
      "label": "partly",
      "reason": "Paper on demoting racial bias in hate speech detection."
+    },
+    {
+     "kind": "dataset",
+     "ref": "scikit-fingerprints/MoleculeNet_Tox21",
+     "title": "MoleculeNet Tox21",
+     "url": "https://huggingface.co/datasets/scikit-fingerprints/MoleculeNet_Tox21",
+     "text": "MoleculeNet Tox21 Tox21 dataset [1], part of MoleculeNet [2] benchmark. It is intended to be used through scikit-fingerprints library. The task is to predict 12 toxicity targets, including nuclear receptors and stress response pathways. All tasks are binary. Note that targets have missing values. Algorithms should be evaluated only on present labels. For training data, you may want to impute them, e.g. with zeros. Characteristic Description Tasks 12 Task type… See the full description on the dataset page: https://huggingface.co/datasets/scikit-fingerprints/MoleculeNet_Tox21.",
+     "license": "unknown",
+     "popularity": 2617,
+     "year": 2024,
+     "link_ok": true,
+     "query": "tox21",
+     "label": "not_relevant",
+     "reason": "Chemical toxicity of molecules (Tox21); not text.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "zpn/tox21_srp53",
+     "title": "tox21_srp53",
+     "url": "https://huggingface.co/datasets/zpn/tox21_srp53",
+     "text": "Dataset Card for tox21_srp53 Dataset Summary tox21_srp53 is a dataset included in MoleculeNet. It is the p53 stress-response pathway activation (SR-p53) task from Tox21. Dataset Structure Data Fields Each split contains smiles: the SMILES representation of a molecule selfies: the SELFIES representation of a molecule target: clinical trial toxicity (or absence of toxicity) Data Splits The dataset is split into an… See the full description on the dataset page: https://huggingface.co/datasets/zpn/tox21_srp53.",
+     "license": "mit",
+     "popularity": 240,
+     "year": 2022,
+     "link_ok": true,
+     "query": "tox21",
+     "label": "not_relevant",
+     "reason": "Molecule toxicity assay (Tox21 SR-p53); not text.",
+     "hard_negative": true,
+     "title_source": "card pretty_name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "Jkatzy/code-comments-small",
+     "title": "code comments small",
+     "url": "https://huggingface.co/datasets/Jkatzy/code-comments-small",
+     "text": "Comment Dataset Opening comments extracted from code datasets with CommentMiner and ML4SE-toolkit. Files are grouped as <dataset>/<language>/part-*.parquet. The Hugging Face dataset card declares one config per source dataset and one split-safe language name per language. Each row contains dataset, record_id, opening_comment, language, path, repo, extracted_at, and metadata. For Parquet exports, metadata is stored as a JSON string so every source dataset shares one stable… See the full description on the dataset page: https://huggingface.co/datasets/Jkatzy/code-comments-small.",
+     "license": "unknown",
+     "popularity": 113,
+     "year": 2026,
+     "link_ok": true,
+     "query": "code comments",
+     "label": "not_relevant",
+     "reason": "Comments extracted from source code; no toxicity labels.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
+    },
+    {
+     "kind": "dataset",
+     "ref": "SalutefaceAAC/synthetic-code-review-comments",
+     "title": "synthetic code review comments",
+     "url": "https://huggingface.co/datasets/SalutefaceAAC/synthetic-code-review-comments",
+     "text": "synthetic-code-review-comments A synthetic dataset of 1,150 realistic code review comments spanning 6 programming languages and 9 comment types. Each example pairs a code snippet with a concrete, actionable review comment, a suggested fix, and a rationale explaining the why behind the feedback. Built to support training and evaluation of: Code review automation models Code quality classifiers Developer tool assistants LLM fine-tuning for code critique Dataset… See the full description on the dataset page: https://huggingface.co/datasets/SalutefaceAAC/synthetic-code-review-comments.",
+     "license": "apache-2.0",
+     "popularity": 60,
+     "year": 2026,
+     "link_ok": true,
+     "query": "code comments",
+     "label": "not_relevant",
+     "reason": "Synthetic code review comments; no toxicity labels.",
+     "hard_negative": true,
+     "title_source": "repo name",
+     "text_source": "Hub API description"
     }
    ]
   }
