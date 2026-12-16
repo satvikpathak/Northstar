@@ -7,6 +7,7 @@ import { useDemoStatus } from "@/lib/demo";
 import { SiteNav } from "@/components/site-nav";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { ParticleEngine } from "@/features/particles/engine";
+import type Lenis from "lenis";
 import { PARTICLE_CONFIG } from "@/features/particles/config";
 import { INTRO_END, bgProgress, uiProgress } from "@/features/particles/timeline";
 import styles from "./landing.module.css";
@@ -40,6 +41,10 @@ function supportsWebGL2(): boolean {
   }
 }
 
+/** The hero stays pinned for this many viewport heights of scroll (the dock runs, the copy fades) before section 01
+ *  rises. Must match .spacer in landing.module.css. */
+const HERO_PIN = 0.6;
+
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -57,6 +62,16 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
   // The bar is invisible (opacity var(--ui) = 0) while the intro plays: keep it out of the tab order until then.
   const [navInert, setNavInert] = React.useState(false);
   const [navOnDark, setNavOnDark] = React.useState(false);
+  // The docked logo is drawn by the particle engine; over an inverted band its ink flips with the bar.
+  const inkRef = React.useRef<(() => void) | null>(null);
+  const navOnDarkRef = React.useRef(false);
+  React.useEffect(() => {
+    navOnDarkRef.current = navOnDark;
+    inkRef.current?.();
+    // Read again once the bar's colour transition has finished.
+    const id = window.setTimeout(() => inkRef.current?.(), 350);
+    return () => window.clearTimeout(id);
+  }, [navOnDark]);
 
   // Invert the bar while an inverted band passes under it (the strip behind the bar's middle line).
   React.useEffect(() => {
@@ -94,6 +109,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
     if (!root || !canvas || !wordmark || !logo) return;
 
     let engine: ParticleEngine | null = null;
+    let lenis: Lenis | null = null;
     let cancelled = false;
     let docked = false;
     let scrollLocked = false;
@@ -109,11 +125,19 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
     const lockScroll = () => {
       scrollLocked = true;
       html.style.overflow = "hidden";
+      lenis?.stop();
     };
     const unlockScroll = () => {
       if (!scrollLocked) return;
       scrollLocked = false;
       html.style.overflow = "";
+      lenis?.start();
+    };
+    // Ink of the docked logo: the bar's colour (inverted over a dark band), else the page foreground.
+    const logoLink = logo.parentElement ?? logo;
+    const inkNow = () => parseRgb(getComputedStyle(docked && navOnDarkRef.current ? logoLink : root).color);
+    inkRef.current = () => {
+      if (engine?.introDone) engine.setColor(inkNow());
     };
     const showFinal = () => {
       setNavInert(false);
@@ -138,6 +162,10 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         ticking = false;
         const y = window.scrollY;
         applyDock(docked ? y > PARTICLE_CONFIG.dock.leaveAt : y > PARTICLE_CONFIG.dock.enterAt);
+        // Progress through the pinned hero (scroll-linked): the copy and the bottom row fade with it.
+        const pin = Math.min(1, Math.max(0, y / (window.innerHeight * HERO_PIN)));
+        setVar("--pin", pin.toFixed(4));
+        root.dataset.heroOut = String(pin >= 0.99);
         // The nav underlines the section whose top has passed the middle of the screen.
         let current: string | undefined;
         if (docked)
@@ -159,10 +187,10 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       unlockScroll();
       root.dataset.instant = "true";
       applyDock(true);
-      void root.offsetHeight;
       requestAnimationFrame(() => {
         delete root.dataset.instant;
-        target.scrollIntoView({ behavior: smooth && !reducedMotion() ? "smooth" : "auto", block: "start" });
+        if (lenis) lenis.scrollTo(target, { immediate: !smooth });
+        else target.scrollIntoView({ behavior: smooth && !reducedMotion() ? "smooth" : "auto", block: "start" });
       });
       return true;
     };
@@ -181,7 +209,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
 
     // --- theme: the particle ink follows the foreground colour ----------------------------------------------------
     const themeObserver = new MutationObserver(() => {
-      if (engine?.introDone) engine.setColor(finalInk());
+      if (engine?.introDone) engine.setColor(inkNow());
     });
     themeObserver.observe(html, { attributes: true, attributeFilter: ["class"] });
 
@@ -198,6 +226,13 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
     window.addEventListener("pointerdown", skip);
 
     const reduced = reducedMotion();
+    // Smooth wheel scrolling (Lenis, duration ~1.1 s, ease-out expo); touch stays native. Not with reduced motion.
+    if (!reduced)
+      void import("lenis").then(({ default: L }) => {
+        if (cancelled) return;
+        lenis = new L({ duration: 1.1, easing: (x) => Math.min(1, 1.001 - Math.pow(2, -10 * x)), autoRaf: true });
+        if (scrollLocked) lenis.stop();
+      });
     if (reduced || !supportsWebGL2()) {
       root.dataset.mode = "static";
       showFinal();
@@ -258,6 +293,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
           },
           onDocked: (d) => {
             root.dataset.logo = d ? "on" : "off";
+            if (d) inkRef.current?.();
           },
           onLost: () => {
             // The GPU context is gone: show the real text wordmark instead of a transparent one.
@@ -282,6 +318,9 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       cancelled = true;
       engine?.destroy();
       engine = null;
+      inkRef.current = null;
+      lenis?.destroy();
+      lenis = null;
       unlockScroll();
       html.style.overflowAnchor = prevAnchor;
       themeObserver.disconnect();
@@ -311,7 +350,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
               <span>star</span>
             </h1>
             <div className={`${styles.clarity} ${styles.ui}`} inert={navInert}>
-              <div className={styles.fadeOnDock}>
+              <div className={styles.copy}>
                 <p>Autonomous academic project mentor.</p>
                 <p className={styles.support}>Refines your scope, finds datasets, plans milestones and reviews your progress against a checklist.</p>
                 {/* The one call to action. Signed-in users go to their dashboard; without the demo, to sign-up. */}
@@ -339,7 +378,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         </div>
 
         <div className={`${styles.bottomRow} ${styles.ui}`} inert={navInert}>
-          <div className={`${styles.bottomInner} ${styles.fadeOnDock}`}>
+          <div className={styles.bottomInner}>
             <p className={styles.meta}>5 agents · human approval · source on GitHub</p>
             <a href="#about" className={styles.scrollCue}>
               Scroll
@@ -360,7 +399,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         inert={navInert}
         menuExtra={<TryDemo className="inline-flex min-h-11 items-center text-base font-medium">Try the demo →</TryDemo>}
         logo={
-          <Link href="/" className={styles.logo} aria-label="Northstar, back to top" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+          <Link href="/" className={styles.logo} aria-label="Northstar, back to top" onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" })}>
             {/* The particles dock into this element: the engine measures it. */}
             <span ref={logoRef} className={styles.logoText} aria-hidden>
               <span>north</span>

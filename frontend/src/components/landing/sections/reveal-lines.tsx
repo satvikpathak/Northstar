@@ -5,7 +5,8 @@ import { MOTION, motionAllowed } from "@/lib/motion/config";
 import styles from "./sections.module.css";
 
 /**
- * A headline whose lines slide up out of their own masks when it scrolls into view. The text is server-rendered
+ * A headline whose lines slide up out of their own masks as it scrolls into view (tied to the scroll position where
+ * the browser supports scroll-driven animations, otherwise played once when it comes into view). The text is server-rendered
  * plain; after the font has loaded the lines are measured and wrapped (transforms only, so nothing moves in the
  * layout). Text already on screen is never hidden, and reduced motion leaves it alone.
  */
@@ -51,6 +52,7 @@ export function RevealLines({ as: Tag = "h2", id, className, children }: { as?: 
         const line = document.createElement("span");
         line.className = styles.line;
         line.style.transitionDelay = `${i * MOTION.lineReveal.stagger}ms`;
+        line.style.setProperty("--i", String(i));
         line.textContent = ws.join(" ");
         mask.appendChild(line);
         // Keep a space between lines so the text (and what screen readers announce) never joins two words.
@@ -61,8 +63,20 @@ export function RevealLines({ as: Tag = "h2", id, className, children }: { as?: 
 
     let io: IntersectionObserver | null = null;
     let ro: ResizeObserver | null = null;
+    // Scroll-driven browsers: the lines are tied to the scroll position (sections.module.css), so splitting is all
+    // that is needed, even for a headline already on screen (it shows the state that matches where it is).
+    const scrub = CSS.supports("animation-timeline: view()");
     document.fonts.ready.then(() => {
       if (cancelled) return;
+      if (scrub) {
+        split();
+        el.dataset.reveal = "scrub";
+        ro = new ResizeObserver(() => {
+          if (el.clientWidth !== width) split();
+        });
+        ro.observe(el);
+        return;
+      }
       const r = el.getBoundingClientRect();
       if (r.top < window.innerHeight && r.bottom > 0) return; // already on screen: leave it as it is
       split();

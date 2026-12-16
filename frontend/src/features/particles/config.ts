@@ -144,10 +144,20 @@ export const PARTICLE_CONFIG = {
     /** Scroll distance (CSS px) that triggers the dock, and the one that releases it again. */
     enterAt: 24,
     leaveAt: 8,
-    /** The crisp wordmark shrinks and slides into the logo (and back) in this many seconds, eased in and out. */
-    travel: 0.6,
-    /** Cross-fade from the shrunken wordmark to the real text logo, seconds. */
-    fadeOut: 0.25,
+    /** Each grain flies from its home in the big word to the same spot in the small logo (and back) in this many
+     *  seconds, eased in and out. Reference (post720.mp4): the word leaves at ~8.0 s and the logo is whole by ~8.37 s. */
+    travel: 0.42,
+    /** Per-grain start delay, seconds (random in this range), so the word lifts off as dust, not as one block. */
+    stagger: [0.02, 0.06] as const,
+    /** Sideways bow of each grain's path, as a fraction of its travel distance (the reference's curved sweep). */
+    bow: 0.12,
+    /** Curl-like wobble mid-flight, px at the reference width (zero at both ends). */
+    curl: 10,
+    /** Grains per device pixel of logo area; the rest fade out on the way, so the small logo keeps a grain texture
+     *  instead of a solid blot. */
+    logoDensity: 0.9,
+    /** Grain size in device px once docked (the reference logo is ~1 px grains). */
+    logoGrain: 1,
   },
 
   /**
