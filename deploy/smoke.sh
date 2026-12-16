@@ -39,7 +39,7 @@ if [ -n "$EXPECT_REV" ]; then
 fi
 
 ready="$(curl -sS --max-time 60 "$PUBLIC/api/ready")"
-[ "$(jq -r .db <<<"$ready" 2>/dev/null)" = "true" ] && ok "database reachable (/api/ready)" || bad "/api/ready: $ready"
+[ "$(jq -r .db <<<"$ready" 2>/dev/null)" = "true" ] && ok "database reachable, one query took $(jq -r .db_ms <<<"$ready") ms (/api/ready)" || bad "/api/ready: $ready"
 
 # Origin lock: the gate must be ENFORCING on the public Render URL.
 c="$(code "$API/api/auth/me")";               [ "$c" = 403 ] && ok "API origin without secret -> 403" || bad "API origin without secret -> $c (gate not enforcing)"
