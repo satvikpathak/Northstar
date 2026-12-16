@@ -3,6 +3,9 @@ the cohort (faculty) and the latest offline evaluation results.
 
 The GET endpoints here never write to the database. Vectors that are missing or stale are computed in memory
 for the response and stored by a background task afterwards.
+
+Called by: the frontend (lib/ml.ts: novelty card, similar projects, Evaluation page) through app.main.
+Calls: app.ml (novelty, similar, service, refresh, settings, warmup).
 """
 
 from __future__ import annotations

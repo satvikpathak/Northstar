@@ -1,4 +1,9 @@
-"""Database-facing ML services: item texts, rescoring a project's candidates, reading score breakdowns."""
+"""Database-facing ML services: item texts, rescoring a project's candidates, reading score breakdowns.
+
+Called by: app.api.datasets (fit scores), app.agents.tools.library, app.ml.refresh, app.ml.novelty,
+    app.ml.similar, app.api.insights.
+Calls: app.ml.rerank (rank), app.ml.encoder, app.ml.store, app.ml.runner, app.models.
+"""
 
 from __future__ import annotations
 
@@ -167,6 +172,7 @@ def score_fingerprint(
     """Hash of every input of a project's scores. BM25 is normalised over the candidate set, so the set itself
     (ids and texts of all candidates) is part of it, not just the candidate's own text."""
     settings = get_ml_settings()
+    # Changing a weight, the rescale range or any text changes this hash, and a new hash triggers a rescore.
     payload = {
         "model": model,
         "weights": [settings.w_semantic, settings.w_lexical, settings.w_prior],

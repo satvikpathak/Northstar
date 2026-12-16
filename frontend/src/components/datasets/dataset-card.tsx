@@ -1,5 +1,7 @@
 "use client";
 
+/** One dataset candidate: source, link check, ML fit score with its breakdown, and status actions. */
+
 import { BadgeCheck, CircleHelp, CircleX, ExternalLink, Scale, HardDrive, Layers, RotateCcw, Star, Trash2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";

@@ -1,3 +1,5 @@
+/** Next middleware: origin lock and a per-request CSP nonce for every page (details below). */
+
 import { NextResponse, type NextRequest } from "next/server";
 import { API_URL } from "@/lib/config";
 import { apiOriginFor, newNonce, pageCsp } from "@/lib/csp";

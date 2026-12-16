@@ -1,5 +1,7 @@
 "use client";
 
+/** Faculty bar chart: how many projects are in each health state. */
+
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { HEALTH_COLORS, healthLabel } from "@/components/health";
 import type { Health } from "@/lib/types";

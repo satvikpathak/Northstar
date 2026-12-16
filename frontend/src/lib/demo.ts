@@ -1,5 +1,7 @@
 "use client";
 
+/** Demo hooks: whether the API has seeded demo accounts, or runs the scripted test model. */
+
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/config";

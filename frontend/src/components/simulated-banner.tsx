@@ -1,5 +1,7 @@
 "use client";
 
+/** Banner on every page while the API runs the scripted test model instead of Claude. */
+
 import { useSimulatedModel } from "@/lib/demo";
 
 /** One quiet line, on every page, while the API runs the scripted test model. Production refuses that model, so

@@ -1,5 +1,7 @@
 "use client";
 
+/** Side drawer with the live trace of an agent run started by useRunAgent. */
+
 import Link from "next/link";
 import { ExternalLink, Square } from "lucide-react";
 import { AgentAvatar } from "@/components/agent-badge";

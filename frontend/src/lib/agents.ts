@@ -1,3 +1,5 @@
+/** Agent registry for the UI: name, icon and colours of each agent, and their display order. */
+
 import { Bot, CalendarRange, ClipboardCheck, Database, Target, type LucideIcon } from "lucide-react";
 
 export interface AgentMeta {

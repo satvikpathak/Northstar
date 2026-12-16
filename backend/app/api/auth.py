@@ -1,4 +1,8 @@
-"""Registration, login and the current user."""
+"""Registration, login and the current user.
+
+Called by: the frontend login and register forms (lib/auth.tsx) through app.main.
+Calls: app.auth (hashing, tokens), app.services.rate_limit, app.models.
+"""
 
 import hmac
 from functools import lru_cache

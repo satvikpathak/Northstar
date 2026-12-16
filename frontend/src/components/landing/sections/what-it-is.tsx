@@ -1,3 +1,5 @@
+/** Landing section: what ProjectPilot is, in a few lines. */
+
 import { SectionFrame, type SectionProps } from "./section-frame";
 import styles from "./sections.module.css";
 

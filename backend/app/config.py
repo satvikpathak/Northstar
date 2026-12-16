@@ -1,4 +1,22 @@
-"""Settings from environment variables (see .env.example)."""
+"""Settings from environment variables (see .env.example): the one place for the app's tunables.
+
+Every field below can be overridden with its upper-case name as an environment variable (or in backend/.env),
+for example ``AGENT_MAX_TOKENS=4000`` or ``ML_EVIDENCE_TOP_K=5``; restart the API afterwards. Editing a
+default here with ``uvicorn --reload`` running reloads by itself.
+
+Tuning map: the knobs that are NOT in this file
+- Each agent's prompt, model, effort, tools and max steps: ``app/agents/seeds/agents.yaml``. It is copied
+  into the database (missing agents on every start), so on a running app change them on Admin > Agents (or
+  edit the YAML, then "Reset to default").
+- Models the Admin page may choose, and their prices: ``app/agents/pricing.py`` (``PRICES``).
+- The trained models' weights, labels, default threshold and temperature:
+  ``training/artifacts/<model>/head.json`` (override the thresholds here: ``trained_models_threshold_*``).
+- The weekly check-in prompt: ``app/services/checkin.py`` (``NUDGE_SYSTEM_PROMPT``).
+- Frontend limits that must match these values: ``frontend/src/lib/limits.ts``.
+
+Called by: nearly every module, through get_settings() (app.ml code through app.ml.settings).
+Calls: nothing in the app: reads environment variables and backend/.env.
+"""
 
 import os
 from collections.abc import Mapping
@@ -12,6 +30,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # ---- App, auth and uploads ----
     app_name: str = "ProjectPilot"
     environment: str = "development"  # development | production | test
     database_url: str = "sqlite:///./data/projectpilot.db"
@@ -19,14 +38,21 @@ class Settings(BaseSettings):
     jwt_expiry_hours: int = 72
     cors_origins: str = "http://localhost:3000"
     upload_dir: str = "./data/uploads"
-    max_upload_mb: int = 20
+    max_upload_mb: int = 20  # largest PDF upload (413 above); frontend MAX_UPLOAD_MB must match
+    max_text_chars: int = 200_000  # longest pasted text submission (422 above)
+    pdf_max_pages: int = 300  # pages read from an uploaded PDF
+    pdf_max_chars: int = 200_000  # characters kept from an uploaded PDF (roughly 50k tokens)
     faculty_invite_code: str = "faculty-demo"  # required to self-register as faculty
 
-    anthropic_api_key: str | None = None
+    # ---- Claude and external API keys ----
+    anthropic_api_key: str | None = None  # the Claude key; only the server ever sees it
+    # Default model of a new AgentConfig row (models.py) and of the check-in when the mentor row is missing;
+    # the seeded agents set their own model in agents.yaml / the Admin page.
     default_model: str = "claude-opus-5-5"
     github_token: str | None = None  # optional, raises GitHub API rate limits
     hf_token: str | None = None  # optional, Hugging Face Hub search works without it
 
+    # ---- Spend caps (Claude agents) ----
     # Cost and abuse guard (0 or less turns a cap off); exceeding one returns 429 before a run starts.
     max_daily_cost_usd_per_project: float = 5.0  # model spend per project per UTC day
     max_runs_per_hour_per_user: int = 30  # agent runs a user may start in any rolling hour
@@ -40,6 +66,18 @@ class Settings(BaseSettings):
     # with a clear error (stop_reason max_tokens) instead of running a half-written tool call.
     agent_max_tokens: int = 16000
 
+    # ---- Agent loop (app/agents/runtime.py, app/api/agents_routes.py) ----
+    agent_history_turns: int = 12  # earlier chat messages sent back to the model with each new message
+    agent_max_delegation_depth: int = 2  # mentor (0) -> specialist (1) -> specialist (2), never deeper
+    agent_tool_result_chars: int = 30000  # characters of one tool result the model sees (the rest is cut)
+    agent_trace_output_chars: int = 20000  # characters of one tool result kept in the trace and SSE stream
+    agent_thinking_display: str = "summarized"  # how adaptive thinking comes back: summarized | omitted
+    chat_max_chars: int = 8000  # longest chat message or agent task a user may send (422 above)
+    sse_ping_seconds: int = 15  # keep-alive ping on agent streams, so proxies do not close an idle stream
+    nudge_max_tokens: int = 4000  # output cap of the weekly check-in message
+    planner_buffer_pct: float = 15.0  # contingency added to every task when the planner gives none
+
+    # ---- Production edge ----
     # Production edge (docs/DEPLOYMENT.md). EDGE_SECRET: the Cloudflare Worker sends it on every request; with
     # it set, requests without it are refused (only GET /api/health is exempt). CRON_SECRET: bearer for
     # /api/cron/*.
@@ -50,6 +88,7 @@ class Settings(BaseSettings):
     # Startup closes 'running' runs only if older than this (0 = all); production: above the request timeout
     interrupted_run_grace_s: int = 0
 
+    # ---- Database and rate limits ----
     # Database pool. Small on purpose: max instances x (size + overflow) must stay far under the pooler limit,
     # and connections are recycled before Neon drops idle ones (its compute suspends after 5 idle minutes).
     db_pool_size: int = 5  # 0 = no pool: every connection closes when its request ends
@@ -67,9 +106,21 @@ class Settings(BaseSettings):
     register_rate_limit_ip_day: int = 20  # ... and per UTC day
     agent_run_rate_limit_ip: int = 20  # agent runs started per client IP per hour, across all accounts
 
+    # ---- Weekly check-in (app/services/checkin.py: assess_health). Health: behind / at risk / on track ----
     checkin_cron: str = "0 9 * * MON"  # weekly autonomous check-in
     scheduler_enabled: bool = True
     seed_demo: bool = True
+    checkin_gap_behind_pct: int = 30  # behind: work done trails time elapsed by this many percentage points
+    checkin_gap_at_risk_pct: int = 15  # at risk: ... by this many points
+    checkin_overdue_behind_count: int = 2  # behind: this many milestones overdue
+    checkin_critical_overdue_days: int = 7  # behind: a critical-path milestone overdue longer than this
+    checkin_score_behind: int = 40  # behind: the latest review scored below this
+    checkin_score_at_risk: int = 60  # at risk: the latest review scored below this
+    checkin_due_soon_days: int = 7  # at risk: a milestone due within this many days has not started
+    checkin_no_commit_age_days: int = 7  # at risk: no commits in the window once the project is this old
+    checkin_no_plan_elapsed_pct: int = 25  # at risk: no milestone plan once this share of the time has gone
+    checkin_final_days: int = 14  # at risk: this many days or fewer to the deadline ...
+    checkin_final_done_pct: int = 75  # ... with less than this share of the planned work done
 
     # ---- Local ML layer (backend/app/ml). Every retrieval and ranking parameter lives here, once. ----
     # Each field is read when the ML code runs (through app.ml.settings), never copied at import time.
@@ -121,6 +172,17 @@ class Settings(BaseSettings):
     ml_evidence_w_semantic: float = Field(
         0.70, description="Passage score = this x cosine + (1 - this) x BM25 (max-normalised)"
     )
+    ml_evidence_max_top_k: int = Field(
+        8, description="Most passages find_evidence returns, whatever top_k the agent asks for"
+    )
+    ml_evidence_max_chunk_chars: int = Field(
+        2400, description="Characters of one passage shown to the agent (the rest is cut)"
+    )
+    # BM25 settings are not part of the score fingerprint either (see the note above ml_downloads_scale).
+    ml_bm25_k1: float = Field(
+        1.5, description="BM25 term-frequency saturation (higher: repeated words count longer)"
+    )
+    ml_bm25_b: float = Field(0.75, description="BM25 document-length normalisation (0 = none, 1 = full)")
 
     # Hybrid reranker for datasets and papers: fit = w_semantic*semantic + w_lexical*BM25 + w_prior*prior.
     # The defaults are the best point of the in-sample weight sweep on the gold set (so that score is
@@ -133,6 +195,15 @@ class Settings(BaseSettings):
     )
     ml_sim_floor: float = Field(0.40, description="Cosine at or below this counts as 0 similarity")
     ml_sim_ceil: float = Field(0.85, description="Cosine at or above this counts as full similarity")
+    # Not part of the score fingerprint (app/ml/service.py), unlike the weights above: after changing the BM25
+    # or prior settings, saved fit scores update only when a project's texts or weights change.
+    ml_downloads_scale: int = Field(
+        1_000_000, description="Dataset downloads that earn full popularity in the prior (log scale)"
+    )
+    ml_citations_scale: int = Field(
+        10_000, description="Paper citations that earn full popularity in the prior (log scale)"
+    )
+    ml_recency_years: int = Field(15, description="Age in years at which a paper gets no recency credit")
 
     # Novelty: closeness = mean(best similarity, mean of the top-k similarities) to saved related work.
     # Calibrated within field (evals/results/novelty.json): low_at is the cut between same-task and
@@ -162,6 +233,17 @@ class Settings(BaseSettings):
     ml_prior_in_checklist: bool = Field(
         True, description="Show the prior to the reviewer agent (off: measure the LLM without the hint)"
     )
+
+    # ---- Our trained models (app/trained_models). Weights, labels, default threshold and temperature are in
+    # training/artifacts/<model>/head.json. ----
+    # Folder with research_area/ and task_types/ (empty: /opt/trained, then training/artifacts in a checkout)
+    trained_models_dir: str | None = None
+    trained_models_embed_cache_dir: str | None = None  # fastembed cache, used only without the shared encoder
+    trained_models_top_k: int = 5  # labels returned per model when the caller gives no top_k
+    trained_models_max_chars: int = 8000  # text cut before encoding (the encoder reads 512 tokens anyway)
+    # Decision thresholds; empty = the value chosen on validation and saved in head.json (0.825 and 0.4 today)
+    trained_models_threshold_research_area: float | None = None
+    trained_models_threshold_task_types: float | None = None
 
     @property
     def is_production(self) -> bool:

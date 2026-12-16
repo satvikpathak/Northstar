@@ -1,5 +1,7 @@
 "use client";
 
+/** Labels a trained model predicts for the project text (useTrainedPrediction); hidden if unavailable. */
+
 import { Brain } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

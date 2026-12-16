@@ -1,5 +1,7 @@
 "use client";
 
+/** New project dialog: checks the form, creates the project (api.projects.create) and opens it. */
+
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +16,7 @@ import { api } from "@/lib/api";
 import { qk, useChecklists } from "@/lib/queries";
 import type { ProjectInput } from "@/lib/types";
 import { addDays, startOfToday, toISODate } from "@/lib/utils";
+import { GITHUB_REPO_PATTERN, IDEA_MIN_CHARS } from "@/lib/limits";
 import { startRouteProgress } from "@/lib/route-progress";
 
 const initial = () => ({
@@ -52,10 +55,10 @@ export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
 
   const errors = {
     title: !form.title.trim() ? "Give your project a working title" : null,
-    idea: form.idea.trim().length < 20 ? "Describe the idea in at least a sentence or two" : null,
+    idea: form.idea.trim().length < IDEA_MIN_CHARS ? "Describe the idea in at least a sentence or two" : null,
     deadline: form.deadline <= form.start_date ? "Deadline must be after the start date" : null,
     github_url:
-      form.github_url && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(form.github_url.trim())
+      form.github_url && !GITHUB_REPO_PATTERN.test(form.github_url.trim())
         ? "Use a link like https://github.com/team/repo"
         : null,
   };

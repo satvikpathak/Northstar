@@ -1,5 +1,7 @@
 "use client";
 
+/** Dashboard: the user's projects with health and next milestone (useProjects), and the New project dialog. */
+
 import * as React from "react";
 import Link from "next/link";
 import { Bell, CalendarClock, Flag, FolderPlus, Plus } from "lucide-react";

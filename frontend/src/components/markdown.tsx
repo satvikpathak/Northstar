@@ -1,3 +1,5 @@
+/** Safe markdown renderer for agent output (react-markdown with GFM, invisible characters stripped). */
+
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { stripInvisible } from "@/lib/text";

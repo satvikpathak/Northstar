@@ -2,7 +2,21 @@
 # (GET /api/public/agents).
 # Inserted on first start (ensure_agent_configs) and restored by
 # POST /api/admin/agents/{key}/reset. Edits made on the Admin page live in the database, not here.
+#
+# Editing this file does not change an existing database: press Admin > Agents > Reset to default (or start
+# with a fresh database). On every start, missing agents are inserted, and a row still holding an old default
+# listed in previous_defaults.yaml gets the new prompt and tools (upgrade_agent_defaults).
+#
+# Fields of each agent:
+#   name / tagline / does / description  - display text (Admin page, landing page, run traces)
+#   model      - one of app/agents/pricing.py ALLOWED_MODELS (the keys of PRICES)
+#   effort     - one of app/agents/seed.py EFFORTS: low | medium | high | xhigh | max (output_config.effort)
+#   max_steps  - model turns allowed in one run (the Admin page allows 1-50); a run still calling tools on its last turn ends as step_limit
+#   tools      - tool names registered in app/agents/tools/*.py (listed on Admin > Agents)
+#   system_prompt - the agent's instructions; sent with prompt caching on every turn
+# Other tunables (history length, delegation depth, tool-result sizes) are agent_* fields in app/config.py.
 
+# Mentor prompt sections: intro, "How to work", "Rules".
 mentor:
   name: Mentor
   tagline: talks with your team, reads the project and delegates the work
@@ -45,6 +59,7 @@ mentor:
       step. Explain jargon briefly.
     - You are a mentor, not a ghost-writer: help the team think and decide; do not write their report.
 
+# Scope Refiner prompt sections: intro, Inputs, "Process" (numbered steps), "Rules".
 scope:
   name: Scope Refiner
   tagline: turns a rough idea into a SMART scope
@@ -88,6 +103,7 @@ scope:
     - Never invent papers, datasets or citations; refer only to what a tool returned.
     - Prefer narrowing over expanding. A finished smaller project beats an unfinished ambitious one.
 
+# Dataset Scout prompt sections: intro, "Process" (numbered steps), "Rules".
 datasets:
   name: Dataset Scout
   tagline: finds real datasets and papers, checks every link
@@ -130,6 +146,7 @@ datasets:
     - Flag non-commercial, research-only and gated datasets clearly.
     - If nothing suitable exists, say so and suggest how the team could collect or label a small dataset.
 
+# Milestone Planner prompt sections: intro, "Process" (numbered steps), "Rules".
 planner:
   name: Milestone Planner
   tagline: fits milestones to the real deadline
@@ -167,6 +184,7 @@ planner:
     - Propose, don't impose: milestones change only when the team accepts the proposal.
     - Use only checklist item ids that get_checklist returned.
 
+# Progress Reviewer prompt sections: intro, context blocks, "Process" (numbered steps), "Rules".
 reviewer:
   name: Progress Reviewer
   tagline: scores submissions against the checklist

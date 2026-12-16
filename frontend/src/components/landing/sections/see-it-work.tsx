@@ -1,5 +1,7 @@
 "use client";
 
+/** Landing section: a draggable 3D ring of app screenshots; each one opens that page in the demo. */
+
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

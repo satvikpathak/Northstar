@@ -1,5 +1,7 @@
 "use client";
 
+/** How it works cards: one flip card per agent, from GET /api/public/agents (usePublicAgents). */
+
 import { usePublicAgents } from "@/lib/public";
 import { CubeCard } from "./cube-card";
 import styles from "./sections.module.css";

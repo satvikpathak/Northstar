@@ -1,6 +1,7 @@
 """Autonomous check-in: deterministic progress facts and health rules, then a short nudge for the team.
 
-Health rules (first match wins; every matching reason is recorded):
+Health rules (first match wins; every matching reason is recorded). The numbers are the defaults of the
+checkin_* settings in app/config.py:
 
 behind
   - the deadline has passed and the project is not completed
@@ -19,6 +20,11 @@ on_track
   - none of the above
 
 The nudge text comes from the mentor model when an API key is configured, otherwise from a template.
+
+Called by: app.services.scheduler (weekly cron, and POST /api/cron/checkin via app.api.ops),
+    app.api.agents_routes (manual check-in).
+Calls: app.agents.llm (the nudge message), app.agents.tools.github (commit count), app.services.spend_ledger,
+    app.config (checkin_* rules).
 """
 
 from __future__ import annotations
@@ -46,6 +52,9 @@ log = logging.getLogger(__name__)
 
 CommitCounter = Callable[[str, datetime], Awaitable[int]]
 
+# ---- PROMPT ---------------------------------------------------------------------------------------------
+# The check-in message prompt. It lives here (not in agents.yaml) so a one-line edit reloads by itself under
+# uvicorn --reload. The facts it is given come from gather_facts and assess_health below.
 NUDGE_SYSTEM_PROMPT = (
     "You write the weekly check-in message that ProjectPilot shows on a student team's dashboard. "
     "Write 2-4 sentences in plain, warm, direct English: name the health status, the single most important "
@@ -129,7 +138,10 @@ async def gather_facts(
     open_ms = [m for m in milestones if m.status != "done"]
     overdue = [brief(m) for m in open_ms if m.due_date < today]
     due_soon = [
-        brief(m) for m in open_ms if today <= m.due_date <= today + timedelta(days=7) and m.status == "todo"
+        brief(m)
+        for m in open_ms
+        if today <= m.due_date <= today + timedelta(days=get_settings().checkin_due_soon_days)
+        and m.status == "todo"
     ]
     upcoming = [m for m in open_ms if m.due_date >= today]
 
@@ -172,7 +184,9 @@ async def gather_facts(
 
 
 def assess_health(facts: CheckinFacts) -> HealthAssessment:
-    """Apply the explicit rules in the module docstring. Pure function."""
+    """Apply the explicit rules in the module docstring. Pure function of the facts and the checkin_* settings
+    in app/config.py (the numbers in the docstring are their defaults)."""
+    s = get_settings()
     behind: list[str] = []
     at_risk: list[str] = []
     has_plan = facts.milestones_total > 0
@@ -180,36 +194,43 @@ def assess_health(facts: CheckinFacts) -> HealthAssessment:
 
     if facts.days_to_deadline < 0 and not facts.project_completed:
         behind.append(f"The deadline passed {-facts.days_to_deadline} days ago.")
-    if len(facts.overdue) >= 2:
+    if len(facts.overdue) >= s.checkin_overdue_behind_count:
         behind.append(f"{len(facts.overdue)} milestones are overdue.")
     for m in facts.overdue:
-        if m["on_critical_path"] and m["days_overdue"] > 7:
+        if m["on_critical_path"] and m["days_overdue"] > s.checkin_critical_overdue_days:
             behind.append(f"Critical-path milestone {m['key']} is {m['days_overdue']} days overdue.")
-    if gap >= 30:
+    if gap >= s.checkin_gap_behind_pct:
         behind.append(
             f"Work done ({facts.effort_done_pct}%) trails time elapsed ({facts.timeline_elapsed_pct}%)."
         )
-    if facts.last_review_score is not None and facts.last_review_score < 40:
+    if facts.last_review_score is not None and facts.last_review_score < s.checkin_score_behind:
         behind.append(f"The latest review scored {facts.last_review_score:.0f}/100.")
 
-    if facts.overdue and len(facts.overdue) < 2:
+    if facts.overdue and len(facts.overdue) < s.checkin_overdue_behind_count:
         m = facts.overdue[0]
         at_risk.append(f"Milestone {m['key']} ({m['title']}) is {m['days_overdue']} days overdue.")
     for m in facts.due_soon_not_started:
         at_risk.append(f"Milestone {m['key']} is due {m['due_date']} and has not started.")
-    if 15 <= gap < 30:
+    if s.checkin_gap_at_risk_pct <= gap < s.checkin_gap_behind_pct:
         at_risk.append(
             f"Work done ({facts.effort_done_pct}%) trails time elapsed ({facts.timeline_elapsed_pct}%)."
         )
-    if facts.commits_in_window == 0 and facts.project_age_days >= 7:
+    if facts.commits_in_window == 0 and facts.project_age_days >= s.checkin_no_commit_age_days:
         at_risk.append(f"No commits since {facts.since[:10]}.")
-    if facts.last_review_score is not None and 40 <= facts.last_review_score < 60:
+    if (
+        facts.last_review_score is not None
+        and s.checkin_score_behind <= facts.last_review_score < s.checkin_score_at_risk
+    ):
         at_risk.append(f"The latest review scored {facts.last_review_score:.0f}/100.")
-    if not has_plan and facts.timeline_elapsed_pct >= 25:
+    if not has_plan and facts.timeline_elapsed_pct >= s.checkin_no_plan_elapsed_pct:
         at_risk.append(
             f"{facts.timeline_elapsed_pct}% of the time has gone and there is no milestone plan yet."
         )
-    if has_plan and 0 <= facts.days_to_deadline <= 14 and facts.effort_done_pct < 75:
+    if (
+        has_plan
+        and 0 <= facts.days_to_deadline <= s.checkin_final_days
+        and facts.effort_done_pct < s.checkin_final_done_pct
+    ):
         at_risk.append(
             f"{facts.days_to_deadline} days left with {facts.effort_done_pct}% of the planned work done."
         )
@@ -282,7 +303,7 @@ async def llm_message(
     cost = 0.0
     request = {
         "model": model,
-        "max_tokens": NUDGE_MAX_TOKENS,
+        "max_tokens": get_settings().nudge_max_tokens,
         # ~100 tokens (characters / 4): below the 512-token minimum cacheable prefix, so this marker is a
         # no-op today. Kept so the prompt caches if it grows; not padded to reach the minimum.
         "system": [{"type": "text", "text": NUDGE_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
@@ -335,9 +356,6 @@ async def llm_message(
         run.finished_at = utcnow()
         session.add(run)
         session.commit()
-
-
-NUDGE_MAX_TOKENS = 4000
 
 
 async def run_checkin(

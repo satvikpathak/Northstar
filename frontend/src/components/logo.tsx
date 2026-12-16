@@ -1,3 +1,5 @@
+/** The wordmark and the Logo link used in the top bar and on the auth pages. */
+
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 

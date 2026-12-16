@@ -1,3 +1,5 @@
+/** REST client for the backend: request() with auth, wake-up retries and errors, stream() for SSE, and api.*. */
+
 import { API_BASE, MOCK } from "./config";
 import { emitUnauthorized, getToken } from "./token";
 import { readAgentEvents } from "./sse";

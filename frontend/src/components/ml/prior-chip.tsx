@@ -1,5 +1,7 @@
 "use client";
 
+/** Chip with the local pre-classifier's prior for one checklist item on a review report. */
+
 import { Cpu } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/tooltip";
