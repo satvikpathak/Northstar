@@ -195,16 +195,15 @@ export default function AdminChecklistsPage() {
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [base, setBase] = React.useState<Draft | null>(null);
   const [showErrors, setShowErrors] = React.useState(false);
-  const draftRef = React.useRef<Draft | null>(null);
-  React.useEffect(() => {
-    draftRef.current = draft;
-  }, [draft]);
+  // Each opened draft gets a session number, so a save that returns late only touches the draft it came from.
+  const sessionRef = React.useRef(0);
 
   const list = React.useMemo(() => checklists.data ?? [], [checklists.data]);
   const dirty = !!draft && !!base && !sameDraft(draft, base);
 
   const open = React.useCallback((target: Checklist | "new") => {
     const d = target === "new" ? blankDraft() : fromChecklist(target);
+    sessionRef.current += 1;
     setSelected(target === "new" ? "new" : target.id);
     setDraft(d);
     setBase(d);
@@ -231,7 +230,7 @@ export default function AdminChecklistsPage() {
   }
 
   const save = useMutation({
-    mutationFn: (d: Draft) => (d.id === null ? api.checklists.create(toInput(d)) : api.checklists.update(d.id, toInput(d))),
+    mutationFn: ({ draft: d }: { draft: Draft; session: number }) => (d.id === null ? api.checklists.create(toInput(d)) : api.checklists.update(d.id, toInput(d))),
     onSuccess: (saved, submitted) => {
       qc.invalidateQueries({ queryKey: qk.checklists });
       qc.setQueryData<Checklist[]>(qk.checklists, (prev) => {
@@ -240,12 +239,10 @@ export default function AdminChecklistsPage() {
       });
       const d = fromChecklist(saved);
       // Only touch the editor if the user is still on the checklist that was saved.
-      const cur = draftRef.current;
-      const stillHere = cur === submitted || (cur !== null && cur.id === submitted.id);
-      if (stillHere) {
+      if (sessionRef.current === submitted.session) {
         setSelected(saved.id);
         // Keep edits made while the request was in flight (but adopt the new id so the next save updates).
-        setDraft((c) => (c === submitted || !c ? d : { ...c, id: saved.id }));
+        setDraft((c) => (c === submitted.draft || !c ? d : { ...c, id: saved.id }));
         setBase(d);
         setShowErrors(false);
       }
@@ -264,6 +261,7 @@ export default function AdminChecklistsPage() {
       if (rest.length) open(rest[0]);
       else {
         setSelected(null);
+        sessionRef.current += 1;
         setDraft(null);
         setBase(null);
       }
@@ -307,7 +305,7 @@ export default function AdminChecklistsPage() {
       toast.error("Fix the highlighted fields first");
       return;
     }
-    save.mutate(draft);
+    save.mutate({ draft, session: sessionRef.current });
   }
 
   return (
