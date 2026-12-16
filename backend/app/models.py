@@ -6,12 +6,34 @@ from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import JSON, Column, Text
+from sqlalchemy import JSON, Column, DateTime, Text
+from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
 
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+class UTCDateTime(TypeDecorator):
+    """A timestamp stored as naive UTC and always loaded as timezone-aware UTC.
+
+    SQLite keeps no offset, so without this a reloaded row would serialise as a naive time that browsers read
+    as local time. Values are normalised to UTC on the way in, so Postgres and SQLite store the same thing.
+    """
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Any) -> datetime | None:
+        if value is not None and value.tzinfo is not None:
+            value = value.astimezone(UTC).replace(tzinfo=None)
+        return value
+
+    def process_result_value(self, value: datetime | None, dialect: Any) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value
 
 
 class Role(StrEnum):
@@ -41,7 +63,7 @@ class User(SQLModel, table=True):
     name: str
     role: Role = Role.student
     password_hash: str
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class Project(SQLModel, table=True):
@@ -59,9 +81,9 @@ class Project(SQLModel, table=True):
     checklist_id: int | None = Field(default=None, foreign_key="checklist.id")
     status: ProjectStatus = ProjectStatus.ideation
     health: Health = Health.unknown
-    last_checkin_at: datetime | None = None
-    created_at: datetime = Field(default_factory=utcnow)
-    updated_at: datetime = Field(default_factory=utcnow)
+    last_checkin_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+    updated_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class ProjectMember(SQLModel, table=True):
@@ -86,7 +108,7 @@ class ScopeVersion(SQLModel, table=True):
     feasibility_notes: str = Field(default="", sa_column=Column(Text))
     accepted: bool = False
     created_by: str = "agent"  # agent | user
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class DatasetCandidate(SQLModel, table=True):
@@ -102,9 +124,9 @@ class DatasetCandidate(SQLModel, table=True):
     fit_score: int = 0  # 0-100
     rationale: str = Field(default="", sa_column=Column(Text))
     link_ok: bool | None = None
-    verified_at: datetime | None = None
+    verified_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
     status: str = "suggested"  # suggested | shortlisted | rejected
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class Paper(SQLModel, table=True):
@@ -118,7 +140,7 @@ class Paper(SQLModel, table=True):
     cited_by: int | None = None
     summary: str = Field(default="", sa_column=Column(Text))
     relevance: str = Field(default="", sa_column=Column(Text))
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class Milestone(SQLModel, table=True):
@@ -136,7 +158,7 @@ class Milestone(SQLModel, table=True):
     slack_days: int = 0
     checklist_item_ids: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     status: str = "todo"  # todo | in_progress | done
-    completed_at: datetime | None = None
+    completed_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
 
 
 class Checklist(SQLModel, table=True):
@@ -149,7 +171,7 @@ class Checklist(SQLModel, table=True):
     is_default: bool = False
     # True once edited through the API: the YAML seeder then leaves this checklist alone.
     customized: bool = False
-    updated_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class Submission(SQLModel, table=True):
@@ -163,7 +185,7 @@ class Submission(SQLModel, table=True):
     url: str | None = None
     text: str = Field(default="", sa_column=Column(Text))  # pasted text or extracted PDF text
     created_by: int | None = Field(default=None, foreign_key="user.id")
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class Review(SQLModel, table=True):
@@ -181,7 +203,7 @@ class Review(SQLModel, table=True):
     next_actions: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     schedule_status: Health = Health.unknown
     status: str = "running"  # running | done | failed
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class Proposal(SQLModel, table=True):
@@ -195,8 +217,8 @@ class Proposal(SQLModel, table=True):
     payload: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     status: str = "draft"  # draft | accepted | rejected
     decided_by: int | None = Field(default=None, foreign_key="user.id")
-    decided_at: datetime | None = None
-    created_at: datetime = Field(default_factory=utcnow)
+    decided_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class AgentConfig(SQLModel, table=True):
@@ -209,7 +231,7 @@ class AgentConfig(SQLModel, table=True):
     tools: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     max_steps: int = 12
     enabled: bool = True
-    updated_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class AgentRun(SQLModel, table=True):
@@ -228,8 +250,8 @@ class AgentRun(SQLModel, table=True):
     cache_write_tokens: int = 0
     cost_usd: float = 0.0
     error: str | None = None
-    started_at: datetime = Field(default_factory=utcnow)
-    finished_at: datetime | None = None
+    started_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+    finished_at: datetime | None = Field(default=None, sa_type=UTCDateTime)
 
 
 class AgentStep(SQLModel, table=True):
@@ -240,7 +262,7 @@ class AgentStep(SQLModel, table=True):
     tool: str | None = None
     payload: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     latency_ms: int | None = None
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class ChatMessage(SQLModel, table=True):
@@ -250,7 +272,7 @@ class ChatMessage(SQLModel, table=True):
     content: str = Field(sa_column=Column(Text))
     agent: str | None = None
     run_id: int | None = Field(default=None, foreign_key="agentrun.id")
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
 class Nudge(SQLModel, table=True):
@@ -262,4 +284,4 @@ class Nudge(SQLModel, table=True):
     body: str = Field(default="", sa_column=Column(Text))
     data: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     read: bool = False
-    created_at: datetime = Field(default_factory=utcnow)
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
