@@ -1,7 +1,8 @@
 # training - how the two trained models are made
 
 Model A `research_area` (arXiv abstracts -> arXiv categories) and Model B `task_types` (Hugging Face dataset cards ->
-task categories). Both are an MLP head (`model.py`) on frozen BAAI/bge-small-en-v1.5 embeddings. Hyperparameters:
+task categories). Both are wide & deep (`model.py`): an MLP on frozen BAAI/bge-small-en-v1.5 embeddings plus a linear layer on TF-IDF
+word features, trained jointly. Hyperparameters:
 `configs/research_area.json`, `configs/task_types.json` (override with `--set key=value`). Image: `docker build -t projectpilot-train:dev -f training/Dockerfile training`.
 
 ## Reproduce (commands from each script's docstring; run from the repository root)

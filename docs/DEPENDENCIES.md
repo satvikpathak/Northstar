@@ -13,7 +13,7 @@ Provider terms and limits were read from the providers' own pages on 16 Dec 2026
 | Claude Sonnet 5.5 / Haiku 5.5 | Anthropic Messages API (hosted) | Optional per-agent choice on the Admin page (cheaper) | Same as above | same |
 | BAAI/bge-small-en-v1.5 (33M parameters, 384-dim) | Locally, on CPU, inside the API process (ONNX Runtime via fastembed) | Embeddings for the hybrid reranker, novelty score, similar-project detection, evidence retrieval and the checklist pre-classifier | MIT (model card tag `license:mit`) | https://huggingface.co/BAAI/bge-small-en-v1.5 |
 | Qdrant/bge-small-en-v1.5-onnx-Q | Same file set, downloaded by fastembed | ONNX export of the model above that fastembed loads | MIT (model card tag `license:mit`) | https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q |
-| Research-area classifier (ours) | Locally, numpy forward pass of an MLP head on bge-small embeddings | Predicts the arXiv research area of a project (`classify_project`, Scope page) | Our own work; trained on CC0 arXiv metadata (section 7) | `training/artifacts/research_area/` |
+| Research-area classifier (ours) | Locally, numpy forward pass of a wide & deep model (MLP on bge-small embeddings + linear layer on TF-IDF words) | Predicts the arXiv research area of a project (`classify_project`, Scope page) | Our own work; trained on CC0 arXiv metadata (section 7) | `training/artifacts/research_area/` |
 | Dataset task-type predictor (ours) | Same | Predicts Hugging Face task categories for a project (`classify_project`, Datasets page) | Our own work; trained on Hugging Face Hub listing metadata (section 7) | `training/artifacts/task_types/` |
 
 The licences above were checked through the Hugging Face model API (`/api/models/<id>`) on 16 Dec 2026.

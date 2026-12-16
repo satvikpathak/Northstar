@@ -206,8 +206,8 @@ A refused start fails the Render deploy, and the previous version keeps serving.
    `workers.dev`.
 
 **Trained models in the API image.** `render.yaml` builds `backend/Dockerfile` with the repository root as the
-Docker context, so the image copies the trained models (`training/artifacts/*/head.json`, `model.safetensors`,
-`summary.json`, about 5.4 MB) to `/opt/trained` (`TRAINED_MODELS_DIR`). The root `.dockerignore` keeps everything
+Docker context, so the image copies the trained models (`training/artifacts/*/`: `head.json`, `model.safetensors`,
+`summary.json` and the word-part files listed in the root `.dockerignore`, about 52.6 MB) to `/opt/trained` (`TRAINED_MODELS_DIR`). The root `.dockerignore` keeps everything
 else (frontend, edge, training data and notebooks) out of the context. No download or extra secret is needed.
 
 ## 10. Local stack (as production)
