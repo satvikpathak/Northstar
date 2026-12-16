@@ -129,6 +129,22 @@ def auth(user: User) -> dict[str, str]:
 
 
 PRIVATE_HOSTS = {"intranet.corp.test": ["10.1.2.3"], "rebind.test": ["93.184.216.34", "127.0.0.1"]}
+_PUBLIC_IPS: dict[str, str] = {}
+
+
+def public_ip(host: str) -> str:
+    """A stable fake public address per host name."""
+    return _PUBLIC_IPS.setdefault(
+        host, f"93.184.{200 + len(_PUBLIC_IPS) // 250}.{10 + len(_PUBLIC_IPS) % 250}"
+    )
+
+
+def pin(url: str) -> str:
+    """The URL verify_url actually requests: same path, host replaced by the checked address."""
+    import httpx
+
+    parsed = httpx.URL(url)
+    return str(parsed.copy_with(host=public_ip(parsed.host)))
 
 
 @pytest.fixture(autouse=True)
@@ -137,7 +153,7 @@ def _static_dns():
     from app.agents.tools import web
 
     async def resolver(host: str) -> list[str]:
-        return PRIVATE_HOSTS.get(host, ["93.184.216.34"])
+        return PRIVATE_HOSTS.get(host) or [public_ip(host)]
 
     web.set_resolver(resolver)
     yield

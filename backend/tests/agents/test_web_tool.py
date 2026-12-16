@@ -5,6 +5,8 @@ import respx
 from app.agents.tools import web
 from app.agents.tools.registry import get_tool
 
+from .conftest import pin
+
 
 async def call(name, args, ctx=None):
     return await get_tool(name).handler(ctx, args)
@@ -15,16 +17,16 @@ async def call(name, args, ctx=None):
 
 @respx.mock
 async def test_verify_url_head_ok():
-    respx.head("https://huggingface.co/datasets/stanfordnlp/imdb").respond(200)
+    respx.head(pin("https://huggingface.co/datasets/stanfordnlp/imdb")).respond(200)
     out = await call("verify_url", {"url": "https://huggingface.co/datasets/stanfordnlp/imdb"})
     assert out.output["ok"] is True and out.output["status"] == 200 and out.output["method"] == "HEAD"
 
 
 @respx.mock
 async def test_verify_url_falls_back_to_get_and_follows_redirects():
-    respx.head("https://doi.org/10.1/x").respond(405)
-    respx.get("https://doi.org/10.1/x").respond(302, headers={"Location": "https://publisher.example/a"})
-    respx.get("https://publisher.example/a").respond(200)
+    respx.head(pin("https://doi.org/10.1/x")).respond(405)
+    respx.get(pin("https://doi.org/10.1/x")).respond(302, headers={"Location": "https://publisher.example/a"})
+    respx.get(pin("https://publisher.example/a")).respond(200)
     result = await web.verify_url("https://doi.org/10.1/x")
     assert result["ok"] is True
     assert result["method"] == "GET"
@@ -34,16 +36,16 @@ async def test_verify_url_falls_back_to_get_and_follows_redirects():
 
 @respx.mock
 async def test_verify_url_reports_dead_links():
-    respx.head("https://example.org/gone").respond(404)
-    respx.get("https://example.org/gone").respond(404)
+    respx.head(pin("https://example.org/gone")).respond(404)
+    respx.get(pin("https://example.org/gone")).respond(404)
     result = await web.verify_url("https://example.org/gone")
     assert result["ok"] is False and result["status"] == 404
 
 
 @respx.mock
 async def test_verify_url_network_error_is_not_raised():
-    respx.head("https://down.example/").mock(side_effect=httpx.ConnectError("refused"))
-    respx.get("https://down.example/").mock(side_effect=httpx.ConnectError("refused"))
+    respx.head(pin("https://down.example/")).mock(side_effect=httpx.ConnectError("refused"))
+    respx.get(pin("https://down.example/")).mock(side_effect=httpx.ConnectError("refused"))
     result = await web.verify_url("https://down.example/")
     assert result["ok"] is False and "ConnectError" in result["error"]
 
@@ -76,7 +78,7 @@ async def test_ssrf_guard_blocks_internal_targets_without_any_request(url):
 
 @respx.mock
 async def test_ssrf_guard_checks_every_redirect_hop():
-    respx.head("https://short.example/x").respond(301, headers={"Location": "http://127.0.0.1:6379/"})
+    respx.head(pin("https://short.example/x")).respond(301, headers={"Location": "http://127.0.0.1:6379/"})
     internal = respx.head("http://127.0.0.1:6379/").respond(200)
     result = await web.verify_url("https://short.example/x")
     assert result["ok"] is False and result["blocked"] is True
@@ -87,10 +89,10 @@ async def test_ssrf_guard_checks_every_redirect_hop():
 @respx.mock
 async def test_too_many_redirects():
     for i in range(8):
-        respx.head(f"https://loop.example/{i}").respond(
+        respx.head(pin(f"https://loop.example/{i}")).respond(
             302, headers={"Location": f"https://loop.example/{i + 1}"}
         )
-        respx.get(f"https://loop.example/{i}").respond(
+        respx.get(pin(f"https://loop.example/{i}")).respond(
             302, headers={"Location": f"https://loop.example/{i + 1}"}
         )
     result = await web.verify_url("https://loop.example/0")
@@ -111,3 +113,35 @@ def test_is_public_ip():
         "224.0.0.1",
     ):
         assert not web.is_public_ip(ip), ip
+
+
+@respx.mock
+async def test_connection_is_pinned_to_the_checked_address():
+    route = respx.head(pin("https://huggingface.co/datasets/x")).respond(200)
+    result = await web.verify_url("https://huggingface.co/datasets/x")
+    assert result["ok"] is True and result["final_url"] == "https://huggingface.co/datasets/x"
+    request = route.calls.last.request
+    assert request.headers["host"] == "huggingface.co"
+    assert request.extensions["sni_hostname"] == "huggingface.co"
+
+
+@respx.mock
+async def test_dns_is_resolved_once_per_hop_so_rebinding_cannot_swap_the_target():
+    answers = iter([["93.184.216.99"], ["127.0.0.1"]])
+    lookups = []
+
+    async def rebinding(host):
+        lookups.append(host)
+        return next(answers)
+
+    web.set_resolver(rebinding)
+    route = respx.head("https://93.184.216.99/x").respond(200)
+    result = await web.verify_url("https://evil-rebind.example/x")
+    # one lookup for the up-front check, one for the hop; the request goes to the address the hop checked
+    assert result["ok"] is False and result.get("blocked") is True
+    assert route.call_count == 0 and len(lookups) == 2
+
+
+@pytest.mark.parametrize("ip", ["2002:7f00:1::", "64:ff9b::7f00:1", "64:ff9b::a00:1", "::ffff:10.0.0.1"])
+def test_ipv6_wrappers_of_private_ipv4_are_not_public(ip):
+    assert not web.is_public_ip(ip)

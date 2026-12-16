@@ -53,15 +53,27 @@ def set_resolver(resolver: Resolver | None) -> None:
     _resolver = resolver or _system_resolver
 
 
+NAT64_PREFIX = ipaddress.ip_network("64:ff9b::/96")
+
+
 def is_public_ip(value: str) -> bool:
     addr = ipaddress.ip_address(value.split("%", 1)[0])
-    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
-        addr = addr.ipv4_mapped
+    if isinstance(addr, ipaddress.IPv6Address):
+        # unwrap IPv6 forms that embed an IPv4 address (mapped, 6to4, NAT64) and check the inner address
+        if addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
+        elif addr.sixtofour is not None:
+            addr = addr.sixtofour
+        elif addr in NAT64_PREFIX:
+            addr = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
     return addr.is_global and not addr.is_multicast
 
 
-async def ensure_public_url(url: str) -> None:
-    """Raise UnsafeURLError unless ``url`` is http(s) and its host resolves only to public addresses."""
+async def ensure_public_url(url: str) -> str:
+    """Check that ``url`` is http(s) and its host resolves only to public addresses.
+
+    Returns the address to connect to. Raises UnsafeURLError otherwise.
+    """
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
         raise UnsafeURLError(f"Only http and https URLs can be checked (got {parts.scheme or 'none'}).")
@@ -86,6 +98,17 @@ async def ensure_public_url(url: str) -> None:
     for address in addresses:
         if not is_public_ip(address):
             raise UnsafeURLError(f"Refusing to fetch {host}: it resolves to a non-public address.")
+    return addresses[0]
+
+
+def pinned_request(client: httpx.AsyncClient, method: str, url: str, address: str) -> httpx.Request:
+    """Build a request that connects to the already-checked ``address`` (no second DNS lookup, so a
+    rebinding DNS answer cannot redirect the connection), keeping the Host header and TLS SNI of ``url``."""
+    original = httpx.URL(url)
+    target = original.copy_with(host=address)
+    host_header = original.host if original.port is None else f"{original.host}:{original.port}"
+    extensions = {"sni_hostname": original.host} if original.scheme == "https" else {}
+    return client.build_request(method, target, headers={"Host": host_header}, extensions=extensions)
 
 
 async def _request_following_redirects(
@@ -94,8 +117,8 @@ async def _request_following_redirects(
     """Send ``method``, following up to MAX_REDIRECTS hops and checking each. Returns (status, url, hops)."""
     current = url
     for hops in range(MAX_REDIRECTS + 1):
-        await ensure_public_url(current)
-        request = client.build_request(method, current)
+        address = await ensure_public_url(current)
+        request = pinned_request(client, method, current, address)
         response = await client.send(request, stream=True, follow_redirects=False)
         await response.aclose()  # never download bodies
         location = response.headers.get("location")

@@ -5,7 +5,7 @@ from sqlmodel import select
 from app.agents.tools.registry import ToolError, get_tool
 from app.models import DatasetCandidate, Paper
 
-from .conftest import ctx_for
+from .conftest import ctx_for, pin
 
 DATASET = {
     "source": "huggingface",
@@ -22,7 +22,7 @@ DATASET = {
 
 @respx.mock
 async def test_save_dataset_candidate_verifies_and_dedupes(session, project):
-    head = respx.head(DATASET["url"]).respond(200)
+    head = respx.head(pin(DATASET["url"])).respond(200)
     tool = get_tool("save_dataset_candidate")
     first = await tool.handler(ctx_for(session, project), dict(DATASET))
     assert first.output["action"] == "saved" and head.call_count == 1
@@ -37,8 +37,8 @@ async def test_save_dataset_candidate_verifies_and_dedupes(session, project):
 
 @respx.mock
 async def test_save_dataset_candidate_refuses_unverified_links(session, project):
-    respx.head("https://example.org/made-up").respond(404)
-    respx.get("https://example.org/made-up").respond(404)
+    respx.head(pin("https://example.org/made-up")).respond(404)
+    respx.get(pin("https://example.org/made-up")).respond(404)
     tool = get_tool("save_dataset_candidate")
     with pytest.raises(ToolError, match="did not verify"):
         await tool.handler(ctx_for(session, project), {**DATASET, "url": "https://example.org/made-up"})
