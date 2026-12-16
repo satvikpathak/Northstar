@@ -1,17 +1,28 @@
-"""Claude client factory.
+"""Claude client factory and the one way to open a model stream.
 
 Everything that talks to the model goes through ``get_client()`` so tests (and the demo, if ever needed) can
-inject a fake with the same ``client.messages.stream(...)`` interface via ``set_client_factory``.
+inject a fake with the same ``client.messages.stream(...)`` / ``client.beta.messages.stream(...)`` interface
+via ``set_client_factory``, and opens its stream with ``message_stream()`` so refusal fallbacks are applied
+on every request path.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
 import anthropic
 
 from app.config import get_settings
+
+log = logging.getLogger(__name__)
+
+# Server-side refusal fallback (beta): when the model's safety classifiers decline a request, the API re-runs
+# it on the fallback model Anthropic recommends for that refusal category, inside the same call. Claude
+# Haiku 5.5 has no server-side fallback, so it keeps the plain Messages API.
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+FALLBACK_MODELS = frozenset({"claude-opus-5-5", "claude-sonnet-5-5"})
 
 MISSING_KEY_MESSAGE = "ANTHROPIC_API_KEY is not set. Add it to the backend environment to enable the agents."
 
@@ -67,6 +78,49 @@ def describe_api_error(exc: Exception) -> str:
 def _message(exc: Exception) -> str:
     msg = getattr(exc, "message", None) or str(exc)
     return msg[:300]
+
+
+def _fallbacks_rejected(exc: Exception) -> bool:
+    return isinstance(exc, anthropic.BadRequestError) and "fallback" in _message(exc).lower()
+
+
+class message_stream:  # noqa: N801 - used like the SDK's own ``async with client.messages.stream(...)``
+    """``async with message_stream(client, request) as stream``: the request with refusal fallbacks.
+
+    Opus and Sonnet requests go through ``client.beta.messages.stream`` with ``fallbacks="default"``. If the
+    API rejects that parameter (400 naming fallbacks, e.g. a key or region without the beta), the request
+    is sent once more without it and a warning is logged; any other error propagates unchanged.
+    """
+
+    def __init__(self, client: Any, request: dict[str, Any]):
+        self._client = client
+        self._request = request
+        self._manager: Any = None
+
+    async def __aenter__(self) -> Any:
+        if self._request.get("model") in FALLBACK_MODELS:
+            manager = self._client.beta.messages.stream(
+                **self._request, betas=[FALLBACK_BETA], fallbacks="default"
+            )
+            try:
+                stream = await manager.__aenter__()
+            except anthropic.BadRequestError as exc:
+                if not _fallbacks_rejected(exc):
+                    raise
+                log.warning(
+                    "The API rejected server-side refusal fallbacks for %s (%s); sending the request "
+                    "without them",
+                    self._request.get("model"),
+                    _message(exc),
+                )
+            else:
+                self._manager = manager
+                return stream
+        self._manager = self._client.messages.stream(**self._request)
+        return await self._manager.__aenter__()
+
+    async def __aexit__(self, *exc_info: Any) -> Any:
+        return await self._manager.__aexit__(*exc_info)
 
 
 # Errors the runtime catches around a model call, most specific first.
