@@ -137,8 +137,13 @@ async def find_evidence(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
         hits = await run_ml(search, index, query, top_k)
         retrieval, note = "hybrid", None
     else:
-        index = keyword_index(submission)
-        hits = search(index, query, top_k, w_semantic=0.0)
+        cached = ctx.state.get("keyword_index")
+        if cached and cached[0] == submission.id:
+            index = cached[1]
+        else:  # chunking a long text is CPU work: keep it off the event loop too
+            index = await run_ml(keyword_index, submission)
+            ctx.state["keyword_index"] = (submission.id, index)
+        hits = await run_ml(search, index, query, top_k, w_semantic=0.0)
         retrieval = "bm25_only"
         note = f"{MODEL_LOADING}, so passages are ranked by keyword match (BM25) only."
     for hit in hits:

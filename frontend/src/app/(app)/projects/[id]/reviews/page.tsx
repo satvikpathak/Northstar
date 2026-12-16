@@ -48,7 +48,7 @@ function HistoryRow({ r, sub, projectId }: { r: Review; sub?: Submission; projec
             <span className="truncate">{sub?.title || `Submission #${r.submission_id}`}</span>
             {sub?.stage && sub.stage !== "any" && <span>· {titleCase(sub.stage)}</span>}
             {sub?.index_status === "indexing" && <Badge variant="info">Indexing</Badge>}
-            {sub?.index_status === "failed" && (
+            {(sub?.index_status === "failed" || sub?.index_status === "not_indexed") && (
               <Badge variant="warning" title="The review will index it when it runs">
                 Not indexed yet
               </Badge>

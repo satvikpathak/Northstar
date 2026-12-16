@@ -25,6 +25,18 @@ TEXT = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _fresh_index_state():
+    """Task state is per process and test databases reuse ids: start each test clean."""
+    from app.ml import refresh
+
+    getattr(refresh, "_index_pending", set()).clear()
+    refresh._index_failures.clear()
+    yield
+    getattr(refresh, "_index_pending", set()).clear()
+    refresh._index_failures.clear()
+
+
 @pytest.fixture
 def loading(monkeypatch):
     """The warm-up has started but the model is not loaded yet; requests do not wait."""
@@ -113,14 +125,33 @@ def test_insights_answer_503_with_retry_after_while_loading(client, project, stu
     assert "still loading" in response.json()["detail"] and response.headers["Retry-After"] == "5"
 
 
-async def test_agent_save_skips_the_rescore_while_loading(session, project, loading):
-    from app.ml.service import rescore_off_loop, scores_stale
+async def test_agent_save_rescores_with_its_inputs_once_the_model_is_ready(
+    session, project, loading, monkeypatch
+):
+    import time
+
+    from app.ml.service import rescore_off_loop
     from app.models import DatasetCandidate
 
-    session.add(DatasetCandidate(project_id=project.id, source="web", name="IMDB", url="https://x.test/i"))
+    monkeypatch.setattr(get_settings(), "ml_background_wait_seconds", 5.0)
+    dataset = DatasetCandidate(project_id=project.id, source="web", name="IMDB", url="https://x.test/i")
+    session.add(dataset)
     session.commit()
-    assert await rescore_off_loop(session, project.id, {}) is False
-    assert scores_stale(session, project)  # a later dataset list schedules the refresh
+    inputs = {("dataset", dataset.id): {"downloads": 4321}}
+    assert await rescore_off_loop(session, project.id, inputs) is False  # deferred while loading
+    assert _scores() == []
+    warmup._ready.set()  # the warm-up finishes
+    deadline = time.time() + 5
+    while not _scores() and time.time() < deadline:
+        time.sleep(0.02)
+    assert [s.inputs.get("downloads") for s in _scores()] == [4321]  # the save's inputs were kept
+
+
+def _scores():
+    from app.ml.models import MLScore
+
+    with Session(engine) as db:
+        return list(db.exec(select(MLScore)))
 
 
 def test_upload_is_indexed_in_the_background(client, project, student):
@@ -149,6 +180,40 @@ def test_upload_while_loading_stays_unindexed_and_reports_failed(client, project
     detail = client.get(f"/api/projects/{project.id}/submissions/{sid}", headers=student.headers).json()
     assert detail["index_status"] == "failed"  # the task gave up waiting (0 s here); the review indexes it
     assert _embeddings() == 0
+
+
+def test_text_without_a_task_is_not_indexed_rather_than_indexing(client, session, project, student):
+    sub = _submission(session, project)  # e.g. uploaded before a restart: no task in this process
+    detail = client.get(f"/api/projects/{project.id}/submissions/{sub.id}", headers=student.headers).json()
+    assert detail["index_status"] == "not_indexed"
+
+
+async def test_bm25_fallback_does_not_block_the_event_loop(session, project, loading, monkeypatch):
+    import asyncio
+    import time
+
+    from app.agents.tools import evidence
+
+    def slow_keyword_index(submission):
+        time.sleep(0.3)  # a long submission
+        return real(submission)
+
+    real = evidence.keyword_index
+    monkeypatch.setattr(evidence, "keyword_index", slow_keyword_index)
+    sub = _submission(session, project)
+    ticks = 0
+
+    async def ticker():
+        nonlocal ticks
+        while True:
+            await asyncio.sleep(0.01)
+            ticks += 1
+
+    task = asyncio.create_task(ticker())
+    ctx = ctx_for(session, project, "reviewer", submission_id=sub.id)
+    await get_tool("find_evidence").handler(ctx, {"query": "IMDB dataset"})
+    task.cancel()
+    assert ticks >= 10
 
 
 def test_link_submission_has_nothing_to_index(client, project, student):

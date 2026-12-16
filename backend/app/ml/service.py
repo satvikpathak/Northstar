@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import threading
 from datetime import UTC, datetime
 from typing import Any
 
@@ -298,10 +299,23 @@ async def rescore_off_loop(
     from app.ml.warmup import wait_for_model
 
     if not await asyncio.to_thread(wait_for_model, get_ml_settings().model_wait_seconds):
-        # The model is still loading: skip. The new candidate has no score, so the next dataset list
-        # sees the scores as stale and a background refresh (which waits for the model) computes them.
+        # The model is still loading: rescore later in a thread of its own that waits for it, with this
+        # save's inputs (Hub downloads, the agent's estimate live only here). Returns False: not done yet.
+        threading.Thread(
+            target=_rescore_when_ready, args=(session.get_bind(), project_id, inputs), daemon=True
+        ).start()
         return False
     return await run_ml(in_session, session.get_bind(), safe_rescore_by_id, project_id, inputs)
+
+
+def _rescore_when_ready(bind, project_id: int, inputs: dict[tuple[str, int], dict[str, Any]]) -> bool:
+    from app.ml.runner import in_session
+    from app.ml.warmup import wait_for_model
+
+    if not wait_for_model(get_ml_settings().background_wait_seconds):
+        log.warning("Rescore of project %s dropped: the embedding model is not available", project_id)
+        return False
+    return in_session(bind, safe_rescore_by_id, project_id, inputs)
 
 
 def score_breakdowns(session: Session, project_id: int) -> dict[str, Any]:
