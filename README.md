@@ -26,6 +26,10 @@ check-in) is produced once by the real agents and ML with a hard spend cap; it r
 docker compose run --rm api python -m app.cli demo-run --max-usd 2.00
 ```
 
+The cap is checked before every model call against that call's worst-case reservation (its full output
+allowance), so a tight cap can stop a long step such as the review; `--max-tokens` lowers the per-call
+allowance. A database seeded by an older version (hand-typed review, scope and plan) is refused: recreate it.
+
 ## AI/ML components
 
 ProjectPilot has two AI layers:

@@ -65,6 +65,13 @@ def get_client() -> Any:
     return _cached[1]
 
 
+def forget_client() -> None:
+    """Drop the cached real client: its connection pool belongs to the event loop that first used it, so a
+    caller that runs each request on a new loop (``python -m app.cli demo-run``) needs a fresh one."""
+    global _cached
+    _cached = None
+
+
 def _build_client(key: str, **options: Any) -> Any:
     """The real client, with SDK retries off: the SDK would resend a timed-out or 5xx request by itself, and
     each attempt may be billed while the spend ledger reserved for (and settles) one. A failed call fails

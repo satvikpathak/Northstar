@@ -5,6 +5,9 @@ model is used where the run must look real to the command (pricing, the cap); th
 refused, as is LLM_FAKE.
 """
 
+import asyncio
+from types import SimpleNamespace
+
 import pytest
 from sqlmodel import Session, func, select
 
@@ -17,9 +20,12 @@ from app.models import (
     DatasetCandidate,
     Milestone,
     Nudge,
+    Project,
     Review,
     ScopeVersion,
+    Submission,
 )
+from app.seeds.loader import seed_checklists, seed_demo
 from app.services.usage_limits import CHARGE
 
 
@@ -119,3 +125,85 @@ def test_demo_run_refuses_the_scripted_client():
 def test_main_requires_a_cap(capsys):
     with pytest.raises(SystemExit):
         cli.main(["demo-run"])
+
+
+class LoopBoundClient(BilledDemoClient):
+    """Records every event loop it streams on: a real client's connection pool works on one loop only."""
+
+    def __init__(self):
+        super().__init__(delay=0)
+        self.loops: set[int] = set()
+        inner = self.messages.stream
+
+        def stream(**request):
+            self.loops.add(id(asyncio.get_running_loop()))
+            return inner(**request)
+
+        self.messages = SimpleNamespace(stream=stream)
+        self.beta = SimpleNamespace(messages=self.messages)
+
+
+def test_demo_run_never_reuses_a_real_client_across_event_loops(monkeypatch):
+    """Each in-process request runs on its own loop, so the cached client must not carry over."""
+    from app.config import get_settings
+
+    built: list[LoopBoundClient] = []
+
+    def build(key, **options):
+        built.append(LoopBoundClient())
+        return built[-1]
+
+    llm.set_client_factory(None)
+    llm.forget_client()
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", "sk-test-not-a-real-key")
+    monkeypatch.setattr(llm, "_build_client", build)
+    out, emit = _lines()
+    assert cli.demo_run(2.00, out=emit) == cli.EXIT_OK, "\n".join(out)
+    used = [c for c in built if c.loops]
+    assert len(used) >= 5 and all(len(c.loops) == 1 for c in used)
+    llm.forget_client()
+
+
+def test_demo_run_refuses_a_project_with_hand_typed_outputs(billed):
+    with Session(engine) as db:
+        seed_checklists(db)
+        seed_demo(db)
+        project = db.exec(select(Project)).one()
+        submission = db.exec(select(Submission)).one()
+        db.add(
+            Review(
+                project_id=project.id,
+                submission_id=submission.id,
+                checklist_id=project.checklist_id,
+                status="done",
+            )
+        )
+        db.commit()
+    out, emit = _lines()
+    assert cli.demo_run(2.00, out=emit) == cli.EXIT_REFUSED
+    assert "no agent produced" in out[-1] and "review with no reviewer run" in out[-1]
+    assert _count(AgentRun) == 0
+
+
+def test_demo_run_fails_when_the_fit_scores_are_not_from_ml(billed, monkeypatch):
+    from app.ml import refresh, service
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("encoder not loaded")
+
+    for module in (service, refresh):
+        monkeypatch.setattr(module, "rescore_project", boom)
+    out, emit = _lines()
+    assert cli.demo_run(2.00, out=emit) == cli.EXIT_STEP_FAILED
+    assert any(line.startswith("datasets") and "no ML fit score" in line for line in out)
+    assert _count(DatasetCandidate) and not _count(Milestone)
+
+
+def test_max_tokens_applies_to_the_run_only(billed):
+    from app.config import get_settings
+
+    configured = get_settings().agent_max_tokens
+    out, emit = _lines()
+    assert cli.demo_run(2.00, out=emit, max_tokens=4000) == cli.EXIT_OK
+    assert "(4000 output tokens)" in out[0] or any("(4000 output tokens)" in line for line in out)
+    assert get_settings().agent_max_tokens == configured
