@@ -22,7 +22,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       title={dark ? "Switch to white" : "Switch to black"}
       onClick={() => setTheme(dark ? "light" : "dark")}
       className={cn(
-        "group relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-foreground/80 p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "touch-target group relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-foreground/80 p-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className,
       )}
     >

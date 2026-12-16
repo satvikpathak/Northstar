@@ -16,7 +16,7 @@ export function Logo({ href = "/", className }: { href?: string; className?: str
     <Link
       href={href}
       aria-label="Northstar"
-      className={cn("flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background", className)}
+      className={cn("touch-target flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background", className)}
     >
       <Wordmark />
     </Link>
