@@ -125,6 +125,9 @@ export interface TrailParams {
   stretch: number;
 }
 
+/** Window (s) over which pointer speed is measured. */
+const SPEED_WINDOW = 1 / 60;
+
 /** Turn recent pointer samples into brush segments. Returns false when nothing is pushing any more. */
 export function buildTrail(brush: Brush, samples: readonly PointerSample[], now: number, p: TrailParams): boolean {
   const segs = brush.segments;
@@ -144,7 +147,13 @@ export function buildTrail(brush: Brush, samples: readonly PointerSample[], now:
     const ey = b.y - a.y;
     const len = Math.hypot(ex, ey);
     if (len < 0.01) continue;
-    const speed = len / dt;
+    // Speed over the last ~16 ms, not between two raw samples: a 1000 Hz mouse resting under a hand reports
+    // sub-pixel jitter 1 ms apart, which per sample reads as a fast stroke and would keep stirring the letters.
+    let j = k - 1;
+    while (j > 0 && b.t - samples[j - 1].t <= SPEED_WINDOW) j--;
+    const w = samples[j];
+    const span = Math.max(1 / 240, b.t - w.t);
+    const speed = Math.max(len / Math.max(dt, SPEED_WINDOW), Math.hypot(b.x - w.x, b.y - w.y) / Math.max(span, SPEED_WINDOW * 0.5));
     const sf = Math.min(p.maxWeight, Math.max(0, (speed - p.minSpeed) / (p.fullSpeed - p.minSpeed)));
     const weight = sf * (1 - Math.max(0, age) / p.life);
     if (weight <= 0.001) continue;

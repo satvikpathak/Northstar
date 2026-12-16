@@ -170,7 +170,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         // The copy and the bottom row scroll away at normal speed (as if in the page flow) and fade on the way.
         setVar("--pin", pin.toFixed(4));
         setVar("--scroll", String(Math.round(y)));
-        root.dataset.heroOut = String(pin >= 0.45);
+        root.dataset.heroOut = String(pin >= 0.15);
         // The nav underlines the section whose top has passed the middle of the screen.
         let current: string | undefined;
         if (docked)
