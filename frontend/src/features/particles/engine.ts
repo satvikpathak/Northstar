@@ -21,7 +21,7 @@ import { createState, MODE, stepFree, type Brush, type ParticleState } from "./p
 import { Renderer } from "./renderer";
 import { boundsOf, rasterizeText, sampleTargets, type Box, type TextRaster } from "./sampler";
 import { buildStreams, type Stream } from "./streams";
-import { INTRO_END, easeInOutCubic, smoothstep, solidProgress } from "./timeline";
+import { INTRO_END, smoothstep, solidProgress } from "./timeline";
 
 export interface EngineOptions {
   canvas: HTMLCanvasElement;
@@ -51,6 +51,11 @@ function deviceProfile() {
   const budget = coarse ? C.budget.mobile : cores <= 4 ? C.budget.low : C.budget.desktop;
   const dpr = Math.min(window.devicePixelRatio || 1, coarse ? C.maxDpr.mobile : C.maxDpr.desktop);
   return { budget, dpr };
+}
+
+/** Gentler than cubic at both ends, so letters start moving at once and ribbons stay thin mid-flight. */
+function easeInOutQuad(u: number) {
+  return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
 }
 
 export function createParticleEngine(opts: EngineOptions): ParticleEngine {
@@ -131,7 +136,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         }
       }
       s.stream[i] = best;
-      s.launch[i] = C.timeline.streamsStart + best * C.streams.stagger + Math.pow(rand(), C.streams.ramp) * C.streams.emitWindow;
+      s.launch[i] = C.timeline.streamsStart + best * C.streams.stagger + Math.pow(rand(), 1 / C.streams.ramp) * C.streams.emitWindow;
       const base = Math.max(C.streams.speed * scale, streams[best].length / C.streams.maxTravel);
       s.speed[i] = base * (1 + (rand() * 2 - 1) * C.streams.speedJitter);
       // Triangular distribution: dense core, frayed edges.
@@ -166,6 +171,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   }
 
   function finishIntro() {
+    if (!introDone) performance.mark("tessa:intro-end", { detail: { introTime: t } });
     introDone = true;
     t = Math.max(t, INTRO_END);
     opts.onFrame?.(INTRO_END);
@@ -183,24 +189,32 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     const spread = C.dock.spread * scale;
     for (let i = 0; i < s.n; i++) {
       const fx = (s.tx[i] - word.left) / w;
-      const b = Math.min(bundles - 1, Math.floor((fx + (s.seed[i] - 0.5) * 0.08) * bundles));
-      // Every particle of a ribbon shares the two control points, so the ribbons pinch thin mid-flight: they lift
-      // out of the top of the letters, sweep left, and hook up into the logo (reference frames 241-253).
+      // Ribbons draw from the whole block (hashed index), so each one is a thin line that frays into the letters.
+      const b = Math.min(bundles - 1, Math.floor(((Math.imul(i, 2654435761) >>> 0) / 4294967296) * bundles));
       const off = (b - (bundles - 1) / 2) * spread;
-      s.fcx[i] = word.left + w * 0.12 + off * 1.2;
-      s.fcy[i] = word.top - h * 0.28 + off * 0.5;
-      s.fc2x[i] = lcx + w * 0.22 + off * 0.9;
-      s.fc2y[i] = lcy + (word.top - lcy) * 0.42 + off * 0.8;
+      // Shared control points per ribbon (reference frames 241-251): the ribbons first run left past the block,
+      // just below its top, then turn up and in to the logo.
+      s.fcx[i] = word.left - w * 0.55 + off * 0.8;
+      s.fcy[i] = word.top + h * 0.35 + off * 0.6;
+      s.fc2x[i] = lcx + w * 0.15 + off * 0.9;
+      s.fc2y[i] = lcy + h * 0.55 + off * 0.5;
+      // The block dissolves from the left edge when docking, from the right when coming back.
+      s.fdelay[i] = (toLogo ? fx : 1 - fx) * C.dock.stagger + s.seed[i] * C.dock.drain;
       s.fx0[i] = s.px[i];
       s.fy0[i] = s.py[i];
-      s.fdelay[i] = (toLogo ? fx : 1 - fx) * C.dock.stagger + s.seed[i] * 0.06;
       s.mode[i] = toLogo ? MODE.DOCK : MODE.UNDOCK;
     }
     wake();
   }
 
   /** Advance the simulation one frame and fill the GPU buffers. */
+  let marked = false;
   function simulate(dt: number, clockDt: number) {
+    if (!marked && !introDone) {
+      marked = true;
+      // Wall-clock anchor of intro t = 0, visible in the DevTools performance panel.
+      performance.mark("tessa:intro-start");
+    }
     if (!introDone) {
       t += clockDt;
       opts.onFrame?.(t);
@@ -258,7 +272,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
 
       if (mode === MODE.DOCK || mode === MODE.UNDOCK) {
         const u = Math.min(1, Math.max(0, (flightT - s.fdelay[i]) / dur));
-        const e = easeInOutCubic(u);
+        const e = easeInOutQuad(u);
         const ex = mode === MODE.DOCK ? s.lx[i] : s.tx[i];
         const ey = mode === MODE.DOCK ? s.ly[i] : s.ty[i];
         const ie = 1 - e;
