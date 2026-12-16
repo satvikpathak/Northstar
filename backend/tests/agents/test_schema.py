@@ -22,3 +22,13 @@ def test_adds_missing_column_once_and_keeps_rows():
 def test_no_table_is_a_no_op():
     engine = create_engine("sqlite://")
     assert upgrade_agent_tables(engine) == []
+
+
+def test_upgrade_indexes_agentrun_user_id():
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE agentrun (id INTEGER PRIMARY KEY, agent VARCHAR)"))
+    upgrade_agent_tables(engine)
+    upgrade_agent_tables(engine)  # idempotent
+    names = {ix["name"] for ix in inspect(engine).get_indexes("agentrun")}
+    assert "ix_agentrun_user_id" in names
