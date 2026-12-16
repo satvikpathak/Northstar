@@ -1,0 +1,100 @@
+"use client";
+
+import Link from "next/link";
+import { CalendarClock, ChevronRight, FolderX, GitBranch } from "lucide-react";
+import { HealthBadge, StatusBadge } from "@/components/health";
+import { ProjectTabs } from "@/components/project/project-tabs";
+import { useProjectId } from "@/components/project/use-project-id";
+import { EmptyState, ErrorState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isApiError } from "@/lib/api";
+import { useProject } from "@/lib/queries";
+import { cn, countdown, daysUntil, formatDate } from "@/lib/utils";
+
+export default function ProjectLayout({ children }: { children: React.ReactNode }) {
+  const id = useProjectId();
+  const project = useProject(id);
+  const p = project.data;
+
+  if (project.isError) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        {isApiError(project.error, 404) ? (
+          <EmptyState
+            icon={FolderX}
+            title="Project not found"
+            description="It may have been deleted, or you are not a member of this project."
+            action={
+              <Button asChild variant="outline">
+                <Link href="/dashboard">Back to projects</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <ErrorState error={project.error} onRetry={() => project.refetch()} title="Couldn't load this project" />
+        )}
+      </div>
+    );
+  }
+
+  const drafts = p?.pending_proposals ?? [];
+  const badges = {
+    overview: p?.nudges.filter((n) => !n.read).length,
+    scope: drafts.filter((d) => d.kind === "scope").length,
+    plan: drafts.filter((d) => d.kind === "plan").length,
+  };
+  const days = p ? daysUntil(p.deadline) : 0;
+
+  return (
+    <div className="flex min-h-full flex-col">
+      <div className="border-b bg-background/80">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6">
+          <div className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
+            <Link href="/dashboard" className="hover:text-foreground">
+              Projects
+            </Link>
+            <ChevronRight className="size-3" />
+            <span className="truncate">{p ? p.title.split(":")[0] : "…"}</span>
+          </div>
+          {p ? (
+            <div className="flex flex-col gap-3 pb-3 md:flex-row md:items-start md:justify-between">
+              <div className="min-w-0">
+                <h1 className="text-lg leading-snug font-semibold tracking-tight sm:text-xl">{p.title}</h1>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+                  <HealthBadge health={p.health} />
+                  <StatusBadge status={p.status} />
+                  {p.course && <span>{p.course}</span>}
+                  <span>
+                    {p.team_size} {p.team_size === 1 ? "person" : "people"} · {p.weekly_hours} h/week each
+                  </span>
+                  {p.github_url && (
+                    <a href={p.github_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:text-foreground">
+                      <GitBranch className="size-3.5" /> {p.github_url.replace(/^https:\/\/github\.com\//, "")}
+                    </a>
+                  )}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+                <CalendarClock className="size-4 text-muted-foreground" />
+                <div>
+                  <div className="text-muted-foreground">Deadline {formatDate(p.deadline)}</div>
+                  <div className={cn("font-semibold tabular-nums", days < 0 ? "text-red-500" : days <= 14 ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
+                    {countdown(p.deadline)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-2 pb-3">
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-4 w-1/3" />
+            </div>
+          )}
+          <ProjectTabs projectId={id} badges={badges} />
+        </div>
+      </div>
+      <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">{children}</div>
+    </div>
+  );
+}
