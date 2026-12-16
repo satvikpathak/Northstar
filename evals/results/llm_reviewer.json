@@ -1,0 +1,15 @@
+{
+ "skipped": true,
+ "estimate": {
+  "model": "claude-opus-5-5",
+  "runs_per_condition": 6,
+  "conditions": [
+   "prior_hidden",
+   "prior_shown"
+  ],
+  "estimated_usd_per_condition": 2.73,
+  "estimated_usd_total": 5.46,
+  "assumptions": "turns = 3 + 2 x items; +700 context tokens per turn; prompt and tools cached after turn 1; 400 output tokens per turn; tokens = characters / 4."
+ },
+ "message": "ANTHROPIC_API_KEY is not set, so the LLM reviewer was not run (estimated $5.46 for both conditions)."
+}

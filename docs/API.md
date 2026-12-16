@@ -16,7 +16,7 @@ A user sees a project if they own it, are a member, or are faculty/admin; otherw
 | POST | /projects | `{title, idea, course?, domain?, team_size?, weekly_hours?, start_date, deadline, github_url?, checklist_id?}` (checklist defaults to the default checklist) | 201 project |
 | GET | /projects/{id} | - | full project + `progress_pct`, `next_milestone`, `owner`, `members`, `checklist{id,slug,name}`, `scope` (latest accepted or latest), `milestones`, `datasets`, `papers`, `latest_review` (newest finished review, else the newest of any status), `nudges` (latest 20), `pending_proposals` |
 | PATCH | /projects/{id} | any editable field | project |
-| DELETE | /projects/{id} | - (owner or admin) | 204, erases everything under the project in one transaction: agent runs (with every delegated child run, at any depth) and their steps, chat messages, nudges, proposals, reviews, submissions and their uploaded files, milestones, datasets, papers, scope versions and members. Rows of other projects that pointed at a deleted run keep their content and lose the link (`run_id` null) |
+| DELETE | /projects/{id} | - (owner or admin) | 204, erases everything under the project in one transaction: agent runs (with every delegated child run, at any depth) and their steps, chat messages, nudges, proposals, reviews, submissions and their uploaded files, milestones, datasets, papers, scope versions and members. Rows of other projects that pointed at a deleted run keep their content and lose the link (`run_id` null). The content-free spend ledger is kept, so deleting a project does not reset the daily caps |
 | POST | /projects/{id}/members | `{email}` (owner or staff; user must exist) | 201 user |
 | DELETE | /projects/{id}/members/{user_id} | - (owner/staff, or yourself to leave) | 204 |
 
@@ -63,7 +63,7 @@ Item: `{id, title, description, stage: proposal|midterm|final|any, weight: numbe
 
 ## Agents and runs  (lane B)
 | POST | /projects/{id}/chat | `{message, agent?: "mentor"}` | `text/event-stream` (see ARCHITECTURE.md SSE contract) |
-| GET | /projects/{id}/chat | - | chat history |
+| GET | /projects/{id}/chat | - | chat history `[{id, role, content, agent, run_id, synthetic, created_at}]`; `synthetic` marks a notice the server wrote when a run ended without an answer (shown to the team, never sent back to the model; notices written before the field existed are marked at every start) |
 | POST | /projects/{id}/agents/{agent}/run | `{task}` (scope/datasets/planner) | `text/event-stream` |
 | POST | /projects/{id}/submissions/{sid}/review | `{checklist_id?}` | `text/event-stream` (reviewer) |
 | POST | /projects/{id}/checkin | - | nudge (runs the autonomous check-in now; the cost guard applies only when a model key is configured) |
@@ -73,17 +73,59 @@ Item: `{id, title, description, stage: proposal|midterm|final|any, weight: numbe
 ### Cost and abuse guard (429)
 
 Before any agent run starts (chat, `/agents/{agent}/run`, a review, and a check-in that uses the model), the
-server checks two caps and answers `429 {"detail": "..."}` with a `Retry-After` header (seconds) instead of
+server checks three caps and answers `429 {"detail": "..."}` with a `Retry-After` header (seconds) instead of
 opening the stream:
 
-- the project's model spend today: the sum of `agent_run.cost_usd` since 00:00 UTC, against
-  `MAX_DAILY_COST_USD_PER_PROJECT` (default 5.0);
+- the model spend today across every project and user (the daily budget of the one API key), against
+  `MAX_DAILY_COST_USD_GLOBAL` (default 3.0);
+- the project's model spend today, against `MAX_DAILY_COST_USD_PER_PROJECT` (default 5.0);
 - the user's agent runs started in the last hour (top-level runs; delegated child runs do not count), against
-  `MAX_RUNS_PER_HOUR_PER_USER` (default 30).
+  `MAX_RUNS_PER_HOUR_PER_USER` (default 30). The route checks this limit and counts the new run in one
+  locked step (`spend_ledger.claim_run_slot`), so two requests at the limit cannot both start.
 
-A value of 0 or less turns a cap off. The check runs before a run starts, so a run already going can end
-above the cap. The scheduled weekly check-in uses the template text instead of the model when the project's
-daily budget is used up.
+A value of 0 or less turns a cap off. All three read the spend ledger (`model_call_ledger`), not `agent_run`:
+
+- Every model call (agent turns and the check-in nudge) first reserves an upper bound on its cost. Input:
+  the free `count_tokens` result plus 10% and 2,000 tokens when that endpoint answers (cached per request
+  shape), otherwise one token per character of the JSON-encoded request; either way at the cache-write
+  price. Output: `max_tokens` (`AGENT_MAX_TOKENS`, default 16,000, for the agents). Opus 5.5 and Sonnet 5.5
+  requests carry server-side refusal fallbacks, so they also reserve a second attempt at the dearest
+  fallback price: at least 16,000 x ($20 + $25)/M = $0.72 per Opus 5.5 call before input. The check and the
+  reservation run in one short transaction
+  under a lock (a process lock, plus `pg_advisory_xact_lock` on Postgres or `BEGIN IMMEDIATE` on a SQLite
+  file), so concurrent runs are admitted one call at a time and never pass a cap together. A call that would
+  pass a cap is not sent: the run stops with status `failed` and the cap's message (the check-in falls back
+  to its template text).
+- After the call the row is settled to the real cost. A call cut off before it reports usage (client
+  disconnect, cancel, an error after output began) keeps its reservation as its charge. Only a call the API
+  refused outright when the stream was opened (HTTP 400, 401, 403, 404, 413, 422 or 429, on the first
+  attempt) is charged $0. A network failure, a timeout, a 5xx, or a 4xx after a retry keeps the
+  reservation, since the API may have processed the request or an earlier attempt. The Anthropic client is
+  built with SDK retries off (`max_retries=0`), so one call is one attempt (plus the server-side fallback
+  it reserved for); a failed call fails the turn and a new message reserves again. When the API refuses the
+  fallback parameter, the request is sent again without it only after a definite first-attempt 400, and the
+  pair is free only if the second request is a definite rejection too.
+- Remaining limit: `count_tokens` is the API's own estimate for the primary model (a fallback model may
+  tokenize the same input into more tokens), and the overhead the API adds to a request is covered only by
+  the margin (or the byte bound's slack). If a call still settles above its reservation the
+  server logs a warning, records the true cost, and refuses every later call that day once the spend has
+  reached a cap, so a cap can be passed by at most that one call's overrun.
+- Spend is dated when each call is sent, so a run that crosses 00:00 UTC pays into the new day.
+- Ledger rows hold no content (time, kind, model, amounts, and plain user, project and run ids without
+  foreign keys), so deleting a project or run never resets the caps. Account deletion must null their
+  `user_id` (`services/spend_ledger.py: forget_user`); the rest is non-personal accounting of the API key.
+
+Because a reservation is the worst case, a cap admits a new call only while spend + that call's worst case
+fits. The 429 check before a run uses the least its first call can reserve (`max_tokens` output at the agent
+model's price, plus the fallback attempt's output for Opus 5.5 and Sonnet 5.5: $0.72 on Opus 5.5), so a run that could not make even one call is refused up front instead of starting and
+failing. The first start after this ledger was added seeds it once from today's `agent_run` costs and the last
+hour's run starts, under the ledger lock, so API processes starting together seed it once. With the defaults
+an Opus 5.5 call reserves about $0.85 to $1.10 when `count_tokens` answers (10,000 to 30,000 input tokens),
+so new agent calls stop once roughly $1.90 to $2.15 of the $3.00 global budget is spent; with the byte bound
+alone (logged as a warning when `count_tokens` fails) the reservation is several times larger: about
+$11.25 per million characters of request on Opus 5.5, so past roughly 200,000 characters of conversation a
+single call no longer fits the $3.00 cap. The reservation grows with the conversation. With the defaults the
+global cap is below the project cap, so the global cap is the one a single busy project meets first.
 
 ## Admin  (lane B)
 | GET | /admin/agents | (faculty/admin) | agent configs |

@@ -29,7 +29,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             const active = pathname.startsWith(t.href);
             const Icon = t.icon;
             return (
-              <Link
+              <Link prefetch={false}
                 key={t.href}
                 href={t.href}
                 aria-current={active ? "page" : undefined}

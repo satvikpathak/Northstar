@@ -20,6 +20,36 @@ ARXIV_NS = "{http://arxiv.org/schemas/atom}"
 ARXIV_RETRY_DELAY = 3.0  # arXiv asks clients to wait 3 s between requests
 
 
+def paper_key(url_or_doi: str) -> str:
+    """One spelling per work: lower case, https, doi: for DOIs, no arXiv version or trailing slash."""
+    key = (url_or_doi or "").strip().lower().rstrip("/")
+    key = re.sub(r"^https?://(dx\.)?doi\.org/", "doi:", key)
+    key = re.sub(r"^(doi:)?(10\.\d{4,9}/\S+)$", r"doi:\2", key)
+    key = re.sub(r"^http://", "https://", key)
+    return re.sub(r"(arxiv\.org/(abs|pdf)/[^/]+?)v\d+$", r"\1", key)
+
+
+def remember_abstracts(ctx: ToolContext | None, works: list[dict[str, Any]]) -> None:
+    """Keep each result's abstract in the run state, so save_paper can store the real abstract."""
+    if ctx is None:
+        return
+    seen = ctx.state.setdefault("paper_abstracts", {})
+    for work in works:
+        if not work.get("abstract"):
+            continue
+        for ref in (work.get("url"), work.get("doi"), work.get("openalex_id")):
+            if ref:
+                seen[paper_key(ref)] = work["abstract"]
+        if work.get("title"):
+            seen["title:" + work["title"].strip().lower()] = work["abstract"]
+
+
+def recalled_abstract(ctx: ToolContext | None, url: str, title: str) -> str:
+    """The abstract a search in this run returned for this URL/DOI (or exact title); empty if none."""
+    seen = (ctx.state.get("paper_abstracts") if ctx is not None else None) or {}
+    return seen.get(paper_key(url)) or seen.get("title:" + title.strip().lower()) or ""
+
+
 def reconstruct_abstract(inverted: dict[str, list[int]] | None, limit: int = ABSTRACT_LIMIT) -> str:
     """OpenAlex stores abstracts as {word: [positions]}; rebuild the text and trim it."""
     if not inverted:
@@ -89,6 +119,7 @@ async def search_papers(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     if response.status_code != 200:
         raise ToolError(f"OpenAlex returned HTTP {response.status_code}")
     works = [map_work(w) for w in response.json().get("results", [])]
+    remember_abstracts(ctx, works)
     return ToolOutput(
         {"query": query, "count": len(works), "papers": works}, f"{len(works)} papers for '{query}'"
     )
@@ -169,4 +200,5 @@ async def search_arxiv(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
     if response.status_code != 200:
         raise ToolError(f"arXiv returned HTTP {response.status_code}")
     papers = parse_arxiv_feed(response.text)
+    remember_abstracts(ctx, papers)
     return ToolOutput({"query": query, "count": len(papers), "papers": papers}, f"{len(papers)} arXiv papers")

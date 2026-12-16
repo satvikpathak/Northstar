@@ -47,6 +47,11 @@ def llm_configured() -> bool:
     return _factory_override is not None or bool(get_settings().anthropic_api_key)
 
 
+def is_scripted(client: Any) -> bool:
+    """True for the LLM_FAKE scripted client: it calls no model, so its runs cost $0 and bill 0 tokens."""
+    return getattr(client, "scripted", False) is True
+
+
 def get_client() -> Any:
     """Return an ``anthropic.AsyncAnthropic`` (one per API key, reused) or the installed fake."""
     global _cached
@@ -56,8 +61,22 @@ def get_client() -> Any:
     if not key:
         raise LLMNotConfiguredError(MISSING_KEY_MESSAGE)
     if _cached is None or _cached[0] != key:
-        _cached = (key, anthropic.AsyncAnthropic(api_key=key))
+        _cached = (key, _build_client(key))
     return _cached[1]
+
+
+def forget_client() -> None:
+    """Drop the cached real client: its connection pool belongs to the event loop that first used it, so a
+    caller that runs each request on a new loop (``python -m app.cli demo-run``) needs a fresh one."""
+    global _cached
+    _cached = None
+
+
+def _build_client(key: str, **options: Any) -> Any:
+    """The real client, with SDK retries off: the SDK would resend a timed-out or 5xx request by itself, and
+    each attempt may be billed while the spend ledger reserved for (and settles) one. A failed call fails
+    the turn instead; the student can send it again, which reserves again."""
+    return anthropic.AsyncAnthropic(api_key=key, max_retries=0, **options)
 
 
 def describe_api_error(exc: Exception) -> str:
@@ -80,6 +99,22 @@ def _message(exc: Exception) -> str:
     return msg[:300]
 
 
+# HTTP statuses where the API refused the request outright and processed (and billed) nothing.
+UNPROCESSED_STATUSES = frozenset({400, 401, 403, 404, 413, 422, 429})
+
+
+def rejected_unprocessed(exc: BaseException) -> bool:
+    """True only for a definite refusal (a 4xx above) on the SDK's first attempt.
+
+    A network failure, a timeout or a 5xx may come after the API processed the request. The client is built
+    without SDK retries; the header check still treats any retried request (``x-stainless-retry-count``
+    above 0) as possibly following a billed attempt.
+    """
+    if not isinstance(exc, anthropic.APIStatusError) or exc.status_code not in UNPROCESSED_STATUSES:
+        return False
+    return exc.response.request.headers.get("x-stainless-retry-count") == "0"
+
+
 def _fallbacks_rejected(exc: Exception) -> bool:
     return isinstance(exc, anthropic.BadRequestError) and "fallback" in _message(exc).lower()
 
@@ -88,8 +123,10 @@ class message_stream:  # noqa: N801 - used like the SDK's own ``async with clien
     """``async with message_stream(client, request) as stream``: the request with refusal fallbacks.
 
     Opus and Sonnet requests go through ``client.beta.messages.stream`` with ``fallbacks="default"``. If the
-    API rejects that parameter (400 naming fallbacks, e.g. a key or region without the beta), the request
-    is sent once more without it and a warning is logged; any other error propagates unchanged.
+    API rejects that parameter with a definite first-attempt 400 naming fallbacks (e.g. a key or region
+    without the beta), nothing was processed, so the request is sent once more without it and a warning is
+    logged. Any other error, including that 400 on a retried request, propagates unchanged. The pair is then
+    free only if the plain request is a definite rejection too (``rejected_unprocessed`` on its error).
     """
 
     def __init__(self, client: Any, request: dict[str, Any]):
@@ -105,7 +142,7 @@ class message_stream:  # noqa: N801 - used like the SDK's own ``async with clien
             try:
                 stream = await manager.__aenter__()
             except anthropic.BadRequestError as exc:
-                if not _fallbacks_rejected(exc):
+                if not (_fallbacks_rejected(exc) and rejected_unprocessed(exc)):
                     raise
                 log.warning(
                     "The API rejected server-side refusal fallbacks for %s (%s); sending the request "

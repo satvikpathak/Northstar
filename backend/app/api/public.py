@@ -6,8 +6,8 @@ cached for a minute in-process: the landing page is public, so these must stay c
 
 Privacy: the agents' "recent example" lines come only from projects owned by the demo accounts, never from
 another user's project, and only on a demo stack (demo seeding on, never in production). None while the server
-runs the scripted test model. Examples must come from real runs of the demo (showcase) project: scripted demo
-outputs are being removed from the seed on main, so this module does not filter them itself.
+runs the scripted test model, and never from a run that cost nothing: the scripted model records $0 (it calls no
+model), so only runs a real model answered (python -m app.cli demo-run) can give an example.
 """
 
 from __future__ import annotations
@@ -192,6 +192,7 @@ def public_agents() -> dict[str, Any]:
                         .where(
                             AgentRun.agent == key,
                             AgentRun.status == "done",
+                            col(AgentRun.cost_usd) > 0,  # a real model answered: never a scripted run
                             col(AgentRun.project_id).in_(demo_projects),
                         )
                         .order_by(col(AgentRun.finished_at).desc(), col(AgentRun.id).desc())

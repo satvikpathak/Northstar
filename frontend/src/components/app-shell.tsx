@@ -23,7 +23,7 @@ import { cn, initials } from "@/lib/utils";
 
 function NavLink({ href, icon: Icon, children, active, onNavigate }: { href: string; icon: React.ComponentType<{ className?: string }>; children: React.ReactNode; active: boolean; onNavigate?: () => void }) {
   return (
-    <Link
+    <Link prefetch={false}
       href={href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
@@ -55,6 +55,9 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             Faculty overview
           </NavLink>
         )}
+        <NavLink href="/evals" icon={FlaskConical} active={pathname.startsWith("/evals")} onNavigate={onNavigate}>
+          ML evaluation and trained models
+        </NavLink>
         {isStaff && (
           <NavLink href="/admin/agents" icon={Settings2} active={pathname.startsWith("/admin")} onNavigate={onNavigate}>
             Admin
@@ -72,7 +75,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             const href = `/projects/${p.id}`;
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link
+              <Link prefetch={false}
                 key={p.id}
                 href={href}
                 onClick={onNavigate}

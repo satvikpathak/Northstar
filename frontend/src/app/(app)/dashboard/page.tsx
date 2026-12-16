@@ -25,7 +25,7 @@ function ProjectRow({ p, i }: { p: ProjectSummary; i: number }) {
   const days = daysUntil(p.deadline);
   return (
     <li className="motion-enter border-t border-foreground/15" style={{ "--i": i } as React.CSSProperties}>
-      <Link
+      <Link prefetch={false}
         href={`/projects/${p.id}`}
         className="group grid gap-x-6 gap-y-3 py-5 outline-none focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] md:items-baseline"
       >

@@ -23,7 +23,9 @@ from pydantic import (
 
 from app.models import Health, ProjectStatus, Role
 
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# No whitespace or control characters: a NUL would give one account many rate-limit keys (Postgres drops
+# it before the lookup).
+EMAIL_RE = re.compile(r"^[^@\s\x00-\x1f\x7f]+@[^@\s\x00-\x1f\x7f]+\.[^@\s\x00-\x1f\x7f]+$")
 # https://github.com/<owner>/<repo>, optionally with a trailing slash or ".git".
 GITHUB_REPO_RE = re.compile(
     r"^https?://(?:www\.)?github\.com/(?P<owner>[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/"
@@ -65,6 +67,25 @@ def normalize_github_repo_url(value: str) -> str:
     return f"https://github.com/{match['owner']}/{match['repo']}"
 
 
+# Characters that change how text around them is displayed without being visible themselves: bidi embeddings,
+# overrides and isolates, directional marks, zero-width spaces/non-joiners and the byte-order mark. The
+# zero-width joiner (U+200D) stays: emoji sequences need it and it changes no direction (as in
+# frontend/src/lib/text.ts).
+_INVISIBLE = re.compile("[\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff\x00-\x1f\x7f-\x9f]")
+
+
+def clean_line(value: str) -> str:
+    """A one-line name or title as people see it: no invisible, bidi or control characters; single spaces."""
+    return " ".join(_INVISIBLE.sub("", value).split())
+
+
+class StrictModel(BaseModel):
+    """Base of every request body: unknown keys are a 422, so a client can never set a field we did not list
+    (mass assignment, e.g. sending "owner_id" or "role" with a project update)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -79,7 +100,7 @@ class UserOut(ORMModel):
     role: Role
 
 
-class RegisterIn(BaseModel):
+class RegisterIn(StrictModel):
     email: str
     name: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=8, max_length=128)
@@ -101,19 +122,23 @@ class RegisterIn(BaseModel):
     @field_validator("name")
     @classmethod
     def _strip_name(cls, value: str) -> str:
-        value = value.strip()
+        value = clean_line(value)
         if not value:
             raise ValueError("Name must not be blank")
         return value
 
 
-class LoginIn(BaseModel):
+class LoginIn(StrictModel):
     email: str
     password: str
 
     @field_validator("email")
     @classmethod
     def _lower(cls, value: str) -> str:
+        # Not the full email check (a login with a malformed address just fails), but control characters are
+        # refused: the rate-limit key must name the same account the database lookup finds.
+        if re.search(r"[\x00-\x1f\x7f]", value):
+            raise ValueError("Invalid email address")
         return value.strip().lower()
 
 
@@ -127,7 +152,7 @@ class TokenOut(BaseModel):
 Stage = Literal["proposal", "midterm", "final", "any"]
 
 
-class ChecklistItem(BaseModel):
+class ChecklistItem(StrictModel):
     id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
     title: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=4000)
@@ -136,7 +161,7 @@ class ChecklistItem(BaseModel):
     evidence: str = Field(default="", max_length=4000)
 
 
-class ChecklistIn(BaseModel):
+class ChecklistIn(StrictModel):
     slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,63}$")
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=4000)
@@ -182,7 +207,7 @@ _LEVEL_ALIASES = {
 }
 
 
-class RiskIn(BaseModel):
+class RiskIn(StrictModel):
     risk: str = Field(min_length=1, max_length=2000)
     likelihood: Level = "medium"
     impact: Level = "medium"
@@ -198,7 +223,7 @@ class RiskIn(BaseModel):
         return value
 
 
-class ScopeIn(BaseModel):
+class ScopeIn(StrictModel):
     problem_statement: str = Field(min_length=1, max_length=10_000)
     objectives: list[str] = Field(default_factory=list, max_length=50)
     in_scope: list[str] = Field(default_factory=list, max_length=50)
@@ -258,7 +283,7 @@ class MilestoneOut(ORMModel):
     completed_at: UTCDateTime | None
 
 
-class MilestoneUpdate(BaseModel):
+class MilestoneUpdate(StrictModel):
     """Only the fields sent are changed. Setting status to done records completed_at."""
 
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -281,6 +306,9 @@ class DatasetOut(ORMModel):
     modality: str
     description: str
     fit_score: int
+    # "ml": fit_score is the hybrid reranker's score; "agent_estimate": no ML score matches it (the encoder
+    # was not loaded or the rescore failed), so it is the Dataset Scout's own guess.
+    score_source: Literal["ml", "agent_estimate"] = "agent_estimate"
     rationale: str
     link_ok: bool | None
     verified_at: UTCDateTime | None
@@ -288,7 +316,7 @@ class DatasetOut(ORMModel):
     created_at: UTCDateTime
 
 
-class DatasetUpdate(BaseModel):
+class DatasetUpdate(StrictModel):
     status: Literal["suggested", "shortlisted", "rejected"]
 
 
@@ -303,6 +331,7 @@ class PaperOut(ORMModel):
     cited_by: int | None
     summary: str
     relevance: str
+    score_source: Literal["ml"] | None = None  # "ml" once the reranker scored it; papers have no agent score
     created_at: UTCDateTime
 
 
@@ -321,6 +350,8 @@ class SubmissionOut(BaseModel):
     text_preview: str
     created_by: int | None
     created_at: UTCDateTime
+    # Embedding index for the reviewer's evidence search: none, indexing, indexed, failed or not_indexed
+    index_status: str = "none"
 
 
 class SubmissionDetail(SubmissionOut):
@@ -356,7 +387,7 @@ class NudgeOut(ORMModel):
     created_at: UTCDateTime
 
 
-class NudgeUpdate(BaseModel):
+class NudgeUpdate(StrictModel):
     read: bool
 
 
@@ -376,7 +407,7 @@ class ProposalOut(ORMModel):
 # ---------------------------------------------------------------- projects
 
 
-class ProjectCreate(BaseModel):
+class ProjectCreate(StrictModel):
     title: str = Field(min_length=1, max_length=200)
     idea: str = Field(min_length=1, max_length=20_000)
     course: str = Field(default="", max_length=120)
@@ -395,6 +426,14 @@ class ProjectCreate(BaseModel):
             raise ValueError("Must not be blank")
         return value.strip()
 
+    @field_validator("title", "course", "domain")
+    @classmethod
+    def _clean(cls, value: str) -> str:
+        cleaned = clean_line(value)
+        if value and not cleaned:
+            raise ValueError("Must contain visible text")
+        return cleaned
+
     @field_validator("github_url")
     @classmethod
     def _github(cls, value: str | None) -> str | None:
@@ -407,7 +446,7 @@ class ProjectCreate(BaseModel):
         return self
 
 
-class ProjectUpdate(BaseModel):
+class ProjectUpdate(StrictModel):
     """Every field optional; only the fields sent are changed."""
 
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -421,6 +460,16 @@ class ProjectUpdate(BaseModel):
     github_url: str | None = None
     checklist_id: int | None = None
     status: ProjectStatus | None = None
+
+    @field_validator("title", "course", "domain")
+    @classmethod
+    def _clean(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = clean_line(value)
+        if value and not cleaned:
+            raise ValueError("Must contain visible text")
+        return cleaned
 
     @field_validator("github_url")
     @classmethod
@@ -485,7 +534,7 @@ class ProjectDetail(ProjectOut):
     pending_proposals: list[ProposalOut]
 
 
-class MemberIn(BaseModel):
+class MemberIn(StrictModel):
     email: str
 
     @field_validator("email")
@@ -525,7 +574,10 @@ class PlanMilestoneIn(BaseModel):
 
 
 class PlanPayload(BaseModel):
-    """Payload of a `kind="plan"` proposal (see docs/API.md)."""
+    """Payload of a `kind="plan"` proposal (see docs/API.md).
+
+    Lenient on purpose for the agent's own payload (extra keys from the model are dropped); a payload
+    edited by the student is validated with extra="forbid" in app/services/proposals.py."""
 
     summary: str = Field(default="", max_length=10_000)
     fits_deadline: bool = True
@@ -585,7 +637,7 @@ class ScopePayload(ScopeIn):
     """Payload of a `kind="scope"` proposal: the scope fields (see docs/API.md)."""
 
 
-class ProposalAccept(BaseModel):
+class ProposalAccept(StrictModel):
     """Optional body of the accept endpoint: an edited payload that replaces the agent's one."""
 
     payload: dict[str, Any] | None = None

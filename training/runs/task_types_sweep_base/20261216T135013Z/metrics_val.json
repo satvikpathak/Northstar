@@ -1,0 +1,370 @@
+{
+ "micro_precision": 0.6025181869054281,
+ "micro_recall": 0.5684493954912624,
+ "micro_f1": 0.5849881828801173,
+ "macro_f1": 0.41102057024317096,
+ "threshold": 0.7,
+ "n_samples": 13133,
+ "n_labels": 50,
+ "labels_per_sample_true": 1.4422447270235286,
+ "labels_per_sample_pred": 1.36069443386888,
+ "precision_at_1": 0.6833168354526765,
+ "recall_at_1": 0.5736042369941707,
+ "precision_at_3": 0.35214091728216446,
+ "recall_at_3": 0.8112764478598636,
+ "precision_at_5": 0.23924465087946395,
+ "recall_at_5": 0.8900928274243587,
+ "per_label": [
+  {
+   "label": "any-to-any",
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "support": 7
+  },
+  {
+   "label": "audio-classification",
+   "precision": 0.507,
+   "recall": 0.4785,
+   "f1": 0.4924,
+   "support": 303
+  },
+  {
+   "label": "audio-text-to-text",
+   "precision": 0.375,
+   "recall": 0.1875,
+   "f1": 0.25,
+   "support": 16
+  },
+  {
+   "label": "audio-to-audio",
+   "precision": 0.283,
+   "recall": 0.1786,
+   "f1": 0.219,
+   "support": 84
+  },
+  {
+   "label": "automatic-speech-recognition",
+   "precision": 0.5961,
+   "recall": 0.8164,
+   "f1": 0.6891,
+   "support": 414
+  },
+  {
+   "label": "depth-estimation",
+   "precision": 0.45,
+   "recall": 0.5625,
+   "f1": 0.5,
+   "support": 48
+  },
+  {
+   "label": "document-question-answering",
+   "precision": 0.28,
+   "recall": 0.2958,
+   "f1": 0.2877,
+   "support": 71
+  },
+  {
+   "label": "feature-extraction",
+   "precision": 0.6151,
+   "recall": 0.2845,
+   "f1": 0.389,
+   "support": 573
+  },
+  {
+   "label": "fill-mask",
+   "precision": 0.2199,
+   "recall": 0.3897,
+   "f1": 0.2812,
+   "support": 136
+  },
+  {
+   "label": "graph-ml",
+   "precision": 0.4615,
+   "recall": 0.2897,
+   "f1": 0.3559,
+   "support": 145
+  },
+  {
+   "label": "image-classification",
+   "precision": 0.5985,
+   "recall": 0.5325,
+   "f1": 0.5636,
+   "support": 616
+  },
+  {
+   "label": "image-feature-extraction",
+   "precision": 0.1163,
+   "recall": 0.0943,
+   "f1": 0.1042,
+   "support": 53
+  },
+  {
+   "label": "image-segmentation",
+   "precision": 0.5859,
+   "recall": 0.3778,
+   "f1": 0.4594,
+   "support": 352
+  },
+  {
+   "label": "image-text-to-text",
+   "precision": 0.2996,
+   "recall": 0.3736,
+   "f1": 0.3325,
+   "support": 182
+  },
+  {
+   "label": "image-to-3d",
+   "precision": 0.5125,
+   "recall": 0.5942,
+   "f1": 0.5503,
+   "support": 69
+  },
+  {
+   "label": "image-to-image",
+   "precision": 0.3174,
+   "recall": 0.2598,
+   "f1": 0.2857,
+   "support": 281
+  },
+  {
+   "label": "image-to-text",
+   "precision": 0.4213,
+   "recall": 0.3852,
+   "f1": 0.4024,
+   "support": 431
+  },
+  {
+   "label": "image-to-video",
+   "precision": 0.2558,
+   "recall": 0.2821,
+   "f1": 0.2683,
+   "support": 39
+  },
+  {
+   "label": "keypoint-detection",
+   "precision": 0.5,
+   "recall": 0.1667,
+   "f1": 0.25,
+   "support": 24
+  },
+  {
+   "label": "multiple-choice",
+   "precision": 0.3107,
+   "recall": 0.2963,
+   "f1": 0.3033,
+   "support": 108
+  },
+  {
+   "label": "object-detection",
+   "precision": 0.5945,
+   "recall": 0.4382,
+   "f1": 0.5045,
+   "support": 445
+  },
+  {
+   "label": "question-answering",
+   "precision": 0.5774,
+   "recall": 0.5086,
+   "f1": 0.5408,
+   "support": 1636
+  },
+  {
+   "label": "reinforcement-learning",
+   "precision": 0.522,
+   "recall": 0.5779,
+   "f1": 0.5485,
+   "support": 308
+  },
+  {
+   "label": "robotics",
+   "precision": 0.9711,
+   "recall": 0.9357,
+   "f1": 0.9531,
+   "support": 1867
+  },
+  {
+   "label": "sentence-similarity",
+   "precision": 0.3364,
+   "recall": 0.4586,
+   "f1": 0.3881,
+   "support": 157
+  },
+  {
+   "label": "summarization",
+   "precision": 0.6032,
+   "recall": 0.2178,
+   "f1": 0.32,
+   "support": 349
+  },
+  {
+   "label": "table-question-answering",
+   "precision": 0.3818,
+   "recall": 0.1132,
+   "f1": 0.1746,
+   "support": 371
+  },
+  {
+   "label": "tabular-classification",
+   "precision": 0.4586,
+   "recall": 0.6637,
+   "f1": 0.5424,
+   "support": 785
+  },
+  {
+   "label": "tabular-regression",
+   "precision": 0.4158,
+   "recall": 0.5537,
+   "f1": 0.4749,
+   "support": 410
+  },
+  {
+   "label": "text-classification",
+   "precision": 0.7031,
+   "recall": 0.324,
+   "f1": 0.4436,
+   "support": 1864
+  },
+  {
+   "label": "text-generation",
+   "precision": 0.7063,
+   "recall": 0.7708,
+   "f1": 0.7371,
+   "support": 3547
+  },
+  {
+   "label": "text-ranking",
+   "precision": 0.32,
+   "recall": 0.1951,
+   "f1": 0.2424,
+   "support": 41
+  },
+  {
+   "label": "text-retrieval",
+   "precision": 0.6314,
+   "recall": 0.6962,
+   "f1": 0.6622,
+   "support": 711
+  },
+  {
+   "label": "text-to-3d",
+   "precision": 0.6842,
+   "recall": 0.5,
+   "f1": 0.5778,
+   "support": 26
+  },
+  {
+   "label": "text-to-audio",
+   "precision": 0.1667,
+   "recall": 0.1667,
+   "f1": 0.1667,
+   "support": 24
+  },
+  {
+   "label": "text-to-image",
+   "precision": 0.4831,
+   "recall": 0.6942,
+   "f1": 0.5697,
+   "support": 206
+  },
+  {
+   "label": "text-to-speech",
+   "precision": 0.4831,
+   "recall": 0.6596,
+   "f1": 0.5577,
+   "support": 282
+  },
+  {
+   "label": "text-to-video",
+   "precision": 0.3291,
+   "recall": 0.4906,
+   "f1": 0.3939,
+   "support": 53
+  },
+  {
+   "label": "time-series-forecasting",
+   "precision": 0.4879,
+   "recall": 0.719,
+   "f1": 0.5813,
+   "support": 363
+  },
+  {
+   "label": "token-classification",
+   "precision": 0.545,
+   "recall": 0.3686,
+   "f1": 0.4398,
+   "support": 312
+  },
+  {
+   "label": "translation",
+   "precision": 0.68,
+   "recall": 0.5688,
+   "f1": 0.6194,
+   "support": 269
+  },
+  {
+   "label": "unconditional-image-generation",
+   "precision": 0.16,
+   "recall": 0.1905,
+   "f1": 0.1739,
+   "support": 21
+  },
+  {
+   "label": "video-classification",
+   "precision": 0.5487,
+   "recall": 0.6631,
+   "f1": 0.6005,
+   "support": 187
+  },
+  {
+   "label": "video-text-to-text",
+   "precision": 0.3058,
+   "recall": 0.6491,
+   "f1": 0.4157,
+   "support": 57
+  },
+  {
+   "label": "video-to-video",
+   "precision": 0.25,
+   "recall": 0.2143,
+   "f1": 0.2308,
+   "support": 14
+  },
+  {
+   "label": "visual-document-retrieval",
+   "precision": 0.6176,
+   "recall": 0.6774,
+   "f1": 0.6462,
+   "support": 31
+  },
+  {
+   "label": "visual-question-answering",
+   "precision": 0.5314,
+   "recall": 0.6398,
+   "f1": 0.5806,
+   "support": 397
+  },
+  {
+   "label": "voice-activity-detection",
+   "precision": 0.25,
+   "recall": 0.1667,
+   "f1": 0.2,
+   "support": 6
+  },
+  {
+   "label": "zero-shot-classification",
+   "precision": 0.1707,
+   "recall": 0.0933,
+   "f1": 0.1207,
+   "support": 75
+  },
+  {
+   "label": "zero-shot-image-classification",
+   "precision": 0.64,
+   "recall": 0.0914,
+   "f1": 0.16,
+   "support": 175
+  }
+ ],
+ "split": "val"
+}

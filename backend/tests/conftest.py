@@ -1,9 +1,11 @@
 import os
+import threading
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("ENVIRONMENT", "test")
 os.environ.setdefault("SCHEDULER_ENABLED", "false")
 os.environ.setdefault("SEED_DEMO", "false")
+os.environ.setdefault("ML_ENCODER", "hash")  # tests that need the real model build it
 os.environ.setdefault("JWT_SECRET", "test-only-secret-that-is-at-least-32-bytes-long")
 
 from datetime import date  # noqa: E402
@@ -39,6 +41,22 @@ def _fresh_db(tmp_path, monkeypatch):
     SQLModel.metadata.create_all(engine)
     monkeypatch.setattr(get_settings(), "upload_dir", str(tmp_path / "uploads"))
     yield
+    _join_ml_background_threads()
+
+
+def _join_ml_background_threads(timeout_s: float = 10.0) -> None:
+    """Let the ML layer's detached threads (warm-up, refresh/indexing, deferred rescores) of this test finish.
+
+    They share the in-memory SQLite connection (StaticPool); one still writing when the next test drops and
+    recreates the tables can roll back that test's fixture rows. The ML pool's idle workers (``ml_<n>``) are
+    left alone: they never exit.
+    """
+    for thread in threading.enumerate():
+        if thread is threading.current_thread() or not thread.daemon:
+            continue
+        name = thread.name
+        if name.startswith("ml-") or "_rescore_when_ready" in name:
+            thread.join(timeout_s)
 
 
 @pytest.fixture

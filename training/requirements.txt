@@ -1,0 +1,16 @@
+# Training image dependencies (CPU only). torch comes from the official CPU wheel index (see Dockerfile).
+torch==2.15.0+cpu
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==26.0.1
+scikit-learn==1.10.0
+datasets==5.2.0
+fastembed==0.10.0
+matplotlib==3.11.2
+jupyter==1.1.1
+nbconvert==7.18.0
+ipykernel==7.4.0
+tqdm==4.70.2
+onnx==1.23.2
+safetensors==0.8.0
+ruff==0.17.7

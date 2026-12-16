@@ -91,8 +91,55 @@ def test_chat_without_api_key_reports_error(client, project, student, monkeypatc
     events = parse_sse(res.text)
     assert [n for n, _ in events] == ["run_started", "error", "run_finished"]
     assert "ANTHROPIC_API_KEY is not set" in events[1][1]["message"]
-    roles = [m["role"] for m in client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json()]
-    assert roles == ["user"]
+    history = client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json()
+    # A failed run still answers the student's message, with the reason, linked to the failed run.
+    assert [m["role"] for m in history] == ["user", "assistant"]
+    assert "could not answer" in history[1]["content"]
+    assert "ANTHROPIC_API_KEY is not set" in history[1]["content"]
+    assert history[1]["run_id"] == events[0][1]["run_id"]
+
+
+def test_chat_refusal_still_gets_an_assistant_reply(client, project, student):
+    use_fake(turn(stop="refusal"))
+    res = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
+    finished = parse_sse(res.text)[-1][1]
+    assert finished["status"] == "refused"
+    history = client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json()
+    assert [m["role"] for m in history] == ["user", "assistant"]
+    assert "declined" in history[1]["content"]
+
+    # The failure notice is not replayed to the model as an assistant turn on the next message.
+    fake = use_fake(turn(text("Hello again.")))
+    client.post(f"/api/projects/{project.id}/chat", json={"message": "hello?"}, headers=auth(student))
+    (call,) = fake.messages.calls[-1:]
+    assert [m["role"] for m in call["messages"]] == ["user"]
+    assert "declined" not in json.dumps(call["messages"])
+
+
+def test_chat_run_with_no_text_gets_a_plain_failure_reply(client, project, student):
+    use_fake(turn())  # end_turn with no text at all
+    client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
+    history = client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json()
+    assert history[1]["content"] == "Sorry, I could not answer this time (the run failed). Please try again."
+    assert history[1]["synthetic"] is True and history[0]["synthetic"] is False
+
+    # The run itself ended "done", so only the explicit marker keeps the notice out of the model's history.
+    fake = use_fake(turn(text("Hello again.")))
+    client.post(f"/api/projects/{project.id}/chat", json={"message": "hello?"}, headers=auth(student))
+    (call,) = fake.messages.calls
+    assert [m["role"] for m in call["messages"]] == ["user"]
+    assert "could not answer" not in json.dumps(call["messages"])
+    assert call["messages"][0]["content"].startswith("hi")  # the earlier user message is still there
+
+
+def test_real_assistant_replies_stay_in_the_model_history(client, project, student):
+    use_fake(turn(text("First answer.")))
+    client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
+    fake = use_fake(turn(text("Second answer.")))
+    client.post(f"/api/projects/{project.id}/chat", json={"message": "more"}, headers=auth(student))
+    (call,) = fake.messages.calls
+    assert [m["role"] for m in call["messages"]] == ["user", "assistant", "user"]
+    assert call["messages"][1]["content"] == "First answer."
 
 
 def test_project_access_is_enforced(client, session, project):

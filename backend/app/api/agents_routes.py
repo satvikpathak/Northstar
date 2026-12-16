@@ -9,21 +9,24 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlmodel import Session, col, select
 from sse_starlette.sse import EventSourceResponse
 
 from app.agents import llm
 from app.agents.pricing import ALLOWED_MODELS
-from app.agents.runtime import AgentRuntime
+from app.agents.runtime import LIVE_REVIEWS, AgentRuntime
 from app.agents.seed import EFFORTS, load_seed_agents, reset_agent
 from app.agents.tools.project import resolve_checklist
 from app.agents.tools.registry import all_tools, list_tools
 from app.auth import can_access_project, get_current_user, get_project_for_user, require_role
+from app.config import get_settings
 from app.db import engine, get_session
 from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
-from app.services.checkin import run_checkin
-from app.services.usage_limits import run_limit_exceeded
+from app.schemas import StrictModel
+from app.services import spend_ledger
+from app.services.checkin import NUDGE_MAX_TOKENS, run_checkin
+from app.services.usage_limits import budget_exceeded
 
 router = APIRouter(prefix="/api", tags=["agents"])
 
@@ -41,20 +44,20 @@ def get_runtime() -> AgentRuntime:
 # ---------------------------------------------------------------- request bodies
 
 
-class ChatIn(BaseModel):
+class ChatIn(StrictModel):
     message: str = Field(min_length=1, max_length=8000)
     agent: str = "mentor"
 
 
-class RunIn(BaseModel):
+class RunIn(StrictModel):
     task: str = Field(min_length=1, max_length=8000)
 
 
-class ReviewIn(BaseModel):
+class ReviewIn(StrictModel):
     checklist_id: int | None = None
 
 
-class AgentConfigUpdate(BaseModel):
+class AgentConfigUpdate(StrictModel):
     system_prompt: str | None = Field(default=None, min_length=1, max_length=30000)
     model: str | None = None
     effort: str | None = None
@@ -164,9 +167,22 @@ def _descendants(session: Session, run_ids: list[int]) -> dict[int, list[AgentRu
     return result
 
 
-def enforce_run_limits(session: Session, project_id: int, user: User) -> None:
-    """429 (before any stream opens) when the project's daily budget or the user's hourly runs are used up."""
-    problem = run_limit_exceeded(session, project_id, user.id)
+def failed_reply(reason: str | None) -> str:
+    """The assistant chat message stored when a chat run ends without an answer."""
+    return f"Sorry, I could not answer this time ({reason or 'the run failed'}). Please try again."
+
+
+def enforce_run_limits(
+    session: Session, project_id: int, user: User, agent: str = "mentor", max_tokens: int | None = None
+) -> None:
+    """429 (before any stream opens) when a daily budget has no room for the run's first model call, or the
+    user's hourly runs are used up."""
+    cfg = session.get(AgentConfig, agent)
+    tokens = get_settings().agent_max_tokens if max_tokens is None else max_tokens
+    first_call = spend_ledger.least_reservation(cfg.model if cfg else "", tokens)
+    problem = budget_exceeded(session, project_id, next_call=first_call)
+    if problem is None:  # checks the hourly limit and counts this run in one locked step
+        problem = spend_ledger.claim_run_slot(session.get_bind(), user_id=user.id, project_id=project_id)
     if problem is not None:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
@@ -205,14 +221,28 @@ async def chat(
     project = get_project_for_user(project_id, session, user)
     if body.agent not in CHAT_AGENTS:
         raise HTTPException(422, f"agent must be one of {', '.join(CHAT_AGENTS)}")
-    enforce_run_limits(session, project.id, user)
+    enforce_run_limits(session, project.id, user, body.agent)
     previous = session.exec(
         select(ChatMessage)
         .where(ChatMessage.project_id == project.id)
         .order_by(col(ChatMessage.created_at).desc(), col(ChatMessage.id).desc())
         .limit(CHAT_HISTORY_LIMIT)
     ).all()
-    history = [{"role": m.role, "content": m.content} for m in reversed(previous)]
+    # Server-written notices (``synthetic``) and a failed or refused run's partial answer are shown to the
+    # team but not sent back to the model as something it said.
+    failed_runs = set(
+        session.exec(
+            select(AgentRun.id).where(
+                col(AgentRun.id).in_([m.run_id for m in previous if m.role == "assistant" and m.run_id]),
+                col(AgentRun.status).in_(["failed", "refused"]),
+            )
+        ).all()
+    )
+    history = [
+        {"role": m.role, "content": m.content}
+        for m in reversed(previous)
+        if not (m.role == "assistant" and (m.synthetic or m.run_id in failed_runs))
+    ]
     session.add(
         ChatMessage(project_id=project.id, role="user", content=body.message.strip(), agent=body.agent)
     )
@@ -220,30 +250,49 @@ async def chat(
 
     async def events() -> AsyncIterator[dict[str, Any]]:
         top_run: int | None = None
-        async for event in runtime.run(
-            body.agent,
-            project_id=project_id,
-            task=body.message.strip(),
-            trigger="chat",
-            history=history,
-            user_id=user.id,
-        ):
-            data = event["data"]
-            if event["type"] == "run_started" and top_run is None:
-                top_run = data["run_id"]
-            if event["type"] == "run_finished" and data["run_id"] == top_run and data.get("final_text"):
-                with Session(engine) as db:
-                    db.add(
-                        ChatMessage(
-                            project_id=project_id,
-                            role="assistant",
-                            content=data["final_text"],
-                            agent=body.agent,
-                            run_id=top_run,
-                        )
+        replied = False
+
+        def reply(content: str, synthetic: bool) -> None:
+            nonlocal replied
+            replied = True
+            with Session(engine) as db:
+                db.add(
+                    ChatMessage(
+                        project_id=project_id,
+                        role="assistant",
+                        content=content,
+                        agent=body.agent,
+                        run_id=top_run,
+                        synthetic=synthetic,
                     )
-                    db.commit()
-            yield event
+                )
+                db.commit()
+
+        try:
+            async for event in runtime.run(
+                body.agent,
+                project_id=project_id,
+                task=body.message.strip(),
+                trigger="chat",
+                history=history,
+                user_id=user.id,
+            ):
+                data = event["data"]
+                if event["type"] == "run_started" and top_run is None:
+                    top_run = data["run_id"]
+                if event["type"] == "run_finished" and data["run_id"] == top_run and not replied:
+                    # A run that ends without an answer (model error, refusal, budget) still gets a reply,
+                    # so the student's message is never left without one in the chat history.
+                    status_note = data.get("status") if data.get("status") != "done" else None
+                    reason = data.get("error") or status_note
+                    if data.get("final_text"):
+                        reply(data["final_text"], synthetic=False)
+                    else:
+                        reply(failed_reply(reason), synthetic=True)
+                yield event
+        finally:
+            if not replied:
+                reply(failed_reply("the answer was interrupted before it finished"), synthetic=True)
 
     return _stream(events())
 
@@ -269,6 +318,7 @@ def chat_history(
             "content": m.content,
             "agent": m.agent,
             "run_id": m.run_id,
+            "synthetic": m.synthetic,
             "created_at": _iso(m.created_at),
         }
         for m in reversed(rows)
@@ -295,7 +345,7 @@ async def run_agent(
         )
     if agent not in RUN_AGENTS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown agent '{agent}'")
-    enforce_run_limits(session, project.id, user)
+    enforce_run_limits(session, project.id, user, agent)
     return _stream(
         runtime.run(agent, project_id=project.id, task=body.task.strip(), trigger="api", user_id=user.id)
     )
@@ -318,7 +368,7 @@ async def review_submission(
     checklist = resolve_checklist(session, project, requested)
     if checklist is None or (requested is not None and checklist.id != requested):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Checklist not found")
-    enforce_run_limits(session, project.id, user)
+    enforce_run_limits(session, project.id, user, "reviewer")
     review = Review(
         project_id=project.id, submission_id=submission.id, checklist_id=checklist.id, status="running"
     )
@@ -335,6 +385,7 @@ async def review_submission(
 
     async def events() -> AsyncIterator[dict[str, Any]]:
         top_run: int | None = None
+        LIVE_REVIEWS.add(review_id)
         try:
             async for event in runtime.run(
                 "reviewer", project_id=project_id, task=task, trigger="review", extra=extra, user_id=user.id
@@ -350,6 +401,7 @@ async def review_submission(
                             db.commit()
                 yield event
         finally:
+            LIVE_REVIEWS.discard(review_id)
             with Session(engine) as db:
                 row = db.get(Review, review_id)
                 if row is not None and row.status == "running":
@@ -371,7 +423,7 @@ async def checkin_now(
 ) -> dict[str, Any]:
     project = get_project_for_user(project_id, session, user)
     if llm.llm_configured():  # the template-only check-in costs nothing, so it is never limited
-        enforce_run_limits(session, project.id, user)
+        enforce_run_limits(session, project.id, user, "mentor", NUDGE_MAX_TOKENS)
     nudge = await run_checkin(session, project, user_id=user.id)
     return {
         "id": nudge.id,

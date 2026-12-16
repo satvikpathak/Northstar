@@ -1,0 +1,80 @@
+{
+ "selection": "highest validation micro-F1; test metrics were not used",
+ "chosen": "task_types_sweep_c (re-run as training/runs/task_types/20261216T135518Z with the same seed: identical validation micro-F1)",
+ "runs": [
+  {
+   "run": "training/runs/task_types_sweep_base/20261216T135013Z",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.3,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "val_micro_f1": 0.5849881828801173,
+   "val_macro_f1": 0.41102057024317096,
+   "val_precision_at_1": 0.6833168354526765,
+   "best_epoch": 14
+  },
+  {
+   "run": "training/runs/task_types_sweep_a/20261216T135056Z",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.01,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "val_micro_f1": 0.5830148175297136,
+   "val_macro_f1": 0.38163152253471383,
+   "val_precision_at_1": 0.6898652250057108,
+   "best_epoch": 7
+  },
+  {
+   "run": "training/runs/task_types_sweep_b/20261216T135013Z",
+   "hidden_sizes": [
+    1024,
+    512
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.01,
+   "learning_rate": 0.001,
+   "pos_weight_cap": 10.0,
+   "val_micro_f1": 0.5966465319725057,
+   "val_macro_f1": 0.4236917385908852,
+   "val_precision_at_1": 0.6946623010736314,
+   "best_epoch": 14
+  },
+  {
+   "run": "training/runs/task_types_sweep_c/20261216T135129Z",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "val_micro_f1": 0.608382715047217,
+   "val_macro_f1": 0.3799030417243551,
+   "val_precision_at_1": 0.704104165080332,
+   "best_epoch": 34
+  },
+  {
+   "run": "training/runs/task_types_sweep_d/20261216T135134Z",
+   "hidden_sizes": [
+    2048
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.05,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "val_micro_f1": 0.5993311383610298,
+   "val_macro_f1": 0.41451566809739065,
+   "val_precision_at_1": 0.6936724282342192,
+   "best_epoch": 15
+  }
+ ]
+}

@@ -1,0 +1,70 @@
+{
+ "task": "All pairs of 16 hand-written project descriptions; 5 pairs describe the same project.",
+ "pairs": 120,
+ "duplicates": 5,
+ "threshold": 0.78,
+ "precision": 1.0,
+ "recall": 0.8,
+ "auc": 0.9983,
+ "duplicate_similarity": {
+  "min": 0.7626,
+  "max": 0.9184
+ },
+ "non_duplicate_similarity": {
+  "max": 0.7716,
+  "mean": 0.6206
+ },
+ "duplicate_pairs": [
+  {
+   "a": "sentiment-reviews",
+   "b": "dup-sentiment",
+   "duplicate": true,
+   "similarity": 0.7626
+  },
+  {
+   "a": "plant-disease",
+   "b": "dup-plant",
+   "duplicate": true,
+   "similarity": 0.9184
+  },
+  {
+   "a": "chest-xray",
+   "b": "dup-xray",
+   "duplicate": true,
+   "similarity": 0.9183
+  },
+  {
+   "a": "sign-language",
+   "b": "dup-sign",
+   "duplicate": true,
+   "similarity": 0.8328
+  },
+  {
+   "a": "toxic-comments",
+   "b": "dup-toxic",
+   "duplicate": true,
+   "similarity": 0.8791
+  }
+ ],
+ "hardest_non_duplicates": [
+  {
+   "a": "plant-disease",
+   "b": "near-plant-yield",
+   "duplicate": false,
+   "similarity": 0.7716
+  },
+  {
+   "a": "chest-xray",
+   "b": "near-xray-report",
+   "duplicate": false,
+   "similarity": 0.7622
+  },
+  {
+   "a": "fake-news",
+   "b": "toxic-comments",
+   "duplicate": false,
+   "similarity": 0.7414
+  }
+ ],
+ "note": "The threshold was set just above the most similar different-project pair measured here (in-sample); the two distributions overlap, so one duplicate falls below it."
+}

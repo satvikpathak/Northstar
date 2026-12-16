@@ -1,0 +1,118 @@
+{
+ "source": {
+  "name": "arXiv metadata snapshot (Cornell University / arXiv), Hugging Face mirror",
+  "url": "https://huggingface.co/datasets/librarian-bots/arxiv-metadata-snapshot",
+  "original": "https://www.kaggle.com/datasets/Cornell-University/arxiv",
+  "licence": "CC0-1.0 (dataset card: license: cc0-1.0)",
+  "fields_used": [
+   "id",
+   "title",
+   "abstract",
+   "categories",
+   "update_date"
+  ],
+  "extra": {
+   "taxonomy": "https://arxiv.org/category_taxonomy (category names and aliases)"
+  }
+ },
+ "download": null,
+ "processing": {
+  "seed": 13,
+  "raw_rows": 3224635,
+  "raw_shards": [
+   {
+    "file": "train-00000-of-00011.parquet",
+    "bytes": 284033689,
+    "sha256": "2b0cd657765299c06a53f40d18d9a6be707b7bb5ac67cc99afea12c1eb1f6b2d"
+   },
+   {
+    "file": "train-00001-of-00011.parquet",
+    "bytes": 280398761,
+    "sha256": "6a9f1721f2ff83a9554966ea5fb3b6082e06a7b6a0e9a60c65c9b45a49b40f2e"
+   },
+   {
+    "file": "train-00002-of-00011.parquet",
+    "bytes": 275725802,
+    "sha256": "5ceb8990b71f0026e6a99e06ffdaaa6fafb1283a811b91e113638ee17b9d6724"
+   },
+   {
+    "file": "train-00003-of-00011.parquet",
+    "bytes": 269293149,
+    "sha256": "1326619f9081a0ab3e26ce0a47368fe719eca3769e3d0c1fd937c5c5a72a8bbf"
+   },
+   {
+    "file": "train-00004-of-00011.parquet",
+    "bytes": 262530975,
+    "sha256": "c0643e0a72b30a834386abf2442abbea9ce654082d08c2e058baf496c560ffbf"
+   },
+   {
+    "file": "train-00005-of-00011.parquet",
+    "bytes": 254418986,
+    "sha256": "22ccd6bb2b32a3f6bb597b064930b9d0ab87a2e500ae4d30033f4fba6806c68a"
+   },
+   {
+    "file": "train-00006-of-00011.parquet",
+    "bytes": 243101946,
+    "sha256": "35a9c6ef73f51a0b2c57d131297bbfd627df2a2e63ed2052a51fa735413e9d7b"
+   },
+   {
+    "file": "train-00007-of-00011.parquet",
+    "bytes": 233806666,
+    "sha256": "b831a8bd9ca4ff409e12759b0f0529e1304bd8b0be1a97aea1c6ef3ec8c3a694"
+   },
+   {
+    "file": "train-00008-of-00011.parquet",
+    "bytes": 222733408,
+    "sha256": "a3fa8db6eac9fb17dfdfdf65be4fae0c9ed5e65480683a98959e845099180984"
+   },
+   {
+    "file": "train-00009-of-00011.parquet",
+    "bytes": 200637171,
+    "sha256": "f6b76c2cfa337ae252b5aec4e4d1e06a4b9e64fff8890b8aa54db61b60cd192a"
+   },
+   {
+    "file": "train-00010-of-00011.parquet",
+    "bytes": 174286181,
+    "sha256": "e3b1b851f16bb1f579c37f16d2b14f8d2bbd1d1930e7fabf0b4e9639c12fc745"
+   }
+  ],
+  "after_id_dedupe": 3224542,
+  "dropped_withdrawn": 1490,
+  "dropped_short_abstract": 45683,
+  "dropped_duplicate_text": 467,
+  "clean_rows": 3176902,
+  "sampled_rows": 1230245,
+  "cap_per_primary": 12000,
+  "dropped_no_label_in_set": 2458,
+  "n_labels": 146,
+  "min_train_support": 1500,
+  "train_rows": 1104964,
+  "train_labels_per_paper_mean": 1.6819136189052313,
+  "val_rows": 61385,
+  "val_labels_per_paper_mean": 1.6791561456381852,
+  "test_rows": 61438,
+  "test_labels_per_paper_mean": 1.6877176991438523,
+  "primary_in_label_set_frac_test": 0.9935870308278264
+ },
+ "splits": {
+  "train": {
+   "file": "train.parquet",
+   "rows": 1104964,
+   "sha256": "9d126ea3fab08d5c2f57b3e1a2445b2188821a2c926a330f13be44f18db0df1d",
+   "sha256_verified": true
+  },
+  "val": {
+   "file": "val.parquet",
+   "rows": 61385,
+   "sha256": "34c98ef0639a6739d0a269d6ce2f427f7a84f3aa8fc29180c320e476a1d737d2",
+   "sha256_verified": true
+  },
+  "test": {
+   "file": "test.parquet",
+   "rows": 61438,
+   "sha256": "cd891dac2bd827c37f8528d804169bd8cbc059afb7b15380ef4c8a38b2bcb242",
+   "sha256_verified": true
+  }
+ },
+ "labels_file_sha256": "00fdab7242183e72c1e8ddc3db1e8fcc6eda6c7fc2595a4e8598dbbf59702e22"
+}
