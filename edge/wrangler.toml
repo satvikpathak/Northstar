@@ -1,35 +1,49 @@
-# ProjectPilot edge proxy. Deploy: `npm run deploy` (CI passes the real origins with --var, see edge/README.md).
-# Secret (never in this file): `npx wrangler secret put EDGE_SECRET` - the same value the two Cloud Run services get.
-name = "projectpilot-edge"
+# Northstar edge proxy (Worker "northstar-edge"). Deploy: `npm run deploy` (CI runs it, see docs/DEPLOYMENT.md).
+# Secrets (never in this file), each set once with `npx wrangler secret put <NAME>`:
+#   EDGE_SECRET  - the same value as the API's EDGE_SECRET on Render and the web Worker's EDGE_SECRET
+#   CRON_SECRET  - the same value as the API's CRON_SECRET (only used when WEEKLY_CHECKIN = "on")
+name = "northstar-edge"
 main = "src/index.ts"
-# >= 2024-11-11 so fetch() honours `cache: "no-store"` (src/index.ts uses it for pages and /api).
+# >= 2024-11-11 so fetch() honours `cache: "no-store"` (src/proxy.ts uses it for pages and /api).
 compatibility_date = "2026-12-01"
 
-# Start on the free https://projectpilot-edge.<account>.workers.dev URL: no domain needed.
+# Start on the free https://northstar-edge.<account>.workers.dev URL: no domain needed.
 workers_dev = true
 # Version/preview URLs would run this Worker on other hostnames; it is still safe (same code, same secret), but off is tidier.
 preview_urls = false
 
 # Moving to a custom domain later (the zone must be on Cloudflare, DNS records Proxied): uncomment, set the zone,
 # and in the dashboard set the route's failure mode to "Fail closed" so a used-up free quota shows an error page
-# instead of letting requests fall through to the placeholder DNS record. Then set workers_dev = false.
+# instead of letting requests fall through. Then set workers_dev = false.
 # routes = [
-#   { pattern = "projectpilot.example.com/*", zone_name = "example.com" },
+#   { pattern = "northstar.example.com/*", zone_name = "example.com" },
 # ]
 
-# Build assets and public files (filled by scripts/collect-assets.sh from the Next build). Cloudflare serves a request
-# that matches a file here directly, for free and without counting against the Worker quota; only the rest runs the
-# Worker. dist-assets/_headers adds the immutable cache and security headers to those files.
+# Build assets and public files (scripts/collect-assets.sh copies them from the OpenNext build). Cloudflare serves a
+# request that matches a file here directly, for free and without counting against the Worker quota; only the rest
+# runs the Worker. dist-assets/_headers adds the immutable cache and security headers to those files.
 [assets]
 directory = "./dist-assets"
 binding = "ASSETS"
 not_found_handling = "none"
 
+# Pages go to the Next.js Worker through a service binding: northstar-web has no public URL at all (workers_dev =
+# false in frontend/wrangler.jsonc), and its middleware still requires the edge secret.
+[[services]]
+binding = "WEB"
+service = "northstar-web"
+
 [vars]
-# The two Cloud Run service URLs. Placeholders on purpose: the Worker answers 503 until real https URLs are set,
-# so a half-configured deploy fails closed. CI overrides them with `wrangler deploy --var API_ORIGIN:... --var WEB_ORIGIN:...`.
-API_ORIGIN = "https://REPLACE-with-the-projectpilot-api-run.app-URL"
-WEB_ORIGIN = "https://REPLACE-with-the-projectpilot-web-run.app-URL"
+# The API on Render (render.yaml). Not a secret: it refuses every request without EDGE_SECRET except /api/health.
+API_ORIGIN = "https://northstar-api.onrender.com"
+# "on" runs the weekly agent check-in for every project (it spends Claude API credit). Off by default.
+WEEKLY_CHECKIN = "off"
+
+# Cron Triggers (free plan: 5 per account). The strings must match KEEP_WARM_CRON / WEEKLY_CHECKIN_CRON in src/proxy.ts.
+#   */14 * * * *  keep-warm: GET /api/health so the free Render service never reaches its 15-minute idle sleep
+#   0 9 * * MON   weekly check-in at 09:00 UTC Monday (does nothing unless WEEKLY_CHECKIN = "on")
+[triggers]
+crons = ["*/14 * * * *", "0 9 * * MON"]
 
 [observability]
 enabled = true
