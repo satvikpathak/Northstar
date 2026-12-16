@@ -146,13 +146,14 @@ export const PARTICLE_CONFIG = {
     leaveAt: 8,
     /** Each grain flies from its home in the big word to the same spot in the small logo (and back) in this many
      *  seconds, eased in and out. Reference (post720.mp4): the word leaves at ~8.0 s and the logo is whole by ~8.37 s. */
-    travel: 0.42,
-    /** Per-grain start delay, seconds (random in this range), so the word lifts off as dust, not as one block. */
+    travel: 0.38,
+    /** Per-grain start delay, seconds. Mostly by position (the word peels off from its left edge) with a little
+     *  randomness, so neighbouring grains travel together and the letters keep their shape: dust, not a smear. */
     stagger: [0.02, 0.06] as const,
     /** Sideways bow of each grain's path, as a fraction of its travel distance (the reference's curved sweep). */
     bow: 0.12,
     /** Curl-like wobble mid-flight, px at the reference width (zero at both ends). */
-    curl: 10,
+    curl: 6,
     /** Grains per device pixel of logo area; the rest fade out on the way, so the small logo keeps a grain texture
      *  instead of a solid blot. */
     logoDensity: 0.9,

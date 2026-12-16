@@ -247,9 +247,11 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   /** Eased flight progress of grain i toward the logo (0 = big word, 1 = logo) at flight time ft. */
   function grainProgress(i: number, ft: number): number {
     const [d0, d1] = C.dock.stagger;
-    const delay = d0 + (d1 - d0) * ((s.seed[i] * 5.31) % 1);
+    const across = (s.tx[i] - word.left) / Math.max(1, word.right - word.left);
+    const delay = d0 + (d1 - d0) * (0.8 * across + 0.2 * ((s.seed[i] * 5.31) % 1));
     const u = Math.min(1, Math.max(0, (ft - delay) / C.dock.travel));
-    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    // Ease out: the grains leave at once (the scroll already happened) and land softly.
+    return 1 - (1 - u) * (1 - u) * (1 - u);
   }
 
   /** 0 = the big wordmark, 1 = the small logo; overall progress of the current dock or undock (grain size). */
