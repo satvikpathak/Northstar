@@ -63,15 +63,16 @@ def _mark_old_notices(engine: Engine, tables: set[str]) -> None:
     """Every start, idempotent: flag the notices the server wrote before ``chatmessage.synthetic`` existed
     (or before this step ran on a database that already had the column), so they stay out of the model's
     history like new ones. A notice is an assistant row with the old notice text, or one attached to a run
-    that failed, was refused or ended without an answer. Rows already marked are not touched."""
+    that ended without an answer. Rows already marked are not touched."""
     columns = {c["name"] for c in inspect(engine).get_columns("chatmessage")}
     if "synthetic" not in columns:
         return
     conditions = ["content LIKE :prefix"]
     if "agentrun" in tables and "run_id" in columns:
         conditions.append(
-            "run_id IN (SELECT id FROM agentrun WHERE status IN ('failed', 'refused') "
-            "OR final_text IS NULL OR final_text = '')"
+            # A run without an answer: its chat row can only be a notice. A failed or refused run that kept a
+            # partial answer stored the model's own text, so it is not matched.
+            "run_id IN (SELECT id FROM agentrun WHERE final_text IS NULL OR final_text = '')"
         )
     with engine.begin() as conn:
         marked = conn.execute(
