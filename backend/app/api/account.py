@@ -101,18 +101,30 @@ def build_export(session: Session, user: User) -> dict[str, Any]:
         .join(ProjectMember, col(ProjectMember.project_id) == col(Project.id))
         .where(ProjectMember.user_id == user.id, Project.owner_id != user.id)
     ).all()
+    submissions_elsewhere = _rows(
+        session,
+        Submission,
+        Submission.created_by == user.id,
+        col(Submission.project_id).not_in(owned_ids),
+        exclude={"file_path"},
+    )
+    submission_ids_elsewhere = [r["id"] for r in submissions_elsewhere]
     return {
         "format": "projectpilot-export/1",
         "user": user.model_dump(mode="json", exclude={"password_hash"}),
         "projects": projects,
         "member_of": [{"project_id": pid, "title": title} for pid, title in memberships],
-        "submissions_elsewhere": _rows(
+        "submissions_elsewhere": submissions_elsewhere,
+        # The text chunks the ML layer stored for those submissions (not the raw vectors).
+        "ml_embeddings_elsewhere": _rows(
             session,
-            Submission,
-            Submission.created_by == user.id,
-            col(Submission.project_id).not_in(owned_ids),
-            exclude={"file_path"},
-        ),
+            Embedding,
+            Embedding.owner_type == "submission",
+            col(Embedding.owner_id).in_(submission_ids_elsewhere),
+            exclude={"vector"},
+        )
+        if submission_ids_elsewhere
+        else [],
         "agent_runs_elsewhere": runs_elsewhere,
         "agent_steps_elsewhere": _rows(session, AgentStep, col(AgentStep.run_id).in_(run_ids_elsewhere))
         if run_ids_elsewhere

@@ -155,3 +155,33 @@ def test_delete_removes_my_ml_rows_and_unlinks_my_spend(
     assert session.exec(select(ModelCallLedger).where(ModelCallLedger.user_id == sid)).all() == []
     (spend,) = session.exec(select(ModelCallLedger)).all()
     assert spend.user_id is None and spend.actual_usd == 0.25  # the spend still counts toward the caps
+
+
+def test_export_includes_ml_chunks_of_my_submissions_in_a_teammates_project(
+    client, student, other_student, make_project, session
+):
+    from app.ml.models import Embedding
+
+    theirs = make_project(other_student, title="Theirs")
+    session.add(ProjectMember(project_id=theirs.id, user_id=student.id))
+    mine = Submission(project_id=theirs.id, kind="text", text="my report", created_by=student.id)
+    other = Submission(project_id=theirs.id, kind="text", text="their report", created_by=other_student.id)
+    session.add_all([mine, other])
+    session.commit()
+    for sub, text in ((mine, "my chunk"), (other, "their chunk")):
+        session.add(
+            Embedding(
+                owner_type="submission",
+                owner_id=sub.id,
+                project_id=theirs.id,
+                text_hash="h",
+                model="m",
+                dim=1,
+                vector=b"\x00\x00\x80?",
+                text=text,
+            )
+        )
+    session.commit()
+    data = client.get("/api/account/export", headers=student.headers).json()
+    assert [e["text"] for e in data["ml_embeddings_elsewhere"]] == ["my chunk"]
+    assert "their chunk" not in str(data)
