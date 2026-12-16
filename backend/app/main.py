@@ -12,6 +12,7 @@ from app.agents.schema import upgrade_agent_tables
 from app.agents.seed import ensure_agent_configs
 from app.api import auth, checklists, datasets, faculty, plan, projects, proposals, scope, submissions
 from app.api.agents_routes import router as agents_router
+from app.api.insights import router as ml_router
 from app.config import get_settings
 from app.db import engine, init_db
 from app.seeds.loader import seed_checklists, seed_demo
@@ -61,6 +62,7 @@ for _router in (
     proposals.router,
     submissions.router,
     faculty.router,
+    ml_router,
 ):
     app.include_router(_router)
 
