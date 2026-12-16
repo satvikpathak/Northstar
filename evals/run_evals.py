@@ -406,7 +406,8 @@ def eval_similar(bge, settings: MLSettings) -> dict:
         "hardest_non_duplicates": sorted(
             (p for p in pairs if not p["duplicate"]), key=lambda p: -p["similarity"]
         )[:3],
-        "note": "The threshold was set between the two distributions measured here (in-sample).",
+        "note": "The threshold was set just above the most similar different-project pair measured here "
+        "(in-sample); the two distributions overlap, so one duplicate falls below it.",
     }
 
 
@@ -710,11 +711,17 @@ def eval_llm_reviewer(per_sub: dict, checklist_items: dict[str, dict], settings:
         }
     from app.config import get_settings
 
+    # get_settings() is cached, and get_checklist reads get_ml_settings().prior_in_checklist from it on every
+    # call, so setting the field on the cached object switches the prior on and off for the agent.
+    app_settings = get_settings()
+    previous = app_settings.ml_prior_in_checklist
     out = {"skipped": False, "estimate": estimate}
-    for condition in LLM_CONDITIONS:
-        get_settings().ml_prior_in_checklist = condition == "prior_shown"
-        out[condition] = asyncio.run(_run_llm_reviewer(per_sub, checklist_items, settings))
-    get_settings().ml_prior_in_checklist = True
+    try:
+        for condition in LLM_CONDITIONS:
+            app_settings.ml_prior_in_checklist = condition == "prior_shown"
+            out[condition] = asyncio.run(_run_llm_reviewer(per_sub, checklist_items, settings))
+    finally:
+        app_settings.ml_prior_in_checklist = previous
     return out
 
 

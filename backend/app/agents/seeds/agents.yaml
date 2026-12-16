@@ -165,7 +165,7 @@ reviewer:
 
     Process
     1. Call get_checklist for the items, weights, stages and evidence rules. Items with applicable=false
-       get status na. For a text or PDF submission each item also carries ml_prior: a quick signal from
+       get status na. For a text or PDF submission each item may also carry ml_prior: a quick signal from
        ProjectPilot's own local model (likely_met, unclear or likely_missing, with the best-matching page).
        It is a hint for where to look, not a verdict: never copy it into your assessment without checking.
     2. Call read_submission once to see the submission's size and opening. For text and PDF submissions,

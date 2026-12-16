@@ -83,3 +83,33 @@ async def test_the_prior_can_be_hidden_from_the_reviewer(
     ctx = ctx_for(session, project, "reviewer", submission_id=long_submission.id, checklist_id=checklist.id)
     out = await get_tool("get_checklist").handler(ctx, {})
     assert all("ml_prior" not in i for i in out.output["items"])
+
+
+async def test_hidden_prior_is_not_in_the_assess_item_reply(
+    session, project, checklist, long_submission, monkeypatch
+):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ml_prior_in_checklist", False, raising=False)
+    review = Review(project_id=project.id, submission_id=long_submission.id, checklist_id=checklist.id)
+    session.add(review)
+    session.commit()
+    ctx = ctx_for(
+        session,
+        project,
+        "reviewer",
+        review_id=review.id,
+        submission_id=long_submission.id,
+        checklist_id=checklist.id,
+    )
+    args = {
+        "item_id": "data",
+        "status": "met",
+        "score": 1,
+        "evidence": "We use the IMDB dataset",
+        "feedback": "Ok.",
+    }
+    out = await get_tool("assess_item").handler(ctx, args)
+    assert "prior" not in out.output["recorded"]
+    session.refresh(review)
+    assert "prior" in review.items[0]  # still stored for the report and the evals
