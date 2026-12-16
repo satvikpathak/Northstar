@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
+import { api, isApiError } from "@/lib/api";
 import { qk, useProject } from "@/lib/queries";
 import type { Milestone, Nudge, ProjectDetail } from "@/lib/types";
 import { cn, countdown, daysUntil, formatShortDate, timeAgo } from "@/lib/utils";
@@ -121,7 +121,7 @@ export default function OverviewPage() {
       qc.invalidateQueries({ queryKey: ["project", id] });
       qc.invalidateQueries({ queryKey: qk.projects });
     },
-    onError: (e) => toast.error("Check-in failed", { description: e.message }),
+    onError: (e) => toast.error(isApiError(e, 429) ? "Agent limit reached" : "Check-in failed", { description: e.message }),
   });
 
   if (project.isLoading) {

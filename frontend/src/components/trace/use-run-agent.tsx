@@ -32,7 +32,7 @@ export function useRunAgent(projectId: string, opts: { onDone?: (s: AgentStreamS
         toast.success(`${name} finished`, {
           description: s.proposals.length ? `${s.proposals.length} proposal${s.proposals.length > 1 ? "s" : ""} waiting for your approval.` : undefined,
         });
-      } else if (s.status === "error") {
+      } else if (s.status === "error" && !s.rateLimited) {
         toast.error(`${name} failed`, { description: s.error ?? undefined });
       }
       onDoneRef.current?.(s);
