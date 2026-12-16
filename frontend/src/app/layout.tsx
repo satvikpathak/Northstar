@@ -5,6 +5,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { Providers } from "@/components/providers";
 import { RouteProgress } from "@/components/route-progress";
+import { WakingBanner } from "@/components/waking-banner";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <RouteProgress />
         </Suspense>
         <Providers nonce={nonce}>{children}</Providers>
+        <WakingBanner />
       </body>
     </html>
   );
