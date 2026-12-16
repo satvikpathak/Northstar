@@ -163,7 +163,7 @@
   }
 }
 
-/* Above the SiteNav bar (z-40), so the ribbons stay visible all the way into the logo; below its menu (z-50). */
+/* Above the SiteNav bar (z-40), so the shrinking wordmark stays visible all the way into the logo; below its menu (z-50). */
 .canvas {
   position: fixed;
   inset: 0;
@@ -210,12 +210,14 @@
   --background: #111111;
   --foreground: #ededed;
   --muted-foreground: #9a9a9a;
+  --ring: var(--foreground);
   color: var(--foreground);
 }
 :global(.dark) .navInvert {
   --background: #efefef;
   --foreground: #111111;
   --muted-foreground: #5f5f5f;
+  --ring: var(--foreground);
 }
 
 /* The small wordmark in the top bar (SiteNav logo slot); the particles dock into it, then it takes over. */
@@ -239,13 +241,14 @@
   font-family: var(--font-wordmark);
   font-weight: var(--font-wordmark-weight);
   font-size: clamp(17px, 1.5vw, 24px);
-  line-height: 0.76;
+  /* Same leading as the big wordmark, so the shrinking word lands exactly on this text. */
+  line-height: 0.72;
   letter-spacing: -0.045em;
   white-space: nowrap;
 }
 
 /* Space the fixed hero occupies in the scroll flow. When the wordmark docks it collapses to the top strip, so the
-   first section rises into view once the ribbons have left (0.32 s delay) instead of leaving an empty screen. */
+   first section rises into view once the wordmark has started to shrink (0.32 s delay) instead of leaving an empty screen. */
 .spacer {
   height: 100svh;
   transition: height 0.95s var(--ease-out) 0.32s;
@@ -273,6 +276,9 @@
   .word {
     /* Unbounded is wide: sized so "north" spans about 80% of the screen (measured at 360 and 390). */
     font-size: 23.25vw;
+    letter-spacing: -0.03em;
+  }
+  .logoText {
     letter-spacing: -0.03em;
   }
   .clarity {

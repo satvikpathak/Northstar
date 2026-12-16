@@ -6,7 +6,8 @@
  *      The grain solidifies into crisp type, and the caller fades the page from black to light (onFrame hook).
  *   2. Rest: the wordmark is one crisp quad. The cursor acts as a brush: grains under it are pushed out and swirl,
  *      then spring back home. When nothing moves the engine sleeps (no simulation, no draw calls).
- *   3. Dock: on scroll the particles fly in ribbons to the small top-left logo; the caller then shows the DOM logo.
+ *   3. Dock: on scroll the crisp wordmark shrinks and slides into the small top-left logo; the caller then shows the
+ *      DOM logo and the wordmark fades out (and the reverse when scrolling back to the top).
  *
  * The simulation runs on the CPU in typed arrays (one tight loop, no allocations per frame) and the GPU only
  * draws. It advances in fixed steps (config.sim.step) whatever the display rate, and each frame is drawn
@@ -44,10 +45,8 @@ export interface EngineOptions {
 
 export interface ParticleEngine {
   setColor(rgb: [number, number, number]): void;
-  setDocked(docked: boolean): void;
-  /** Viewport y (CSS px) where page content starts under the hero; flying grains below it are hidden, so the dock
-   *  ribbons never cross readable text. Pass Infinity when nothing is under the hero. */
-  setClip(y: number): void;
+  /** Dock into the logo (or come back). `instant` lands at once, for jumps to a section. */
+  setDocked(docked: boolean, instant?: boolean): void;
   skipIntro(): void;
   readonly introDone: boolean;
   destroy(): void;
@@ -60,8 +59,6 @@ function deviceProfile() {
   const dpr = Math.min(window.devicePixelRatio || 1, coarse ? C.maxDpr.mobile : C.maxDpr.desktop);
   return { budget, dpr };
 }
-
-/** Gentler than cubic at both ends, so letters start moving at once and ribbons stay thin mid-flight. */
 
 /** Stream index marking a late "spike" grain instead of a tendril grain. */
 const SPIKE = 255;
@@ -175,15 +172,21 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     }
 
     const playIntro = initial && opts.intro && !introDone;
+    const inFlight = flown && flightT < C.dock.travel;
     for (let i = 0; i < n; i++) {
       if (playIntro) {
         s.mode[i] = MODE.WAIT;
         s.px[i] = -9999;
         s.py[i] = -9999;
+      } else if (inFlight) {
+        // A resize mid-flight keeps the flight going (the quad's size follows flightT); grains wait at home.
+        s.mode[i] = docked ? MODE.DOCK : MODE.UNDOCK;
+        s.px[i] = s.tx[i];
+        s.py[i] = s.ty[i];
       } else if (docked) {
         s.mode[i] = MODE.DOCKED;
-        s.px[i] = s.lx[i];
-        s.py[i] = s.ly[i];
+        s.px[i] = s.tx[i];
+        s.py[i] = s.ty[i];
       } else {
         s.mode[i] = MODE.FREE;
         s.px[i] = s.tx[i];
@@ -192,9 +195,10 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     }
     if (!playIntro) {
       if (!introDone) finishIntro();
-      if (docked) {
+      if (docked && !inFlight) {
         dockedReached = true;
         dockFade = 0;
+        opts.onDocked?.(true);
       }
     }
     brush.radius = Math.min(C.cursor.maxRadius, Math.max(C.cursor.minRadius, viewW * C.cursor.radius));
@@ -212,10 +216,11 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     opts.onFrame?.(INTRO_END);
   }
 
-  function startFlight(toLogo: boolean) {
+  function startFlight(toLogo: boolean, instant = false) {
     // The crisp wordmark itself shrinks and slides into the logo (render() moves the quad); the grains wait at home,
     // hidden, so the word keeps its letter shapes the whole way and never smears into a trail.
-    flightT = 0;
+    // Reversing mid-flight carries on from the same size (the easing is symmetric); an instant dock lands at once.
+    flightT = instant ? C.dock.travel : flown && flightT < C.dock.travel ? C.dock.travel - flightT : 0;
     flown = true;
     dockedReached = false;
     dockFade = 1;
@@ -556,15 +561,12 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       color = rgb;
       if (sleeping) requestDraw();
     },
-    setDocked(next) {
+    setDocked(next, instant = false) {
       if (next === docked) return;
       if (!introDone) skip();
       docked = next;
       if (!next && dockedReached) opts.onDocked?.(false);
-      startFlight(next);
-    },
-    setClip() {
-      // Nothing flies over the page any more (the wordmark itself shrinks into the logo); kept for the hero's calls.
+      startFlight(next, instant);
     },
     skipIntro: skip,
     get introDone() {
