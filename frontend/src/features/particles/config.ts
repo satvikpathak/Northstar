@@ -24,10 +24,11 @@ export const PARTICLE_CONFIG = {
 
   /** Look of a loose grain (a particle away from its home pixel). */
   grain: {
-    /** Grain size in CSS px. The reference grains are about 1.4 px at 1242 px wide. */
-    size: 1.4,
+    /** Grain size in CSS px at the reference width (scaled up with the viewport, never below 1 CSS px). The
+     *  reference grains are about 1 px at 1242 px wide; variety comes from opacity, not size. */
+    size: 1,
     /** Each grain gets a random opacity in this range, which gives the speckled fill. */
-    alpha: [0.38, 1] as const,
+    alpha: [0.3, 1] as const,
   },
 
   /** The intro streams (the "tendrils" that pour into the wordmark). */
@@ -47,20 +48,41 @@ export const PARTICLE_CONFIG = {
     maxTravel: 1.55,
     /** Delay between stream starts, seconds. */
     stagger: 0.035,
+    /** The head of a stream frays: extra sideways spread (x the core width), extra speed scatter, and fade for the
+     *  first grains out of the edge. Gives the thin bright core that thins into sparse grain at the front. */
+    headFray: 2.2,
+    headScatter: 0.22,
+    headFade: 0.5,
   },
 
   /** Spring that pulls every particle to its home pixel (semi-implicit Euler, per-second units). */
   physics: {
     /** While the intro pours in: stiff and a little under-damped, so arrivals fan out briefly, then land. */
     intro: { stiffness: 140, damping: 19 },
-    /** After the intro: soft and well damped, so a cursor trail heals in ~1.3 s like the reference. */
-    rest: { stiffness: 10, damping: 5.5 },
+    /** After the intro: just under critical damping. A fast stroke heals in 1.27 s (unit test); the reference
+     *  takes ~1.0-1.1 s (cursor leaves the letters at 6.33 s, whole again by ~7.4 s, frames 190-224). */
+    rest: { stiffness: 45, damping: 13 },
     /** Fraction of the stream speed a particle keeps when it leaves its path and starts springing home. */
     handoff: 0.4,
     /** Velocity clamp, CSS px per second. */
     maxSpeed: 3200,
     /** Curl-noise wander added to displaced particles (px/s^2 at full displacement). */
-    wander: 70,
+    wander: 30,
+  },
+
+  /** A free particle this close to home (px) and this slow (px/s) snaps exactly home and rests. */
+  settle: { distance: 0.5, speed: 4 },
+
+  /** Simulation clock: fixed steps, independent of the display refresh rate. */
+  sim: {
+    /** Seconds per physics step (120 Hz). Frames are drawn blended between the last two steps. */
+    step: 1 / 120,
+    /** At most this many steps per frame; a longer stall is dropped rather than fast-forwarded. */
+    maxSteps: 8,
+    /** Elapsed time per frame is capped here (hidden tab, debugger). */
+    maxElapsed: 0.25,
+    /** Warm-up: the intro starts after two consecutive frames shorter than this (s). */
+    warmFrameMax: 0.025,
   },
 
   /** The cursor brush. */
@@ -70,11 +92,25 @@ export const PARTICLE_CONFIG = {
     minRadius: 26,
     maxRadius: 72,
     /** Outward push at the brush centre, px/s^2. Strong enough to clear a hole and pile grains on the rim. */
-    push: 9000,
+    push: 5000,
     /** Tangential swirl at the brush centre, px/s^2. */
     swirl: 900,
     /** How strongly grains under the brush pick up the cursor's own velocity (per second). */
     drag: 0.8,
+    /** Rim roughness: the hole's radius varies by +- this fraction with position, so it is never a circle. */
+    edgeNoise: 0.3,
+    /** The brush follows the cursor's recent path, not one point. */
+    trail: {
+      /** Seconds a pointer sample keeps pushing. */
+      life: 0.09,
+      /** Below minSpeed (px/s) a cursor pushes nothing; at fullSpeed it pushes fully. */
+      minSpeed: 40,
+      fullSpeed: 900,
+      /** Strength cap for fast flicks, x full. */
+      maxWeight: 1.5,
+      /** Extra stretch of the brush along the motion at full strength (1 = twice as long as wide). */
+      stretch: 0.8,
+    },
   },
 
   /** Wordmark -> small top-left logo transition on scroll. */

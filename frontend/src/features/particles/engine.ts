@@ -9,7 +9,9 @@
  *   3. Dock: on scroll the particles fly in ribbons to the small top-left logo; the caller then shows the DOM logo.
  *
  * The simulation runs on the CPU in typed arrays (one tight loop, no allocations per frame) and the GPU only
- * draws. That keeps the code easy to follow and change, and is well inside budget: ~110k particles update in a
+ * draws. It advances in fixed steps (config.sim.step) whatever the display rate, and each frame is drawn
+ * blended between the last two steps, so motion is identical and smooth at 60, 120 or 144 Hz. The intro clock
+ * starts only after a few steady warm-up frames, so shader compilation and text sampling never cause a hitch. That keeps the code easy to follow and change, and is well inside budget: ~110k particles update in a
  * few milliseconds on a laptop, and the engine idles at zero cost once the wordmark settles.
  *
  * Resize-safe (debounced re-sample), DPR-aware, pauses while the tab is hidden, and `destroy()` removes every
@@ -17,7 +19,8 @@
  */
 import { PARTICLE_CONFIG as C } from "./config";
 import { createNoise2D, mulberry32 } from "./noise";
-import { createState, MODE, stepFree, type Brush, type ParticleState } from "./physics";
+import { createFixedStepper } from "./clock";
+import { buildTrail, createState, emptyBrush, MODE, stepFree, stepParticle, type PointerSample, type ParticleState } from "./physics";
 import { Renderer } from "./renderer";
 import { boundsOf, rasterizeText, sampleTargets, type Box, type TextRaster } from "./sampler";
 import { buildStreams, type Stream } from "./streams";
@@ -67,7 +70,9 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   let viewH = window.innerHeight;
   let dpr = profile.dpr;
   let s: ParticleState = createState(0);
-  let points = new Float32Array(0);
+  let points = new Float32Array(0); // last simulated step: x, y, alpha per particle
+  let prevPoints = new Float32Array(0); // the step before, for blending
+  let drawPoints = new Float32Array(0); // what the GPU gets this frame
   let mask = new Uint8Array(0);
   let streams: Stream[] = [];
   let word: Box = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -85,10 +90,16 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   let last = 0;
   let sleeping = false;
   let destroyed = false;
+  const bornAt = performance.now();
   let needsDraw = true;
 
-  const brush: Brush = { active: false, x: 0, y: 0, vx: 0, vy: 0, radius: 40, push: 0, swirl: 0, drag: 0 };
-  let lastPointer = { x: 0, y: 0, time: 0 };
+  const brush = emptyBrush();
+  /** Recent pointer positions (seconds on the performance clock); the brush is built from them every frame. */
+  const samples: PointerSample[] = [];
+  let pointerInside = false;
+  let warmFrames = 0; // steady frames seen before the intro clock starts
+  let started = !opts.intro;
+  const stepper = createFixedStepper(C.sim.step, C.sim.maxSteps, (h) => simulate(h));
 
   function build(initial: boolean) {
     viewW = window.innerWidth;
@@ -108,6 +119,8 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     const n = targets.count;
     s = createState(n);
     points = new Float32Array(n * 3);
+    prevPoints = new Float32Array(n * 3);
+    drawPoints = new Float32Array(n * 3);
     mask = new Uint8Array(targets.gridW * targets.gridH);
     renderer.setCount(n);
     streams = buildStreams(viewW, viewH, C.ref.width, C.ref.height, word);
@@ -136,11 +149,15 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         }
       }
       s.stream[i] = best;
-      s.launch[i] = C.timeline.streamsStart + best * C.streams.stagger + Math.pow(rand(), 1 / C.streams.ramp) * C.streams.emitWindow;
+      const rank = Math.pow(rand(), 1 / C.streams.ramp); // 0 = first out of the edge (the head), 1 = the tail
+      s.launch[i] = C.timeline.streamsStart + best * C.streams.stagger + rank * C.streams.emitWindow;
       const base = Math.max(C.streams.speed * scale, streams[best].length / C.streams.maxTravel);
-      s.speed[i] = base * (1 + (rand() * 2 - 1) * C.streams.speedJitter);
+      // The head frays: early grains spread out along the path (speed scatter), sideways, and are fainter.
+      const lead = (1 - rank) * (1 - rank);
+      s.speed[i] = base * (1 + (rand() * 2 - 1) * (C.streams.speedJitter + C.streams.headScatter * lead));
       // Triangular distribution: dense core, frayed edges.
-      s.lat[i] = rand() + rand() - 1;
+      s.lat[i] = (rand() + rand() - 1) * (1 + C.streams.headFray * lead);
+      s.galpha[i] *= 1 - C.streams.headFade * lead;
     }
 
     const playIntro = initial && opts.intro && !introDone;
@@ -167,6 +184,10 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       }
     }
     brush.radius = Math.min(C.cursor.maxRadius, Math.max(C.cursor.minRadius, viewW * C.cursor.radius));
+    brush.push = C.cursor.push * scale;
+    brush.swirl = C.cursor.swirl * scale;
+    brush.drag = C.cursor.drag;
+    brush.edgeNoise = C.cursor.edgeNoise;
     needsDraw = true;
   }
 
@@ -208,23 +229,16 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   }
 
   /** Advance the simulation one frame and fill the GPU buffers. */
-  let marked = false;
-  function simulate(dt: number, clockDt: number) {
-    if (!marked && !introDone) {
-      marked = true;
-      // Wall-clock anchor of intro t = 0, visible in the DevTools performance panel.
-      performance.mark("tessa:intro-start");
-    }
+  function simulate(dt: number) {
+    const clockDt = dt;
     if (!introDone) {
       t += clockDt;
-      opts.onFrame?.(t);
       if (t >= INTRO_END) finishIntro();
     }
     flightT += clockDt;
     const S = introDone ? 1 : solidProgress(t);
     const springP = { ...(t < C.timeline.solidifyEnd ? C.physics.intro : C.physics.rest), maxSpeed: C.physics.maxSpeed, wander: C.physics.wander };
-    const cursorOn = brush.active && t >= C.timeline.uiFadeStart && !docked;
-    const b: Brush = cursorOn ? brush : { ...brush, active: false };
+    const b = brush; // rebuilt once per frame in frame()
     const widthEdge = C.streams.widthEdge * scale;
     const widthEnd = C.streams.widthEnd * scale;
     const dockW = C.dock.width * scale;
@@ -232,6 +246,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
 
     let parked = 0;
     let settled = 0;
+    prevPoints.set(points);
     mask.fill(0);
 
     for (let i = 0; i < s.n; i++) {
@@ -251,12 +266,18 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         const st = streams[s.stream[i]];
         const arc = (t - s.launch[i]) * s.speed[i];
         const u = arc / st.length;
-        const k = Math.min(st.pts.length / 2 - 1, Math.floor(arc / st.step));
+        // Continuous position along the resampled path (blend the two nearest samples, no 1.5 px steps).
+        const last = st.pts.length / 2 - 1;
+        const fk = Math.min(last, arc / st.step);
+        const k = Math.min(last - 1, Math.floor(fk));
+        const f = fk - k;
         const wdt = widthEdge + (widthEnd - widthEdge) * Math.pow(Math.min(1, u), 1.6);
         const wob = Math.sin(s.seed[i] * 43.7 + t * 2.3) * 0.22;
         const lat = (s.lat[i] + wob) * wdt;
-        const x = st.pts[k * 2] + st.nrm[k * 2] * lat;
-        const y = st.pts[k * 2 + 1] + st.nrm[k * 2 + 1] * lat;
+        const cx = st.pts[k * 2] + (st.pts[k * 2 + 2] - st.pts[k * 2]) * f;
+        const cy = st.pts[k * 2 + 1] + (st.pts[k * 2 + 3] - st.pts[k * 2 + 1]) * f;
+        const x = cx + st.nrm[k * 2] * lat;
+        const y = cy + st.nrm[k * 2 + 1] * lat;
         s.px[i] = x;
         s.py[i] = y;
         if (u >= 1) {
@@ -320,16 +341,23 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         continue;
       }
 
-      // FREE: physics.
-      const d = stepFree(s, i, dt, springP, b, noise, t);
-      const home = S * (1 - smoothstep(0.4, 1.6, d));
+      // FREE / REST: physics. After the intro, particles that are home and still rest and cost nothing.
+      const d = introDone ? stepParticle(s, i, dt, springP, b, noise, t, C.settle) : stepFree(s, i, dt, springP, b, noise, t);
+      if (s.mode[i] === MODE.REST) {
+        mask[s.cell[i]] = 255;
+        points[o] = s.px[i];
+        points[o + 1] = s.py[i];
+        points[o + 2] = 0;
+        settled++;
+        continue;
+      }
+      const home = S * (1 - smoothstep(C.settle.distance, 2, d));
       mask[s.cell[i]] = Math.round(home * 255);
       alpha = s.galpha[i] * (1 - home);
       if (S < 1) alpha = Math.max(alpha, s.galpha[i] * 0.85 * (1 - S));
       points[o] = s.px[i];
       points[o + 1] = s.py[i];
       points[o + 2] = alpha;
-      if (d < 0.2 && Math.abs(s.vx[i]) + Math.abs(s.vy[i]) < 1) settled++;
     }
 
     if (docked && parked === s.n && !dockedReached) {
@@ -338,34 +366,34 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     }
     if (dockedReached) dockFade = Math.max(0, dockFade - dt / 0.18);
 
-    // Sleep when the wordmark is at rest and the brush is away.
-    const near =
-      brush.active &&
-      brush.x > word.left - brush.radius &&
-      brush.x < word.right + brush.radius &&
-      brush.y > word.top - brush.radius &&
-      brush.y < word.bottom + brush.radius;
-    if (introDone && !docked && settled === s.n && !near) {
-      for (let i = 0; i < s.n; i++) {
-        s.px[i] = s.tx[i];
-        s.py[i] = s.ty[i];
-        s.vx[i] = 0;
-        s.vy[i] = 0;
-        points[i * 3 + 2] = 0;
-        mask[s.cell[i]] = 255;
-      }
+    // Sleep when every particle rests exactly home and the brush is not pushing (a resting cursor never pushes).
+    if (introDone && !docked && settled === s.n && !brush.active) {
+      prevPoints.set(points);
       sleeping = true;
     }
     if (introDone && docked && dockedReached && dockFade <= 0) sleeping = true;
   }
 
-  function draw() {
-    renderer.upload(points, mask);
+  function draw(blend = 1) {
+    // Draw between the last two fixed steps. A grain that just appeared (alpha was 0) is drawn where it is now.
+    const n3 = points.length;
+    for (let o = 0; o < n3; o += 3) {
+      const a0 = prevPoints[o + 2];
+      if (a0 === 0 || blend >= 1) {
+        drawPoints[o] = points[o];
+        drawPoints[o + 1] = points[o + 1];
+      } else {
+        drawPoints[o] = prevPoints[o] + (points[o] - prevPoints[o]) * blend;
+        drawPoints[o + 1] = prevPoints[o + 1] + (points[o + 1] - prevPoints[o + 1]) * blend;
+      }
+      drawPoints[o + 2] = points[o + 2];
+    }
+    renderer.upload(drawPoints, mask);
     renderer.draw({
       viewW,
       viewH,
       dpr,
-      grainSize: C.grain.size,
+      grainSize: C.grain.size * Math.max(1, scale),
       color,
       quadOpacity: docked && dockedReached ? 0 : 1,
       pointOpacity: docked && dockedReached ? dockFade : 1,
@@ -376,13 +404,33 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   function frame(now: number) {
     raf = 0;
     if (destroyed) return;
-    // Real elapsed time keeps the intro on the reference's clock even when a frame is slow; long gaps (a hidden
-    // tab, a debugger) are clamped. The physics step is capped at 50 ms, where the springs are still stable.
-    const elapsed = Math.min(0.25, Math.max(0, (now - last) / 1000));
+    const elapsed = Math.max(0, (now - last) / 1000);
     last = now;
-    simulate(Math.min(elapsed, 0.05), elapsed);
-    draw();
+    if (!started) {
+      // Warm-up: the first frames pay for shader compilation and uploads. Draw (nothing visible yet) until two
+      // frames in a row arrive on time, then start the intro clock, so t = 0 is always followed by smooth frames.
+      draw();
+      warmFrames = elapsed > 0 && elapsed < C.sim.warmFrameMax ? warmFrames + 1 : 0;
+      if (warmFrames >= 2 || now - bornAt > 600) {
+        started = true;
+        performance.mark("tessa:intro-start");
+      }
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+    // Real elapsed time drives the fixed-step clock. Only a long stall (hidden tab, debugger) is cut short.
+    updateBrush(now / 1000);
+    const blend = stepper.advance(Math.min(elapsed, C.sim.maxElapsed));
+    if (!introDone) opts.onFrame?.(t);
+    draw(blend);
     if (!sleeping) raf = requestAnimationFrame(frame);
+  }
+
+  /** Rebuild the brush from recent pointer samples; a cursor that has stopped pushes nothing. */
+  function updateBrush(nowSec: number) {
+    const on = pointerInside && introDone && !docked;
+    while (samples.length > 2 && nowSec - samples[1].t > C.cursor.trail.life) samples.shift();
+    if (!on || !buildTrail(brush, samples, nowSec, C.cursor.trail)) brush.active = false;
   }
 
   function wake() {
@@ -390,6 +438,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
     sleeping = false;
     if (!raf) {
       last = performance.now();
+      stepper.reset();
       raf = requestAnimationFrame(frame);
     }
   }
@@ -406,36 +455,22 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
 
   // --- input ---------------------------------------------------------------------------------------------
   function onPointerMove(e: PointerEvent) {
-    const now = performance.now();
-    const dtp = Math.max(8, now - lastPointer.time) / 1000;
-    const vx = (e.clientX - lastPointer.x) / dtp;
-    const vy = (e.clientY - lastPointer.y) / dtp;
-    // Smooth the cursor velocity a little so a single jumpy event does not fling grains.
-    brush.vx = brush.vx * 0.5 + vx * 0.5;
-    brush.vy = brush.vy * 0.5 + vy * 0.5;
-    brush.x = e.clientX;
-    brush.y = e.clientY;
-    brush.active = true;
-    brush.push = C.cursor.push * scale;
-    brush.swirl = C.cursor.swirl * scale;
-    brush.drag = C.cursor.drag;
-    lastPointer = { x: e.clientX, y: e.clientY, time: now };
-    if (
-      introDone &&
-      !docked &&
-      e.clientX > word.left - brush.radius &&
-      e.clientX < word.right + brush.radius &&
-      e.clientY > word.top - brush.radius &&
-      e.clientY < word.bottom + brush.radius
-    )
-      wake();
+    const now = performance.now() / 1000;
+    pointerInside = true;
+    samples.push({ x: e.clientX, y: e.clientY, t: now });
+    if (samples.length > 32) samples.shift();
+    if (!introDone || docked) return;
+    // Wake only when the stroke can reach the wordmark (rim plus stretch around the block).
+    const reach = brush.radius * 2.5;
+    if (e.clientX > word.left - reach && e.clientX < word.right + reach && e.clientY > word.top - reach && e.clientY < word.bottom + reach) wake();
   }
   function onPointerLeave() {
-    brush.active = false;
+    pointerInside = false;
+    samples.length = 0;
   }
   function onPointerUp(e: PointerEvent) {
     // A finger lifted from the screen is no longer a brush; a mouse keeps hovering.
-    if (e.pointerType !== "mouse") brush.active = false;
+    if (e.pointerType !== "mouse") onPointerLeave();
   }
 
   let resizeTimer = 0;

@@ -6,8 +6,9 @@
  *   v += a * dt
  *   x += v * dt            (uses the *new* velocity, which keeps the spring stable at large dt)
  *
- * k is stiffness and c damping, both per second. Critical damping is c = 2 * sqrt(k); the rest preset
- * (k = 10, c = 5.5) is just under it, so a trail heals in ~1.3 s with a barely visible overshoot.
+ * k is stiffness and c damping, both per second. Critical damping is c = 2 * sqrt(k); the rest preset sits
+ * just under it, so a brushed trail heals in about 1.3 s without visible overshoot, then every
+ * particle snaps exactly home (see stepParticle).
  */
 import { curl2D } from "./noise";
 
@@ -58,18 +59,144 @@ export const MODE = {
   DOCKED: 4,
   /** Kinematic flight back to the wordmark; becomes FREE on arrival. */
   UNDOCK: 5,
+  /** Exactly home and still: not simulated until the brush reaches it. */
+  REST: 6,
 } as const;
+
+/**
+ * The cursor brush as a trail: the last few pointer samples form capsule segments, so the disturbance follows the
+ * cursor's path (a U-turn leaves a U-shaped wake) instead of being one round hole. Each segment is an ellipse
+ * stretched along the motion, its strength scales with cursor speed (a resting cursor pushes nothing), it fades
+ * with age, and its rim is roughened by noise so the hole is never a perfect circle.
+ */
+export interface BrushSegment {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /** Unit direction of motion along the segment. */
+  dx: number;
+  dy: number;
+  /** Cursor velocity over the segment, px/s. */
+  vx: number;
+  vy: number;
+  /** Speed factor times age fade. Zero means the segment does nothing. */
+  weight: number;
+  /** Ellipse stretch along the motion (1 = round). */
+  stretch: number;
+}
 
 export interface Brush {
   active: boolean;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
+  segments: BrushSegment[];
+  /** Bounding box of every segment, grown by the largest rim (quick reject). */
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
   radius: number;
   push: number;
   swirl: number;
   drag: number;
+  /** Rim roughness: the radius varies by +- this fraction with position. */
+  edgeNoise: number;
+}
+
+export function emptyBrush(): Brush {
+  return { active: false, segments: [], minX: 0, minY: 0, maxX: 0, maxY: 0, radius: 40, push: 0, swirl: 0, drag: 0, edgeNoise: 0 };
+}
+
+export interface PointerSample {
+  x: number;
+  y: number;
+  /** Seconds, on the same clock as `now` in buildTrail. */
+  t: number;
+}
+
+export interface TrailParams {
+  /** How long a pointer sample keeps pushing, s. */
+  life: number;
+  /** Cursor speed (px/s) below which the brush does nothing, and the speed of full strength. */
+  minSpeed: number;
+  fullSpeed: number;
+  /** Strength cap, as a multiple of full strength, for very fast flicks. */
+  maxWeight: number;
+  /** Extra ellipse stretch along the motion at full strength. */
+  stretch: number;
+}
+
+/** Turn recent pointer samples into brush segments. Returns false when nothing is pushing any more. */
+export function buildTrail(brush: Brush, samples: readonly PointerSample[], now: number, p: TrailParams): boolean {
+  const segs = brush.segments;
+  segs.length = 0;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxStretch = 1;
+  for (let k = 1; k < samples.length; k++) {
+    const a = samples[k - 1];
+    const b = samples[k];
+    const age = now - b.t;
+    if (age > p.life || age < -0.5) continue;
+    const dt = Math.max(1 / 240, b.t - a.t);
+    const ex = b.x - a.x;
+    const ey = b.y - a.y;
+    const len = Math.hypot(ex, ey);
+    if (len < 0.01) continue;
+    const speed = len / dt;
+    const sf = Math.min(p.maxWeight, Math.max(0, (speed - p.minSpeed) / (p.fullSpeed - p.minSpeed)));
+    const weight = sf * (1 - Math.max(0, age) / p.life);
+    if (weight <= 0.001) continue;
+    const stretch = 1 + p.stretch * sf;
+    maxStretch = Math.max(maxStretch, stretch);
+    segs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, dx: ex / len, dy: ey / len, vx: ex / dt, vy: ey / dt, weight, stretch });
+    minX = Math.min(minX, a.x, b.x);
+    minY = Math.min(minY, a.y, b.y);
+    maxX = Math.max(maxX, a.x, b.x);
+    maxY = Math.max(maxY, a.y, b.y);
+  }
+  const r = brush.radius * (1 + brush.edgeNoise) * maxStretch;
+  brush.active = segs.length > 0;
+  brush.minX = minX - r;
+  brush.minY = minY - r;
+  brush.maxX = maxX + r;
+  brush.maxY = maxY + r;
+  return brush.active;
+}
+
+/** True when the point is inside the brush's bounding box. */
+export function inBrush(b: Brush, x: number, y: number): boolean {
+  return b.active && x > b.minX && x < b.maxX && y > b.minY && y < b.maxY;
+}
+
+const force = new Float32Array(2);
+
+/** Brush acceleration on a particle at (x, y) moving at (vx, vy), written to `force`. */
+function brushForce(b: Brush, x: number, y: number, vx: number, vy: number, noise: (x: number, y: number) => number) {
+  force[0] = 0;
+  force[1] = 0;
+  if (!inBrush(b, x, y)) return;
+  const rim = b.radius * (1 + b.edgeNoise * noise(x * 0.045, y * 0.045));
+  for (let k = 0; k < b.segments.length; k++) {
+    const g = b.segments[k];
+    const sx = g.bx - g.ax;
+    const sy = g.by - g.ay;
+    const u = Math.min(1, Math.max(0, ((x - g.ax) * sx + (y - g.ay) * sy) / (sx * sx + sy * sy)));
+    const ox = x - (g.ax + sx * u);
+    const oy = y - (g.ay + sy * u);
+    // Ellipse metric: distance along the motion counts less, so the wake stretches with the stroke.
+    const along = (ox * g.dx + oy * g.dy) / g.stretch;
+    const across = -ox * g.dy + oy * g.dx;
+    const dist = Math.sqrt(along * along + across * across);
+    if (dist >= rim) continue;
+    const fall = (1 - dist / rim) * g.weight;
+    const od = Math.hypot(ox, oy) + 1e-3;
+    const nx = ox / od;
+    const ny = oy / od;
+    force[0] += (nx * b.push - ny * b.swirl) * fall + (g.vx - vx) * b.drag * fall;
+    force[1] += (ny * b.push + nx * b.swirl) * fall + (g.vy - vy) * b.drag * fall;
+  }
 }
 
 export interface SpringParams {
@@ -136,18 +263,9 @@ export function stepFree(
   let ay = p.stiffness * dyh - p.damping * vy;
 
   if (brush.active) {
-    const dx = x - brush.x;
-    const dy = y - brush.y;
-    const d2 = dx * dx + dy * dy;
-    const r = brush.radius;
-    if (d2 < r * r) {
-      const d = Math.sqrt(d2) + 1e-3;
-      const fall = 1 - d / r; // 1 at the centre, 0 at the rim
-      const nx = dx / d;
-      const ny = dy / d;
-      ax += nx * brush.push * fall - ny * brush.swirl * fall + (brush.vx - vx) * brush.drag * fall;
-      ay += ny * brush.push * fall + nx * brush.swirl * fall + (brush.vy - vy) * brush.drag * fall;
-    }
+    brushForce(brush, x, y, vx, vy, noise);
+    ax += force[0];
+    ay += force[1];
   }
 
   const disp2 = dxh * dxh + dyh * dyh;
@@ -175,4 +293,43 @@ export function stepFree(
   const ex = s.tx[i] - x;
   const ey = s.ty[i] - y;
   return Math.sqrt(ex * ex + ey * ey);
+}
+
+export interface SettleParams {
+  /** A particle closer than this to home (px) ... */
+  distance: number;
+  /** ... and slower than this (px/s) snaps exactly home and stops simulating. */
+  speed: number;
+}
+
+/**
+ * One step for a particle that is FREE or at REST. A resting particle costs nothing until the brush reaches it.
+ * A free particle springs home; once it is within `settle.distance` and nearly still it snaps to its exact home
+ * pixel with zero velocity and rests, so the wordmark ends pixel-identical to the untouched one.
+ * Returns the distance from home (0 at rest).
+ */
+export function stepParticle(
+  s: ParticleState,
+  i: number,
+  dt: number,
+  p: SpringParams,
+  brush: Brush,
+  noise: (x: number, y: number) => number,
+  time: number,
+  settle: SettleParams,
+): number {
+  if (s.mode[i] === MODE.REST) {
+    if (!inBrush(brush, s.px[i], s.py[i])) return 0;
+    s.mode[i] = MODE.FREE;
+  }
+  const d = stepFree(s, i, dt, p, brush, noise, time);
+  if (d < settle.distance && s.vx[i] * s.vx[i] + s.vy[i] * s.vy[i] < settle.speed * settle.speed && !inBrush(brush, s.px[i], s.py[i])) {
+    s.px[i] = s.tx[i];
+    s.py[i] = s.ty[i];
+    s.vx[i] = 0;
+    s.vy[i] = 0;
+    s.mode[i] = MODE.REST;
+    return 0;
+  }
+  return d;
 }
