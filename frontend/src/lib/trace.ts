@@ -2,8 +2,9 @@
  * Live and persisted agent traces share one tree model:
  * a RunNode holds ordered items; delegations nest a child RunNode.
  *
- * SSE events carry no run id (see docs/ARCHITECTURE.md), so events are attributed with a stack:
- * `delegate` opens a child (keyed by child_run_id), the child's `run_finished` closes it.
+ * The backend tags every SSE event with `run_id` and `agent`, so an event goes to the node with that run id.
+ * Events without a known run id fall back to a stack: `delegate` opens a child (keyed by child_run_id),
+ * the child's `run_finished` closes it.
  */
 import type { AgentEvent, AgentRun, AgentStep, RunStatus } from "./types";
 import { parseTimestamp } from "./utils";
@@ -63,18 +64,43 @@ export class TraceBuilder {
     return this.stack[this.stack.length - 1];
   }
 
+  /** The node with this run id anywhere in the tree. */
+  private find(runId: number | null | undefined, node: RunNode = this.root): RunNode | null {
+    if (runId == null) return null;
+    if (node.runId === runId) return node;
+    for (const i of node.items) {
+      if (i.kind === "delegate" && i.child) {
+        const hit = this.find(runId, i.child);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  }
+
   apply(ev: AgentEvent): void {
-    const cur = this.current;
+    const tagged = ev.type === "run_started" ? null : this.find(ev.data.run_id);
+    const cur = tagged ?? this.current;
     switch (ev.type) {
       case "run_started": {
+        const known = this.find(ev.data.run_id);
+        if (known) {
+          // A delegate event already opened this child: fill it in.
+          known.agent = ev.data.agent || known.agent;
+          known.model = ev.data.model;
+          known.status = "running";
+          if (!this.stack.includes(known)) this.stack.push(known);
+          break;
+        }
+        const top = this.current;
         // The root's own start, or a delegated child announcing itself.
-        if (cur.runId === null || cur.runId === ev.data.run_id) {
-          cur.runId = ev.data.run_id;
-          cur.agent = ev.data.agent || cur.agent;
-          cur.model = ev.data.model;
-          cur.status = "running";
+        if (top === this.root && top.runId === null) {
+          top.runId = ev.data.run_id;
+          top.agent = ev.data.agent || top.agent;
+          top.model = ev.data.model;
+          top.status = "running";
         } else {
-          const child = this.openChild(ev.data.agent, ev.data.run_id);
+          const parent = this.find(ev.data.parent_run_id) ?? top;
+          const child = this.openChild(ev.data.agent, ev.data.run_id, "", parent);
           child.model = ev.data.model;
         }
         break;
@@ -108,16 +134,17 @@ export class TraceBuilder {
       }
       case "delegate": {
         // Some servers announce the child (run_started) before the parent's delegate event.
-        if (this.stack.length > 1 && cur.runId !== null && cur.runId === ev.data.child_run_id) {
-          const parent = this.stack[this.stack.length - 2];
-          const item = parent.items.find((i) => i.kind === "delegate" && i.child === cur);
+        const existing = this.find(ev.data.child_run_id);
+        if (existing && existing !== this.root) {
+          const owner = this.ownerOf(existing);
+          const item = owner?.items.find((i) => i.kind === "delegate" && i.child === existing);
           if (item && item.kind === "delegate") {
             item.task = ev.data.task;
             item.toAgent = ev.data.to_agent || item.toAgent;
           }
           break;
         }
-        this.openChild(ev.data.to_agent, ev.data.child_run_id ?? null, ev.data.task);
+        this.openChild(ev.data.to_agent, ev.data.child_run_id ?? null, ev.data.task, cur);
         break;
       }
       case "proposal":
@@ -132,17 +159,11 @@ export class TraceBuilder {
         break;
       case "run_finished": {
         // Close the node this event belongs to (match by id when we can).
-        let idx = this.stack.length - 1;
-        for (let i = this.stack.length - 1; i >= 0; i--) {
-          if (this.stack[i].runId === ev.data.run_id) {
-            idx = i;
-            break;
-          }
-        }
-        const node = this.stack[idx];
+        const node = tagged ?? this.current;
         node.status = ev.data.status;
         node.finishedAt = Date.now();
         if (ev.data.final_text) node.finalText = ev.data.final_text;
+        const idx = this.stack.indexOf(node);
         if (idx > 0) this.stack.splice(idx);
         break;
       }
@@ -152,8 +173,18 @@ export class TraceBuilder {
     }
   }
 
-  private openChild(agent: string, runId: number | null, task = ""): RunNode {
-    const parent = this.current;
+  /** The node whose delegate item holds this child. */
+  private ownerOf(child: RunNode, node: RunNode = this.root): RunNode | null {
+    for (const i of node.items) {
+      if (i.kind !== "delegate" || !i.child) continue;
+      if (i.child === child) return node;
+      const hit = this.ownerOf(child, i.child);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  private openChild(agent: string, runId: number | null, task = "", parent: RunNode = this.current): RunNode {
     // A delegate event already opened this child; the child's run_started just fills it in.
     const existing = parent.items.find(
       (i): i is Extract<TraceItem, { kind: "delegate" }> => i.kind === "delegate" && i.child !== null && i.child.status === "pending" && (runId === null || i.childRunId === runId || i.childRunId === null),
@@ -245,7 +276,8 @@ export function runFromSteps(run: AgentRun, steps: AgentStep[]): RunNode {
         });
         break;
       case "tool_result": {
-        const stepId = str(p.step_id ?? "");
+        // The backend stores the matching tool_call step id as `call_step_id`.
+        const stepId = str(p.step_id ?? p.call_step_id ?? "");
         const call = findTool(node, stepId, s.tool ?? str(p.tool));
         const result = { ok: p.ok !== false, summary: str(p.summary), output: p.output, latencyMs: s.latency_ms };
         if (call) call.result = result;
