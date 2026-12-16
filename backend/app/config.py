@@ -95,9 +95,16 @@ class Settings(BaseSettings):
         2000, description="Newest projects compared for similarity (bounds the faculty pair matrix)"
     )
 
-    # Checklist pre-classifier: signal = 0.5 x scaled best-chunk similarity + 0.5 x keyword coverage.
+    # Checklist pre-classifier. signal = keyword coverage, scaled best-chunk similarity, or their mean
+    # ("combined"); evals/run_evals.py compares the three with leave-one-report-out cross-validation.
+    ml_prior_signal: str = Field(
+        "combined", description="Pre-classifier signal: coverage, similarity or combined (their mean)"
+    )
     ml_prior_met_at: float = Field(0.40, description="Signal at or above this = likely met")
     ml_prior_missing_below: float = Field(0.30, description="Signal below this = likely missing")
+    ml_prior_in_checklist: bool = Field(
+        True, description="Show the prior to the reviewer agent (off: measure the LLM without the hint)"
+    )
 
     @property
     def is_production(self) -> bool:

@@ -4,8 +4,8 @@ For one item and one submission:
 - similarity: best cosine similarity between the item (title + description + evidence rule) and any
   submission chunk, rescaled to [0, 1] with the reranker's floor/ceiling;
 - coverage: share of the item's content keywords that occur anywhere in the submission;
-- signal = 0.5 * similarity + 0.5 * coverage -> likely_met (>= prior_met_at), likely_missing
-  (< prior_missing_below), otherwise unclear.
+- signal (ML_PRIOR_SIGNAL): coverage, similarity, or combined = 0.5 * similarity + 0.5 * coverage;
+  -> likely_met (>= prior_met_at), likely_missing (< prior_missing_below), otherwise unclear.
 Thresholds are fitted on the synthetic gold submissions (evals/run_evals.py reports leave-one-out
 accuracy); the reviewer agent sees the prior as a hint and must still check the evidence itself.
 """
@@ -23,6 +23,20 @@ from app.ml.settings import MLSettings, get_ml_settings
 from app.ml.text import tokenize
 
 LABELS = ("likely_met", "unclear", "likely_missing")
+SIGNALS = ("coverage", "similarity", "combined")
+
+
+def signal_of(similarity: float, coverage: float, variant: str) -> float:
+    """The pre-classifier's signal for one item under the chosen variant."""
+    if variant == "coverage":
+        return coverage
+    if variant == "similarity":
+        return similarity
+    if variant == "combined":
+        return 0.5 * similarity + 0.5 * coverage
+    raise ValueError(f"Unknown ML_PRIOR_SIGNAL {variant!r} (use one of {', '.join(SIGNALS)})")
+
+
 # Words that appear in many rubric items but say nothing about the specific item.
 _GENERIC = frozenset(
     tokenize("team project evidence clear clearly explain explained show shown include item")
@@ -78,7 +92,8 @@ def features(
                 "cosine": round(cosine, 4),
                 "similarity": round(similarity, 4),
                 "coverage": round(coverage, 4),
-                "signal": round(0.5 * similarity + 0.5 * coverage, 4),
+                "signal": round(signal_of(similarity, coverage, settings.prior_signal), 4),
+                "variant": settings.prior_signal,
                 "best_chunk": best,
                 "best_marker": index.chunks[best].label() if best >= 0 else None,
                 "keywords_found": found[:8],
@@ -93,8 +108,9 @@ def classify(
 ) -> list[dict[str, Any]]:
     """Label every checklist item likely_met / unclear / likely_missing without an LLM.
 
-    signal = 0.5 x (best passage similarity, rescaled) + 0.5 x (share of the item's keywords found in the
-    submission); signal >= prior_met_at is likely met, below prior_missing_below likely missing.
+    signal = the ML_PRIOR_SIGNAL variant of (best passage similarity, rescaled) and (share of the item's
+    keywords found in the submission); signal >= prior_met_at is likely met, below prior_missing_below likely
+    missing.
     """
     settings = get_ml_settings()
     rows = features(items, index, encoder, settings)
