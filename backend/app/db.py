@@ -23,7 +23,21 @@ def _make_engine(url: str):
         url = url.replace("postgres://", "postgresql+psycopg://", 1)
     elif url.startswith("postgresql://"):
         url = url.replace("postgresql://", "postgresql+psycopg://", 1)
-    return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=10)
+    # Neon: the pooled endpoint (host contains "-pooler") runs PgBouncer in transaction mode, where server-
+    # side prepared statements are not safe, so psycopg must not prepare. connect_timeout covers a cold Neon
+    # compute (it wakes in about a second). pool_recycle drops connections before Neon closes idle ones.
+    connect_args: dict = {"connect_timeout": 15}
+    if "-pooler." in url:
+        connect_args["prepare_threshold"] = None
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        pool_size=_settings.db_pool_size,
+        max_overflow=_settings.db_max_overflow,
+        pool_recycle=_settings.db_pool_recycle_s,
+        pool_timeout=10,
+        connect_args=connect_args,
+    )
 
 
 engine = _make_engine(_settings.database_url)

@@ -1,5 +1,6 @@
 from datetime import date
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import select
 
@@ -76,6 +77,8 @@ def test_no_demo_when_disabled(client, session):
 def test_demo_is_never_seeded_in_production(client, session, monkeypatch):
     monkeypatch.setattr(get_settings(), "seed_demo", True)
     monkeypatch.setattr(get_settings(), "environment", "production")
-    with TestClient(app):
-        pass
+    # Production now refuses to start at all with SEED_DEMO on (app.config.production_problems).
+    with pytest.raises(RuntimeError, match="SEED_DEMO"):
+        with TestClient(app):
+            pass
     assert session.exec(select(User)).all() == []
