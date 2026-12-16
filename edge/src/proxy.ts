@@ -233,7 +233,9 @@ export async function handle(request: Request, env: Env, upstream: typeof fetch 
 
   const toApi = isApiPath(path);
   const origin = toApi ? api : web;
-  const target = new URL(path + url.search, origin);
+  // Concatenate onto the fixed origin: `new URL("//evil.example/x", origin)` would make the PATH choose the host
+  // (and send the edge secret there). Leading slashes/backslashes collapse to one, as browsers would read them.
+  const target = new URL(origin.origin + "/" + path.replace(/^[/\\]+/, "") + url.search);
   const headers = new Headers(request.headers);
   headers.delete("host");
   headers.set("x-pp-edge-secret", secret);
