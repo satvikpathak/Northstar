@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { TryDemo } from "@/components/landing/try-demo";
-import { useDemoMode } from "@/lib/demo";
+import { useDemoStatus } from "@/lib/demo";
 import { SiteNav } from "@/components/site-nav";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { ParticleEngine } from "@/features/particles/engine";
@@ -46,7 +46,7 @@ function reducedMotion(): boolean {
 
 export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
   const { status, user } = useAuth();
-  const demo = useDemoMode();
+  const demo = useDemoStatus();
   const authed = status === "authenticated" && !!user;
 
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -302,7 +302,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
               <span>north</span>
               <span>star</span>
             </h1>
-            <div className={`${styles.clarity} ${styles.ui}`}>
+            <div className={`${styles.clarity} ${styles.ui}`} inert={navInert}>
               <div className={styles.fadeOnDock}>
                 <p>Autonomous academic project mentor.</p>
                 <p className={styles.support}>Refines your scope, finds datasets, plans milestones and reviews your progress against a checklist.</p>
@@ -312,7 +312,12 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
                     <Link href={homeFor(user.role)} className={styles.pill}>
                       Open dashboard
                     </Link>
-                  ) : demo ? (
+                  ) : !demo.known ? (
+                    // Same size as the real button, so nothing moves when the API answers.
+                    <span className={styles.pill} style={{ visibility: "hidden" }} aria-hidden>
+                      Try the demo
+                    </span>
+                  ) : demo.on ? (
                     <TryDemo className={styles.pill}>Try the demo</TryDemo>
                   ) : (
                     <Link href="/register" className={styles.pill}>

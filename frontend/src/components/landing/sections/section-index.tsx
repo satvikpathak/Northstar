@@ -29,8 +29,9 @@ export function SectionIndex({ items }: { items: { id: string; label: string }[]
       <ol>
         {items.map((it, i) => (
           <li key={it.id}>
-            <a href={`#${it.id}`} aria-current={current === it.id ? "true" : undefined} aria-label={it.label} tabIndex={current ? 0 : -1}>
+            <a href={`#${it.id}`} aria-current={current === it.id ? "location" : undefined} tabIndex={current ? 0 : -1}>
               {String(i + 1).padStart(2, "0")}
+              <span className="sr-only"> {it.label}</span>
             </a>
           </li>
         ))}

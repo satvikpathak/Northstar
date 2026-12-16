@@ -5,6 +5,7 @@
 import type * as React from "react";
 import { HowItWorks } from "./how-it-works";
 import { Proof } from "./proof";
+import { SeeItWork } from "./see-it-work";
 import type { SectionProps, SectionSurface } from "./section-frame";
 import { TryIt } from "./try-it";
 import { WhatItIs } from "./what-it-is";
@@ -21,7 +22,8 @@ export const LANDING_SECTIONS: LandingSection[] = [
   { id: "about", label: "What it is", surface: "base", Component: WhatItIs },
   { id: "how", label: "How it works", surface: "muted", Component: HowItWorks },
   { id: "proof", label: "Proof", surface: "invert", Component: Proof },
-  { id: "try", label: "Try it", surface: "base", Component: TryIt },
+  { id: "tour", label: "See it work", surface: "base", Component: SeeItWork },
+  { id: "try", label: "Try it", surface: "muted", Component: TryIt },
 ];
 
 export { LandingFooter } from "./footer";

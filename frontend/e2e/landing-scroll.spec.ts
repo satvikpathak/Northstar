@@ -12,7 +12,9 @@ const SIZES = [
   { width: 2483, height: 1228 },
   { width: 390, height: 844 },
 ];
-const MAX_BAND = 0.12;
+// Sections are deliberately separated by at least 20vh of space above their header block (owner request, so each
+// break reads clearly), and by bottom padding below. The guard still catches a hero-sized hole (0.5+ of the screen).
+const MAX_BAND = 0.4;
 
 /** Largest vertical gap (px) in the viewport not covered by any visible content rect. */
 async function emptyBand(page: Page) {

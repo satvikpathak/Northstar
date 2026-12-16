@@ -10,6 +10,12 @@ export function useDemoMode(): boolean {
   return q.data?.demo === true;
 }
 
+/** Demo mode plus whether the API has answered yet, for UI that must not change label after it appears. */
+export function useDemoStatus(): { on: boolean; known: boolean } {
+  const q = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 5 * 60_000, retry: false });
+  return { on: q.data?.demo === true, known: q.isSuccess || q.isError };
+}
+
 /** Credentials of a seeded demo account. Used to sign in, never rendered. */
 export function demoCredentials(role: (typeof DEMO_ACCOUNTS)[number]["role"] = "student") {
   const account = DEMO_ACCOUNTS.find((a) => a.role === role) ?? DEMO_ACCOUNTS[0];

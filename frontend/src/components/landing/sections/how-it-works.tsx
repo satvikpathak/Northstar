@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { CubeCard } from "./cube-card";
 import { SPECIALISTS } from "./data";
 import { SectionFrame, type SectionProps } from "./section-frame";
@@ -8,6 +9,22 @@ import styles from "./sections.module.css";
  * specialists; scope and plan come back as proposals that wait for the team (requires_approval=True), datasets and
  * reviews are saved for the team directly. The front says what each one does, the back what happens to its output.
  */
+/** What each specialist really did on the demo project (seeded runs and data; see backend/app/seeds/). */
+const DEMO_DID: Record<(typeof SPECIALISTS)[number]["name"], React.ReactNode> = {
+  "Scope Refiner": (
+    <>
+      <code>propose_scope</code>: scope proposal #1, feasibility 78/100, waiting for the team to accept it.
+    </>
+  ),
+  "Dataset Scout": <>Shortlisted PlantVillage (fit 92/100) and PlantDoc (84/100) for crop disease detection.</>,
+  "Milestone Planner": (
+    <>
+      <code>schedule_milestones</code>: 5 tasks that fit the deadline, critical path M1-M2-M3-M5, then <code>propose_plan</code>.
+    </>
+  ),
+  "Progress Reviewer": <>Scored a submission 72.9/100, &ldquo;Needs work&rdquo;: possible near-duplicate leakage, and a drop from 0.94 to 0.41 on field photos.</>,
+};
+
 export function HowItWorks(props: SectionProps) {
   return (
     <SectionFrame {...props} headline="Agents propose. You decide.">
@@ -20,6 +37,7 @@ export function HowItWorks(props: SectionProps) {
         <li>
           <CubeCard
             ink
+            label="Mentor"
             front={
               <>
                 <span className={styles.agentNum}>01</span>
@@ -27,12 +45,18 @@ export function HowItWorks(props: SectionProps) {
                 <span className={styles.agentDoes}>talks with your team, reads the project and delegates the work</span>
               </>
             }
-            back={<p>The one agent you talk to. It hands each job to the right specialist.</p>}
+            back={
+              <p>
+                <span className={styles.backKicker}>In the demo</span>
+                <code>delegate(&quot;scope&quot;)</code> for &ldquo;What should we focus on this week?&rdquo;; the Scope Refiner came back with a proposal.
+              </p>
+            }
           />
         </li>
         {SPECIALISTS.map((s, i) => (
           <li key={s.name}>
             <CubeCard
+              label={s.name}
               front={
                 <>
                   <span className={styles.agentNum}>{String(i + 2).padStart(2, "0")}</span>
@@ -42,14 +66,15 @@ export function HowItWorks(props: SectionProps) {
               }
               back={
                 <p>
-                  {s.approval ? "Comes back as a proposal: nothing changes until your team accepts it." : "Saved for the team directly, with its sources."}
+                  <span className={styles.backKicker}>In the demo</span>
+                  {DEMO_DID[s.name]}
                 </p>
               }
             />
           </li>
         ))}
       </ol>
-      <p className={styles.hint}>Hover or tap a card to see what happens to its work.</p>
+      <p className={styles.hint}>Hover, tap or tab to a card to flip it and see what that agent did in the demo.</p>
 
       <p className={styles.text}>
         Once a week a check-in reads the team&apos;s new commits, compares them with the plan and leaves one specific next step on the

@@ -257,10 +257,10 @@
   margin: 0;
 }
 .agentNum {
-  font-family: var(--font-wordmark);
-  font-weight: var(--font-wordmark-weight);
-  font-size: 15px;
-  letter-spacing: -0.02em;
+  font-size: var(--t-small);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
 }
 .agentName {
   margin-top: auto;
@@ -331,47 +331,20 @@
   --num: clamp(56px, 6.4vw, 132px);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(36px, 5vh, 56px) var(--edge);
+  gap: clamp(10px, 1vw, 18px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .numbers li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
   min-width: 0;
 }
-.dial {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: calc(var(--num) * 2);
-  max-width: 100%;
-  aspect-ratio: 1;
-}
-.ring {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  transform: rotate(-90deg);
-}
-.ring circle {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset 1.4s var(--ease-out);
-}
-[data-count="pending"] .ring circle {
-  stroke-dashoffset: 1;
+.numbers .cube {
+  height: calc(var(--num) * 1.05 + 112px);
 }
 .number {
   display: grid;
+  margin-top: auto;
   font-size: var(--num);
   font-weight: 400;
   line-height: 1;
@@ -381,23 +354,137 @@
 .numberSizer,
 .numberLive {
   grid-area: 1 / 1;
-  text-align: center;
 }
 .numberSizer {
   visibility: hidden;
 }
 .numberLabel {
-  margin-top: 0.9em;
+  margin-top: 0.5em;
   font-size: var(--t-body);
   font-weight: 500;
 }
-.numberSource {
-  margin-top: 0.35em;
-  max-width: 22em;
+.backKicker {
+  display: block;
+  margin-bottom: 0.5em;
   font-size: var(--t-small);
-  line-height: 1.4;
+  font-weight: 500;
+  opacity: 0.6;
+}
+.cubeBack code {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.86em;
+}
+
+/* ---- See it work: the screenshot ring ------------------------------------------------------------------------ */
+/* Nothing between .ringWrap and the panels may set filter, opacity < 1 or overflow: any of them flattens the 3D. */
+.ringStage {
+  position: relative;
+  height: clamp(340px, 52vh, 560px);
+  margin: 0 calc(var(--side) * -1);
+  /* Clips the side panels at the screen edge (this sits outside the 3D chain, so it does not flatten it). */
+  overflow: clip;
+  touch-action: pan-y;
+  user-select: none;
+}
+.ringWrap {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(250px, 34vw, 560px);
+  aspect-ratio: 16 / 10;
+  transform: translate(-50%, -50%);
+  perspective: 2000px;
+}
+.ring3d {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.ringPanel {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
+  border-radius: 14px;
+  background-color: var(--muted);
+  background-image: var(--img-light);
+  /* Wider than the frame, so the picture can slide inside it (the parallax). */
+  background-size: 125% auto;
+  background-position: var(--shift, 50%) 0%;
+  background-repeat: no-repeat;
+  backface-visibility: hidden;
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.45);
+}
+:global(.dark) .ringPanel {
+  background-image: var(--img-dark);
+}
+.ringPanel[data-front="true"] {
+  border-color: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+.ringCaption {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+  padding: 0.35em 0.7em;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ringVignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to right, var(--background) 3%, transparent 24%, transparent 76%, var(--background) 97%);
+}
+.ringProxy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  visibility: hidden;
+}
+.ringControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em 1em;
+  margin-top: clamp(16px, 3vh, 32px);
+  font-size: var(--t-body);
+}
+.ringButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--foreground);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+.ringButton:hover {
+  background: var(--foreground);
+  color: var(--background);
+}
+.ringButton:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+.ringNow {
+  flex: 1 1 16em;
+  margin: 0;
   color: var(--muted-foreground);
 }
+
 .note {
   margin: clamp(32px, 5vh, 56px) 0 0;
   font-size: var(--t-small);
@@ -486,7 +573,6 @@
 .sectionIndex ol {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -494,21 +580,23 @@
 .sectionIndex a {
   display: grid;
   place-items: center;
-  min-width: 32px;
-  min-height: 32px;
-  font-family: var(--font-wordmark);
-  font-weight: var(--font-wordmark-weight);
+  min-width: 44px;
+  min-height: 44px;
   font-size: 13px;
-  letter-spacing: -0.02em;
-  color: transparent;
-  -webkit-text-stroke: 1px #fff;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  opacity: 0.4;
   text-decoration: none;
   outline: none;
-  transition: color 0.3s ease;
+  transition: opacity 0.3s ease;
 }
 .sectionIndex a:hover,
-.sectionIndex a[aria-current="true"] {
-  color: #fff;
+.sectionIndex a[aria-current="location"] {
+  opacity: 1;
+}
+.sectionIndex a[aria-current="location"] {
+  font-weight: 700;
 }
 .sectionIndex a:focus-visible {
   outline: 2px solid #fff;
@@ -550,6 +638,10 @@
   }
   .numbers {
     --num: clamp(44px, 12vw, 64px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ringCaption {
+    font-size: 12px;
   }
 }
 
@@ -557,7 +649,6 @@
   .cubeTurn {
     animation-duration: 1ms;
   }
-  .ring circle,
   .line,
   .link::after,
   .primary {
