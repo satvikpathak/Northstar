@@ -152,6 +152,26 @@ def safe_rescore(session: Session, project: Project, inputs: dict[tuple[str, int
         return False
 
 
+def safe_rescore_by_id(
+    session: Session, project_id: int, inputs: dict[tuple[str, int], dict[str, Any]]
+) -> bool:
+    """``safe_rescore`` for a project id, in the caller's (usually a worker thread's own) session."""
+    project = session.get(Project, project_id)
+    return False if project is None else safe_rescore(session, project, inputs)
+
+
+async def rescore_off_loop(
+    session: Session, project_id: int, inputs: dict[tuple[str, int], dict[str, Any]]
+) -> bool:
+    """Rescore in the ML thread pool with its own session, so the event loop keeps serving requests.
+
+    The caller must have committed what the rescoring should see.
+    """
+    from app.ml.runner import in_session, run_ml  # local import: runner is only needed by async callers
+
+    return await run_ml(in_session, session.get_bind(), safe_rescore_by_id, project_id, inputs)
+
+
 def score_breakdowns(session: Session, project_id: int) -> dict[str, dict[str, Any]]:
     """Stored score breakdowns of a project's datasets and papers, keyed by id, for the UI tooltip."""
     rows = session.exec(

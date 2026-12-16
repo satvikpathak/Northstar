@@ -6,11 +6,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import numpy as np
 from sqlmodel import col, select
 
 from app.agents.tools.registry import ToolContext, ToolError, ToolOutput, integer, obj, string, tool
 from app.ml import prior as ml_prior
-from app.ml.evidence import IndexedChunks, index_submission, search
+from app.ml.evidence import IndexedChunks, build_index, index_submission, search
+from app.ml.runner import in_session, run_ml
 from app.ml.settings import get_ml_settings
 from app.models import Checklist, Submission
 
@@ -34,17 +36,24 @@ def _submission(ctx: ToolContext) -> Submission:
     return submission
 
 
-def submission_index(ctx: ToolContext, submission: Submission) -> IndexedChunks:
-    """The submission's chunk index, built once per run."""
+def _index_by_id(session, submission_id: int) -> IndexedChunks:
+    submission = session.get(Submission, submission_id)
+    if submission is None:  # deleted while the run was going
+        return build_index([], np.zeros((0, 1), np.float32))
+    return index_submission(session, submission)
+
+
+async def submission_index(ctx: ToolContext, submission: Submission) -> IndexedChunks:
+    """The submission's chunk index, built once per run in the ML thread pool (never on the event loop)."""
     cached = ctx.state.get("evidence_index")
     if cached and cached[0] == submission.id:
         return cached[1]
-    index = index_submission(ctx.session, submission)
+    index = await run_ml(in_session, ctx.session.get_bind(), _index_by_id, submission.id)
     ctx.state["evidence_index"] = (submission.id, index)
     return index
 
 
-def priors_for(ctx: ToolContext, checklist: Checklist) -> dict[str, dict[str, Any]]:
+async def priors_for(ctx: ToolContext, checklist: Checklist) -> dict[str, dict[str, Any]]:
     """{item_id: prior} for the submission under review; empty when there is no text or the model fails."""
     sid = ctx.extra.get("submission_id")
     cached = ctx.state.get("ml_priors")
@@ -54,8 +63,8 @@ def priors_for(ctx: ToolContext, checklist: Checklist) -> dict[str, dict[str, An
     submission = ctx.session.get(Submission, sid) if sid else None
     if submission is not None and (submission.text or "").strip():
         try:
-            index = submission_index(ctx, submission)
-            for row in ml_prior.classify(list(checklist.items), index):
+            index = await submission_index(ctx, submission)
+            for row in await run_ml(ml_prior.classify, list(checklist.items), index):
                 result[str(row["item_id"])] = {
                     "label": row["label"],
                     "signal": row["signal"],
@@ -97,8 +106,8 @@ async def find_evidence(ctx: ToolContext, args: dict[str, Any]) -> ToolOutput:
             "This submission has no text to search (for example a GitHub repository or a bare link); "
             "use read_submission instead."
         )
-    index = submission_index(ctx, submission)
-    hits = search(index, query, top_k)
+    index = await submission_index(ctx, submission)
+    hits = await run_ml(search, index, query, top_k)
     for hit in hits:
         if len(hit["text"]) > MAX_CHUNK_CHARS:
             hit["text"] = hit["text"][:MAX_CHUNK_CHARS] + " …"
