@@ -1,5 +1,7 @@
 "use client";
 
+/** Animated dot grid on a canvas behind the dark Proof band of the landing page. */
+
 import * as React from "react";
 import { motionAllowed } from "@/lib/motion/config";
 import styles from "./sections.module.css";

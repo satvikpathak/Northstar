@@ -1,5 +1,7 @@
 "use client";
 
+/** Landing gutter index: the section numbers on the left, with the current one filled. */
+
 import * as React from "react";
 import styles from "./sections.module.css";
 

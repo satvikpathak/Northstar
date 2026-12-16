@@ -1,5 +1,7 @@
 "use client";
 
+/** Mentor chat input: an auto-growing textarea that sends a message, or stops the reply while streaming. */
+
 import * as React from "react";
 import { ArrowUp, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";

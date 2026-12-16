@@ -1,5 +1,7 @@
 "use client";
 
+/** Hook that drives one streaming agent run and builds its trace tree (used by mentor and useRunAgent). */
+
 import * as React from "react";
 import { toast } from "sonner";
 import { isApiError } from "./api";

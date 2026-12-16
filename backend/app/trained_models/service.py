@@ -9,6 +9,9 @@ Each model has its own sub-folder with head.json + model.safetensors (+ summary.
 
 If a model's files are missing or the embedding model cannot load, that model is reported as unavailable
 (logged once) and the feature is hidden; nothing else in the API is affected.
+
+Called by: app.api.trained_models (/api/ml/...) and app.agents.tools.classify.
+Calls: app.trained_models.head, app.ml.encoder (shared encoder), app.config.
 """
 
 from __future__ import annotations
@@ -20,8 +23,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.config import Settings, get_settings
 from app.trained_models.head import TrainedHead
 
 log = logging.getLogger(__name__)
@@ -33,22 +36,20 @@ REPO_ARTIFACTS = Path(__file__).resolve().parents[3] / "training" / "artifacts"
 Encoder = Callable[[list[str]], np.ndarray]
 
 
-class TrainedSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="TRAINED_MODELS_", extra="ignore")
-
-    dir: str | None = None  # TRAINED_MODELS_DIR
-    embed_cache_dir: str | None = None  # TRAINED_MODELS_EMBED_CACHE_DIR (fastembed model cache)
+# Settings: trained_models_* in app/config.py (env TRAINED_MODELS_DIR, TRAINED_MODELS_EMBED_CACHE_DIR, ...).
 
 
-def find_models_dir(settings: TrainedSettings) -> Path | None:
-    candidates = [Path(settings.dir)] if settings.dir else [Path("/opt/trained"), REPO_ARTIFACTS]
+def find_models_dir(settings: Settings) -> Path | None:
+    """TRAINED_MODELS_DIR if set; else /opt/trained (Docker image), then training/artifacts (a checkout)."""
+    folder_setting = settings.trained_models_dir
+    candidates = [Path(folder_setting)] if folder_setting else [Path("/opt/trained"), REPO_ARTIFACTS]
     for folder in candidates:
         if any((folder / name / "head.json").exists() for name in MODEL_NAMES):
             return folder
     return None
 
 
-def default_encoder(settings: TrainedSettings) -> Encoder:
+def default_encoder(settings: Settings) -> Encoder:
     """bge-small-en-v1.5, L2-normalised: reuse the shared ML encoder when it is that model, else load it."""
     try:
         from app.ml.encoder import get_encoder  # the shared encoder of the ML layer, when present
@@ -60,7 +61,7 @@ def default_encoder(settings: TrainedSettings) -> Encoder:
         pass
     from fastembed import TextEmbedding
 
-    model = TextEmbedding(EMBED_MODEL, cache_dir=settings.embed_cache_dir)
+    model = TextEmbedding(EMBED_MODEL, cache_dir=settings.trained_models_embed_cache_dir)
 
     def encode(texts: list[str]) -> np.ndarray:
         vectors = np.array(list(model.embed(texts)), dtype=np.float32)
@@ -71,15 +72,13 @@ def default_encoder(settings: TrainedSettings) -> Encoder:
 
 
 class TrainedModels:
-    def __init__(
-        self, folder: Path | None, encoder: Encoder | None = None, settings: TrainedSettings | None = None
-    ):
+    def __init__(self, folder: Path | None, encoder: Encoder | None = None, settings: Settings | None = None):
         self.folder = folder
         self.heads: dict[str, TrainedHead] = {}
         self.problems: dict[str, str] = {}
         self.encoder_problem: str | None = None
         self._encoder = encoder
-        self._settings = settings or TrainedSettings()
+        self._settings = settings or get_settings()
         self._lock = threading.Lock()
         for name in MODEL_NAMES:
             if folder is None or not (folder / name / "head.json").exists():
@@ -87,6 +86,10 @@ class TrainedModels:
                 continue
             try:
                 self.heads[name] = TrainedHead(folder / name)
+                # Optional override of the threshold saved in head.json (trained_models_threshold_<name>).
+                override = getattr(self._settings, f"trained_models_threshold_{name}", None)
+                if override is not None:
+                    self.heads[name].threshold = float(override)
             except Exception as exc:  # noqa: BLE001 - a broken file must not take the API down
                 # The reason only (it reaches every user); the details, with file paths, go to the log.
                 log.warning("Loading trained model %s failed: %s", name, exc)
@@ -111,8 +114,9 @@ class TrainedModels:
                         raise
         return self._encoder(texts)
 
-    def classify(self, name: str, text: str, top_k: int = 5) -> dict:
+    def classify(self, name: str, text: str, top_k: int | None = None) -> dict:
         head = self.heads[name]
+        top_k = self._settings.trained_models_top_k if top_k is None else top_k
         embedding = self.encode([text])[0]
         return {
             "model": name,
@@ -151,7 +155,7 @@ def get_trained_models() -> TrainedModels:
     if _instance is None:
         with _instance_lock:
             if _instance is None:
-                settings = TrainedSettings()
+                settings = get_settings()
                 _instance = TrainedModels(find_models_dir(settings), settings=settings)
     return _instance
 

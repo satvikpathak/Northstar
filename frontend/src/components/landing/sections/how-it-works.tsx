@@ -1,3 +1,5 @@
+/** Landing section: how it works, one card per agent (AgentCards). */
+
 import { AgentCards } from "./agent-cards";
 import { SectionFrame, type SectionProps } from "./section-frame";
 import styles from "./sections.module.css";

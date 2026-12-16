@@ -14,6 +14,9 @@ Wide & deep models (head.json has a "wide" entry) add a linear layer on the TF-I
 (tfidf.py): logits = MLP(embedding) + sum over the text's terms of (TF-IDF value x the term's weight row).
 The term weights are stored as int8 with one float scale per term (wide_int8.npy, wide_scale.npy) to keep
 the files small, and are memory-mapped, so only the rows of terms that occur in a text are read.
+
+Called by: app.trained_models.service.
+Calls: numpy and app.trained_models.tfidf (no PyTorch at run time).
 """
 
 from __future__ import annotations
@@ -99,6 +102,7 @@ class TrainedHead:
         x = np.asarray(embeddings, dtype=np.float32)
         w = self.weights
         for block in range(len(self.hidden_sizes)):
+            # PyTorch Sequential indices: each block is Linear, LayerNorm, GELU, Dropout (training/model.py).
             linear, norm = 4 * block, 4 * block + 1
             x = x @ w[f"layers.{linear}.weight"].T + w[f"layers.{linear}.bias"]
             x = layer_norm(x, w[f"layers.{norm}.weight"], w[f"layers.{norm}.bias"])
@@ -113,7 +117,7 @@ class TrainedHead:
 
     def probabilities(self, embeddings: np.ndarray, texts: list[str] | None = None) -> np.ndarray:
         z = self.logits(embeddings, texts) / self.temperature
-        return 1.0 / (1.0 + np.exp(-np.clip(z, -40, 40)))
+        return 1.0 / (1.0 + np.exp(-np.clip(z, -40, 40)))  # clip: avoids overflow in exp
 
     def top_k(self, embedding: np.ndarray, k: int, text: str | None = None) -> list[dict]:
         """The k most likely labels for one text, highest first. As in evaluation, the top label always

@@ -1,5 +1,7 @@
 "use client";
 
+/** Flip card for the landing sections: rolls over to show its back face (details below). */
+
 import * as React from "react";
 import styles from "./sections.module.css";
 

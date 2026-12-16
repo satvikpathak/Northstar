@@ -1,5 +1,7 @@
 "use client";
 
+/** List of saved related papers with links, citation counts and a delete button. */
+
 import { BookOpen, ExternalLink, Quote, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";

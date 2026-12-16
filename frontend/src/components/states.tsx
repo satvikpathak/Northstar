@@ -1,3 +1,5 @@
+/** Shared page states and headings: EmptyState, ErrorState, PageHeader and SectionTitle. */
+
 import * as React from "react";
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";

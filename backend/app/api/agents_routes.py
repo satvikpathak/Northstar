@@ -1,4 +1,9 @@
-"""Lane B routes: chat and agent runs (SSE), reviews, check-ins, run traces, agent admin and usage stats."""
+"""Lane B routes: chat and agent runs (SSE), reviews, check-ins, run traces, agent admin and usage stats.
+
+Called by: the frontend (lib/api.ts, used by lib/queries.ts and lib/use-agent-stream.ts) through app.main.
+Calls: app.agents.runtime (AgentRuntime), app.agents.seed, app.services.usage_limits, app.services.checkin,
+    app.config.
+"""
 
 from __future__ import annotations
 
@@ -25,15 +30,15 @@ from app.db import engine, get_session
 from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
 from app.schemas import StrictModel
 from app.services import spend_ledger
-from app.services.checkin import NUDGE_MAX_TOKENS, run_checkin
+from app.services.checkin import run_checkin
 from app.services.usage_limits import budget_exceeded
 
 router = APIRouter(prefix="/api", tags=["agents"])
 
 CHAT_AGENTS = ("mentor", "scope", "datasets", "planner")
 RUN_AGENTS = ("scope", "datasets", "planner")
-CHAT_HISTORY_LIMIT = 12
-SSE_PING_SECONDS = 15
+# History length, message length and the SSE ping interval are in app/config.py (agent_history_turns,
+# chat_max_chars, sse_ping_seconds).
 
 
 def get_runtime() -> AgentRuntime:
@@ -45,12 +50,12 @@ def get_runtime() -> AgentRuntime:
 
 
 class ChatIn(StrictModel):
-    message: str = Field(min_length=1, max_length=8000)
+    message: str = Field(min_length=1, max_length=get_settings().chat_max_chars)
     agent: str = "mentor"
 
 
 class RunIn(StrictModel):
-    task: str = Field(min_length=1, max_length=8000)
+    task: str = Field(min_length=1, max_length=get_settings().chat_max_chars)
 
 
 class ReviewIn(StrictModel):
@@ -82,7 +87,7 @@ def _stream(
 ) -> EventSourceResponse:
     return EventSourceResponse(
         _sse(events),
-        ping=SSE_PING_SECONDS,
+        ping=get_settings().sse_ping_seconds,
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", **(headers or {})},
     )
 
@@ -226,7 +231,7 @@ async def chat(
         select(ChatMessage)
         .where(ChatMessage.project_id == project.id)
         .order_by(col(ChatMessage.created_at).desc(), col(ChatMessage.id).desc())
-        .limit(CHAT_HISTORY_LIMIT)
+        .limit(get_settings().agent_history_turns)
     ).all()
     # Server-written notices (``synthetic``) and a failed or refused run's partial answer are shown to the
     # team but not sent back to the model as something it said.
@@ -423,7 +428,7 @@ async def checkin_now(
 ) -> dict[str, Any]:
     project = get_project_for_user(project_id, session, user)
     if llm.llm_configured():  # the template-only check-in costs nothing, so it is never limited
-        enforce_run_limits(session, project.id, user, "mentor", NUDGE_MAX_TOKENS)
+        enforce_run_limits(session, project.id, user, "mentor", get_settings().nudge_max_tokens)
     nudge = await run_checkin(session, project, user_id=user.id)
     return {
         "id": nudge.id,

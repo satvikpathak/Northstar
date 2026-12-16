@@ -1,5 +1,7 @@
 "use client";
 
+/** One review report: the overall score, then the verdict for each checklist item with its local prior chip. */
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";

@@ -1,5 +1,7 @@
 "use client";
 
+/** Line chart of review scores over time on the reviews tab. */
+
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Review } from "@/lib/types";
 import { formatShortDate, parseTimestamp, toISODate } from "@/lib/utils";

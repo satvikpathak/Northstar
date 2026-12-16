@@ -2,6 +2,9 @@
 
 The overall score is computed here from the item scores and checklist weights; the model's arithmetic is
 never used.
+
+Called by: the reviewer agent (read_submission, assess_item, finalize_review).
+Calls: app.agents.tools.evidence (priors), app.agents.tools.github, app.models.
 """
 
 from __future__ import annotations

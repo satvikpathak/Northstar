@@ -1,5 +1,7 @@
 "use client";
 
+/** Mentor chat page: streams the mentor agent via useAgentStream and shows the live trace beside the chat. */
+
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

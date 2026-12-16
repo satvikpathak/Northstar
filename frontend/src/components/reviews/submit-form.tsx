@@ -1,5 +1,7 @@
 "use client";
 
+/** Reviews tab form: submit a PDF, a GitHub repo or a text update for review against a checklist. */
+
 import * as React from "react";
 import { FileText, GitBranch, ScrollText, Send, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,9 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useChecklists } from "@/lib/queries";
 import type { ProjectDetail, SubmissionInput } from "@/lib/types";
 import { titleCase } from "@/lib/utils";
+import { GITHUB_REPO_PATTERN, MAX_UPLOAD_MB } from "@/lib/limits";
 import { STAGES } from "./review-bits";
 
-const MAX_MB = 20;
 type Kind = "pdf" | "github" | "text";
 
 export function SubmitForm({
@@ -47,11 +49,11 @@ export function SubmitForm({
     kind === "pdf"
       ? !file
         ? "Choose a PDF to upload"
-        : file.size > MAX_MB * 1024 * 1024
-          ? `The file is larger than ${MAX_MB} MB`
+        : file.size > MAX_UPLOAD_MB * 1024 * 1024
+          ? `The file is larger than ${MAX_UPLOAD_MB} MB`
           : null
       : kind === "github"
-        ? !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(url.trim())
+        ? !GITHUB_REPO_PATTERN.test(url.trim())
           ? "Use a link like https://github.com/team/repo"
           : null
         : text.trim().length < 50
@@ -87,7 +89,7 @@ export function SubmitForm({
           <TabsTrigger value="text"><ScrollText /> <span className="hidden sm:inline">Paste</span> text</TabsTrigger>
         </TabsList>
         <TabsContent value="pdf" className="mt-4">
-          <Field label="Report or slides (PDF)" htmlFor="sub-file" hint={`Up to ${MAX_MB} MB. Text is extracted on the server.`} error={shownError}>
+          <Field label="Report or slides (PDF)" htmlFor="sub-file" hint={`Up to ${MAX_UPLOAD_MB} MB. Text is extracted on the server.`} error={shownError}>
             <label
               htmlFor="sub-file"
               className="flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border border-dashed px-4 py-6 text-center text-sm transition-colors hover:border-primary/40 hover:bg-accent/40 focus-within:ring-2 focus-within:ring-ring"

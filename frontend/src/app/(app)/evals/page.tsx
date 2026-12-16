@@ -1,5 +1,7 @@
 "use client";
 
+/** ML evaluation page: results of evals/run_evals.py (useEvals) plus the trained models section. */
+
 import type { ReactNode } from "react";
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { FlaskConical } from "lucide-react";

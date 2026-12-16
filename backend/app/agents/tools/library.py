@@ -1,4 +1,8 @@
-"""Write tools for the project's reading list: dataset candidates and papers (deduplicated by URL)."""
+"""Write tools for the project's reading list: dataset candidates and papers (deduplicated by URL).
+
+Called by: the datasets agent (save_dataset_candidate, save_paper).
+Calls: app.agents.tools.web (link check), app.ml.service (rescore_off_loop), app.models.
+"""
 
 from __future__ import annotations
 

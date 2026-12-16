@@ -1,3 +1,5 @@
+/** Landing page: the particle hero, then the sections listed in components/landing/sections/index.ts. */
+
 import { LandingHero, type HeroNavItem } from "@/components/landing/landing-hero";
 import { GITHUB_URL, LANDING_SECTIONS, LandingFooter, SectionIndex } from "@/components/landing/sections";
 import styles from "@/components/landing/sections/sections.module.css";

@@ -1,5 +1,7 @@
 "use client";
 
+/** Models we trained section of /evals: training curves and test metrics (useTrainedModels). */
+
 import { Brain } from "lucide-react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { EmptyState } from "@/components/states";

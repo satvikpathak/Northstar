@@ -1,5 +1,7 @@
 "use client";
 
+/** Admin > Usage: total cost, runs and tokens, plus a daily cost chart per agent (api.stats.usage). */
+
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3 } from "lucide-react";

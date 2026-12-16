@@ -1,5 +1,7 @@
 "use client";
 
+/** Project Datasets tab: datasets and papers saved by the Dataset Scout, with ML fit scores and status actions. */
+
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Database, Sparkles } from "lucide-react";

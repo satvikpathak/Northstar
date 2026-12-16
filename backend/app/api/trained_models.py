@@ -1,4 +1,8 @@
-"""Endpoints for the models ProjectPilot trained itself: text -> research areas / dataset task types."""
+"""Endpoints for the models ProjectPilot trained itself: text -> research areas / dataset task types.
+
+Called by: the frontend (lib/trained.ts: models-section, predicted-labels) through app.main.
+Calls: app.trained_models.service (get_trained_models), app.config.
+"""
 
 from __future__ import annotations
 
@@ -6,18 +10,20 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import Field
 
 from app.api.deps import CurrentUser
+from app.config import get_settings
 from app.schemas import StrictModel
 from app.trained_models.service import get_trained_models
 
 router = APIRouter(prefix="/api/ml", tags=["trained-models"])
 
 READABLE = {"research_area": "research-area", "task_types": "task-type"}
-MAX_CHARS = 8000  # far more than the 512 tokens the encoder reads
+# The text cut (trained_models_max_chars, 8000: far more than the 512 tokens the encoder reads) and the
+# default top_k are in app/config.py.
 
 
 class ClassifyIn(StrictModel):
-    text: str = Field(min_length=3, max_length=50_000)  # cut to MAX_CHARS before encoding
-    top_k: int = Field(default=5, ge=1, le=20)
+    text: str = Field(min_length=3, max_length=50_000)  # cut to trained_models_max_chars before encoding
+    top_k: int = Field(default=get_settings().trained_models_top_k, ge=1, le=20)
 
 
 def _classify(name: str, body: ClassifyIn) -> dict:
@@ -28,7 +34,7 @@ def _classify(name: str, body: ClassifyIn) -> dict:
             f"The {READABLE[name]} model is not available on this server.",
         )
     try:
-        return models.classify(name, body.text.strip()[:MAX_CHARS], body.top_k)
+        return models.classify(name, body.text.strip()[: get_settings().trained_models_max_chars], body.top_k)
     except Exception as exc:  # noqa: BLE001 - e.g. the embedding model failed to load
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, f"Model error: {type(exc).__name__}"

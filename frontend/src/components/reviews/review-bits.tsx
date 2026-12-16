@@ -1,3 +1,5 @@
+/** Small review helpers: checklist item status chip, score-to-colour verdict and the review stages. */
+
 import { CircleCheck, CircleDashed, CircleMinus, CircleX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { ReviewItemStatus } from "@/lib/types";

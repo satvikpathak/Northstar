@@ -1,7 +1,10 @@
 "use client";
 
+/** Client and hooks for the two trained neural networks: model status, curves and predictions. */
+
 import { useQuery } from "@tanstack/react-query";
 import { request } from "./api";
+import { TRAINED_MAX_CHARS, TRAINED_TOP_K } from "./limits";
 
 /** The two neural networks ProjectPilot trained itself (see training/ and notebooks/ in the repository). */
 export type TrainedModelName = "research_area" | "task_types";
@@ -89,7 +92,7 @@ const PATHS: Record<TrainedModelName, string> = {
 
 export const trainedApi = {
   status: () => request<{ models: TrainedModelInfo[] }>("GET", "/ml/trained-models"),
-  predict: (model: TrainedModelName, text: string, topK = 5) =>
+  predict: (model: TrainedModelName, text: string, topK = TRAINED_TOP_K) =>
     request<TrainedPrediction>("POST", PATHS[model], { body: { text, top_k: topK } }),
 };
 
@@ -102,7 +105,7 @@ export function useTrainedPrediction(model: TrainedModelName, text: string) {
   const available = status.data?.models.find((m) => m.name === model)?.available ?? false;
   const query = useQuery({
     queryKey: ["trained-prediction", model, text],
-    queryFn: () => trainedApi.predict(model, text.slice(0, 8000)),
+    queryFn: () => trainedApi.predict(model, text.slice(0, TRAINED_MAX_CHARS)),
     enabled: available && text.trim().length >= 3,
     staleTime: Infinity,
     retry: false,

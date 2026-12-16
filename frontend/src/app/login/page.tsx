@@ -1,3 +1,5 @@
+/** /login page: sets the title and renders LoginForm (in Suspense, as it reads the URL search params). */
+
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LoginForm } from "./login-form";

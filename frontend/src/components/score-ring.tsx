@@ -1,3 +1,5 @@
+/** Score ring and semicircle gauge (0-100), plus the score-to-colour helper. */
+
 import { cn, clamp } from "@/lib/utils";
 
 export function scoreColor(score: number): string {
