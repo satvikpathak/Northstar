@@ -26,6 +26,7 @@ services:
     envVars:
       # Fixed settings (not secret).
       - { key: ENVIRONMENT, value: production }
+      - { key: PORT, value: "8080" }                   # Render does not set PORT; the image listens on $PORT (8080)
       - { key: SEED_DEMO, value: "false" }
       - { key: SCHEDULER_ENABLED, value: "false" }     # the edge Worker's weekly cron calls /api/cron/checkin
       - { key: KEEP_UPLOAD_FILES, value: "false" }     # the free disk is lost on restart; the text is in the DB
