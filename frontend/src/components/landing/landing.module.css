@@ -134,21 +134,19 @@
 .root[data-mode="engine"] .logoText {
   color: transparent;
 }
-.root[data-mode="static"][data-docked="true"] .word {
-  opacity: 0;
+.root[data-mode="static"] .word {
+  opacity: calc(1 - var(--pin, 0));
 }
 
 /* While the hero is pinned (--pin 0..1, set from the scroll position, then up to 2 past it) the copy rises to the
    middle, where the word was, and fades while section 01 comes up over it; the bottom row fades in the first third. */
-.copy {
-  opacity: calc(1 - clamp(0, (var(--pin, 0) - 1.4) / 0.5, 1));
-  transform: translateY(calc(min(var(--pin, 0), 1) * -16vh));
-}
+.copy,
 .bottomInner {
-  opacity: calc(1 - clamp(0, var(--pin, 0) / 0.35, 1));
+  opacity: calc(1 - clamp(0, var(--pin, 0) / 0.4, 1));
+  transform: translateY(calc(var(--scroll, 0) * -1px));
 }
 .root[data-hero-out="true"] .copy,
-.root[data-row-out="true"] .bottomInner {
+.root[data-hero-out="true"] .bottomInner {
   visibility: hidden;
 }
 
@@ -348,11 +346,10 @@
   white-space: nowrap;
 }
 
-/* Space the fixed hero occupies in the scroll flow: one screen plus the pin (HERO_PIN in landing-hero.tsx), so the
-   hero holds still while the word docks and the copy fades, then section 01 rises with the scroll. It never changes
-   height, so nothing below it ever jumps. */
+/* Space the fixed hero occupies in the scroll flow: one screen plus the pin (HERO_PIN in landing-hero.tsx). The
+   dock is scrubbed over the pin; then section 01 comes up at normal scroll speed. It never changes height. */
 .spacer {
-  height: calc(100svh + 60vh);
+  height: calc(100svh + 110vh);
 }
 
 /* ---- phones ---------------------------------------------------------------------------------------------------- */

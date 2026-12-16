@@ -9,7 +9,6 @@ import { SiteNav } from "@/components/site-nav";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { ParticleEngine } from "@/features/particles/engine";
 import type Lenis from "lenis";
-import { PARTICLE_CONFIG } from "@/features/particles/config";
 import { INTRO_END, bgProgress, uiProgress } from "@/features/particles/timeline";
 import styles from "./landing.module.css";
 
@@ -42,9 +41,9 @@ function supportsWebGL2(): boolean {
   }
 }
 
-/** The hero stays pinned for this many viewport heights of scroll (the dock runs, the copy fades) before section 01
- *  rises. Must match .spacer in landing.module.css. */
-const HERO_PIN = 0.6;
+/** The dock is scrubbed over this many viewport heights of scroll (the hero stays pinned meanwhile); then the pin
+ *  releases and section 01 comes up at normal scroll speed. Must match .spacer in landing.module.css. */
+const HERO_PIN = 1.1;
 
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -149,12 +148,13 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
     };
 
     // --- scroll: dock the wordmark into the top-left logo -----------------------------------------------------------
-    const applyDock = (next: boolean) => {
+    const applyDock = (p: number) => {
+      engine?.setDockProgress(p);
+      const next = p >= 1;
       if (next === docked) return;
       docked = next;
       root.dataset.docked = String(docked);
-      if (engine) engine.setDocked(docked, root.dataset.instant === "true");
-      else root.dataset.logo = docked ? "on" : "off";
+      if (!engine) root.dataset.logo = docked ? "on" : "off";
     };
     let ticking = false;
     const onScroll = () => {
@@ -163,14 +163,14 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       requestAnimationFrame(() => {
         ticking = false;
         const y = window.scrollY;
-        applyDock(docked ? y > PARTICLE_CONFIG.dock.leaveAt : y > PARTICLE_CONFIG.dock.enterAt);
-        // Progress through the pinned hero (scroll-linked, 1 = end of the pin). The copy rises to the middle while the
-        // word docks, stays while section 01 comes up under it, and fades as the band covers it.
-        const pin = Math.min(2, Math.max(0, y / (window.innerHeight * HERO_PIN)));
+        // Dock progress = scroll position through the pin, so every wheel tick moves it a little and scrolling back
+        // reverses it exactly.
+        const pin = Math.min(1, Math.max(0, y / (window.innerHeight * HERO_PIN)));
+        applyDock(pin);
+        // The copy and the bottom row scroll away at normal speed (as if in the page flow) and fade on the way.
         setVar("--pin", pin.toFixed(4));
-        root.dataset.heroOut = String(pin >= 1.9);
-        // The bottom row is gone by a third of the pin: out of reach from then on too.
-        root.dataset.rowOut = String(pin >= 0.35);
+        setVar("--scroll", String(Math.round(y)));
+        root.dataset.heroOut = String(pin >= 0.45);
         // The nav underlines the section whose top has passed the middle of the screen.
         let current: string | undefined;
         if (docked)
@@ -183,17 +183,13 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
     };
     window.addEventListener("scroll", onScroll, { passive: true });
 
-    // In-page links (#how, #faculty...) and deep links: dock first, without the rise animation, so the browser
-    // scrolls to where the section really is once the spacer has collapsed.
+    // In-page links (#how, #faculty...) and deep links: scroll there (the dock follows the scroll position).
     const jumpTo = (hash: string, smooth: boolean) => {
       const target = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
       if (!target) return false;
       if (engine && !engine.introDone) engine.skipIntro();
       unlockScroll();
-      root.dataset.instant = "true";
-      applyDock(true);
       requestAnimationFrame(() => {
-        delete root.dataset.instant;
         if (lenis) lenis.scrollTo(target, { immediate: !smooth });
         else target.scrollIntoView({ behavior: smooth && !reducedMotion() ? "smooth" : "auto", block: "start" });
       });
@@ -309,8 +305,8 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
           },
         });
         engine.setColor(intro ? INTRO_INK : ink);
-        if (docked) engine.setDocked(true);
-        else if (window.location.hash) jumpTo(window.location.hash, false);
+        onScroll();
+        if (window.location.hash) jumpTo(window.location.hash, false);
       })().catch((err: unknown) => {
         console.warn("Particle engine unavailable, showing the static wordmark.", err);
         if (cancelled) return;
