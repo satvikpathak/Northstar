@@ -52,7 +52,7 @@ function Stat({ label, children, footer, href }: { label: string; children: Reac
     </Card>
   );
   return href ? (
-    <Link href={href} className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link prefetch={false} href={href} className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring">
       {body}
     </Link>
   ) : (
@@ -240,7 +240,7 @@ export default function OverviewPage() {
                   <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                 </button>
               ))}
-              <Link
+              <Link prefetch={false}
                 href={`/projects/${id}/reviews`}
                 className="group flex items-center gap-3 rounded-lg border p-2.5 text-left transition-colors outline-none hover:border-primary/30 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
               >

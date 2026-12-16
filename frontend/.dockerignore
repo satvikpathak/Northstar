@@ -1,4 +1,16 @@
 node_modules
 .next
+e2e
+test-results
+playwright-report
+coverage
 .env*
+!.env.example
 Dockerfile
+.dockerignore
+*.log
+*.tsbuildinfo
+.git
+.open-next
+.wrangler
+.dev.vars
