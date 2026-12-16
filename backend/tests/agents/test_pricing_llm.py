@@ -82,3 +82,32 @@ def test_describe_api_error_is_specific():
     assert "HTTP 500" in llm.describe_api_error(_status_error(anthropic.InternalServerError, 500))
     conn = anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
     assert "Could not reach" in llm.describe_api_error(conn)
+
+
+def test_unknown_fallback_model_is_priced_like_the_requested_model(caplog):
+    from types import SimpleNamespace
+
+    from app.agents.pricing import call_usage
+
+    def entry(kind, model, i, o):
+        return SimpleNamespace(
+            type=kind,
+            model=model,
+            input_tokens=i,
+            output_tokens=o,
+            cache_read_input_tokens=0,
+            cache_creation_input_tokens=0,
+        )
+
+    usage = SimpleNamespace(
+        iterations=[
+            entry("message", "claude-opus-5-5", 1000, 0),
+            entry("fallback_message", "claude-future-9", 1000, 100),
+        ]
+    )
+    with caplog.at_level(logging.WARNING):
+        tokens, cost = call_usage("claude-opus-5-5", usage)
+    assert (tokens.input_tokens, tokens.output_tokens) == (2000, 100)
+    # Never $0: a fallback model without a listed price is costed at the requested model's price.
+    assert cost == pytest.approx((2000 * 4.0 + 100 * 20.0) / 1_000_000)
+    assert any("claude-future-9" in r.getMessage() for r in caplog.records)

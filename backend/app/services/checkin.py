@@ -33,11 +33,12 @@ from typing import Any
 from sqlmodel import Session, col, select
 
 from app.agents import llm
-from app.agents.pricing import TokenUsage, cost_usd
+from app.agents.pricing import TokenUsage, call_usage
 from app.agents.tools.github import commits_since
 from app.agents.tools.project import today as project_today
 from app.agents.tools.registry import ToolError
 from app.models import AgentConfig, AgentRun, Health, Milestone, Nudge, Project, ProjectStatus, Review, utcnow
+from app.services.usage_limits import project_budget_exceeded
 
 log = logging.getLogger(__name__)
 
@@ -250,6 +251,7 @@ async def llm_message(
     facts: CheckinFacts,
     assessment: HealthAssessment,
     client: Any,
+    user_id: int | None = None,
 ) -> str:
     """Ask the mentor's model for the nudge text; the call is recorded as an agent run (trigger=checkin)."""
     cfg = session.get(AgentConfig, "mentor")
@@ -264,22 +266,31 @@ async def llm_message(
         ensure_ascii=False,
     )
     run = AgentRun(
-        project_id=project.id, agent="mentor", trigger="checkin", model=model, task="Write the check-in nudge"
+        project_id=project.id,
+        agent="mentor",
+        trigger="checkin",
+        model=model,
+        task="Write the check-in nudge",
+        user_id=user_id,
     )
     session.add(run)
     session.commit()
     usage = TokenUsage()
+    cost = 0.0
+    request = {
+        "model": model,
+        "max_tokens": 4000,
+        # ~100 tokens (characters / 4): below the 512-token minimum cacheable prefix, so this marker is a
+        # no-op today. Kept so the prompt caches if it grows; not padded to reach the minimum.
+        "system": [{"type": "text", "text": NUDGE_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+        "messages": [{"role": "user", "content": prompt}],
+        "thinking": {"type": "adaptive", "display": "summarized"},
+        "output_config": {"effort": "low"},
+    }
     try:
-        async with client.messages.stream(
-            model=model,
-            max_tokens=4000,
-            system=[{"type": "text", "text": NUDGE_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
-            messages=[{"role": "user", "content": prompt}],
-            thinking={"type": "adaptive", "display": "summarized"},
-            output_config={"effort": "low"},
-        ) as stream:
+        async with llm.message_stream(client, request) as stream:
             message = await stream.get_final_message()
-        usage.add(message.usage)
+        usage, cost = call_usage(model, message.usage)
         text = " ".join(b.text for b in message.content if b.type == "text").strip()
         if message.stop_reason not in ("end_turn", "stop_sequence") or not text:
             raise ValueError(f"unusable nudge (stop_reason={message.stop_reason})")
@@ -294,7 +305,7 @@ async def llm_message(
             usage.cache_read_input_tokens,
             usage.cache_creation_input_tokens,
         )
-        run.cost_usd = cost_usd(model, usage)
+        run.cost_usd = round(cost, 6)
         run.finished_at = utcnow()
         session.add(run)
         session.commit()
@@ -306,15 +317,19 @@ async def run_checkin(
     *,
     on: date | None = None,
     commit_counter: CommitCounter | None = None,
+    user_id: int | None = None,
 ) -> Nudge:
     """Run one check-in for ``project``: facts, health, nudge text; stores a Nudge and updates the project."""
     facts = await gather_facts(session, project, on=on, commit_counter=commit_counter)
     assessment = assess_health(facts)
     body = template_message(facts, assessment)
     source = "template"
-    if llm.llm_configured():
+    over_budget = project_budget_exceeded(session, project.id)
+    if over_budget is not None:
+        log.info("Check-in nudge for project %s uses the template: %s", project.id, over_budget.message)
+    elif llm.llm_configured():
         try:
-            body = await llm_message(session, project, facts, assessment, llm.get_client())
+            body = await llm_message(session, project, facts, assessment, llm.get_client(), user_id)
             source = "llm"
         except Exception as exc:  # the deterministic message is always a valid fallback
             log.warning("Check-in nudge for project %s fell back to the template: %s", project.id, exc)
