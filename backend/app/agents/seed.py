@@ -23,6 +23,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
 REQUIRED_FIELDS = ("name", "system_prompt", "model", "effort", "tools", "max_steps")
+MAX_PROMPT_CHARS = 30_000  # the Admin page's limit (AgentConfigUpdate)
 _seeds: dict[str, dict[str, Any]] | None = None  # last good read of SEED_PATH
 
 
@@ -48,14 +49,24 @@ def _check_values(data: dict[str, Any]) -> None:
         if missing:
             problems.append(f"{key}: missing {', '.join(missing)}")
             continue
-        if not str(seed["system_prompt"]).strip():
-            problems.append(f"{key}: system_prompt is blank")
+        for field in ("name", "system_prompt"):
+            if not isinstance(seed[field], str) or not seed[field].strip():
+                problems.append(f"{key}: {field} must be non-blank text")
+        if isinstance(seed["system_prompt"], str) and len(seed["system_prompt"].strip()) > MAX_PROMPT_CHARS:
+            problems.append(f"{key}: system_prompt is longer than {MAX_PROMPT_CHARS} characters")
+        if not isinstance(seed.get("description", ""), str):
+            problems.append(f"{key}: description must be text")
+        if not isinstance(seed.get("enabled", True), bool):
+            problems.append(f"{key}: enabled must be true or false")
         if seed["model"] not in ALLOWED_MODELS:
             problems.append(f"{key}: model must be one of {', '.join(ALLOWED_MODELS)}")
         if seed["effort"] not in EFFORTS:
             problems.append(f"{key}: effort must be one of {', '.join(EFFORTS)}")
-        if not isinstance(seed["tools"], list) or not set(seed["tools"]) <= tools:
-            problems.append(f"{key}: tools must be a list of known tools")
+        names = seed["tools"]
+        if not isinstance(names, list) or not all(isinstance(t, str) for t in names):
+            problems.append(f"{key}: tools must be a list of tool names")
+        elif not set(names) <= tools or len(set(names)) != len(names):
+            problems.append(f"{key}: tools must be known tool names, each listed once")
         steps = seed["max_steps"]
         if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= 50:
             problems.append(f"{key}: max_steps must be a whole number from 1 to 50")
