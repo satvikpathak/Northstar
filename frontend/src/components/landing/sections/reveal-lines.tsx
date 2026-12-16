@@ -48,6 +48,8 @@ export function RevealLines({ as: Tag = "h2", id, className, children }: { as?: 
         line.style.transitionDelay = `${i * MOTION.lineReveal.stagger}ms`;
         line.textContent = ws.join(" ");
         mask.appendChild(line);
+        // Keep a space between lines so the text (and what screen readers announce) never joins two words.
+        if (i > 0) el.appendChild(document.createTextNode(" "));
         el.appendChild(mask);
       });
     };
