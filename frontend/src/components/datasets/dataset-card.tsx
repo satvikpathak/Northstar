@@ -62,6 +62,7 @@ export function DatasetCard({
   breakdown?: ScoreBreakdown;
 }) {
   const src = SOURCES[ds.source] ?? { label: ds.source, className: SOURCES.other.className };
+  const estimate = ds.score_source === "agent_estimate";
   return (
     <Card className={cn("flex flex-col gap-3 p-4", ds.status === "shortlisted" && "border-emerald-500/40", ds.status === "rejected" && "opacity-70")}>
       <div className="flex items-start gap-3">
@@ -86,7 +87,7 @@ export function DatasetCard({
             <ExternalLink className="mt-1 size-3.5 shrink-0 opacity-50 group-hover:opacity-100" />
           </a>
         </div>
-        {breakdown ? (
+        {breakdown && !estimate ? (
           <Tooltip content={<ScoreBreakdownContent b={breakdown} />} side="left">
             <div className="shrink-0 cursor-help text-right" aria-label={`Fit score ${ds.fit_score} out of 100, hybrid ML score`} tabIndex={0} data-testid="fit-score">
               <div className="text-xl font-semibold tabular-nums">{ds.fit_score}</div>
@@ -94,9 +95,13 @@ export function DatasetCard({
             </div>
           </Tooltip>
         ) : (
-          <div className="shrink-0 text-right" aria-label={`Fit score ${ds.fit_score} out of 100`}>
+          <div
+            className="shrink-0 text-right"
+            aria-label={`Fit score ${ds.fit_score} out of 100${estimate ? ", the agent's estimate: no ML score yet" : ""}`}
+            title={estimate ? "The Dataset Scout's own estimate: the ML model has not scored this dataset (model not loaded or rescoring failed)." : undefined}
+          >
             <div className="text-xl font-semibold tabular-nums">{ds.fit_score}</div>
-            <div className="text-[10px] text-muted-foreground uppercase">fit</div>
+            <div className="text-[10px] text-muted-foreground uppercase">{estimate ? "agent estimate" : "fit"}</div>
           </div>
         )}
       </div>

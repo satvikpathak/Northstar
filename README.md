@@ -65,6 +65,18 @@ docker compose up --build     # API on http://localhost:8000
 
 Tests: `docker compose run --rm api pytest -q`
 
+Demo workspace: with `SEED_DEMO=true` an empty database gets the demo accounts and only the inputs a team
+would type (project idea, course, checklist and a midterm report). Every output (scope, datasets, plan, review,
+check-in) is produced once by the real agents and ML with a hard spend cap; it refuses `LLM_FAKE`:
+
+```bash
+docker compose run --rm api python -m app.cli demo-run --max-usd 2.00
+```
+
+The cap is checked before every model call against that call's worst-case reservation (its full output
+allowance), so a tight cap can stop a long step such as the review; `--max-tokens` lowers the per-call
+allowance. A database seeded by an older version (hand-typed review, scope and plan) is refused: recreate it.
+
 ## AI/ML components
 
 ProjectPilot has two AI layers:

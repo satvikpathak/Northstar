@@ -89,3 +89,38 @@ def test_reviewer_run_finishes_a_review(client, session, project, submission, st
     # The scripted reviewer searches the submission with find_evidence before it assesses.
     searches = session.exec(select(AgentStep).where(AgentStep.tool == "find_evidence")).all()
     assert searches and all(s.type in ("tool_call", "tool_result") for s in searches)
+
+
+async def _no_commits(url, since):
+    return 0
+
+
+def test_fake_runs_cost_nothing_anywhere(client, session, project, student, faculty, demo_llm):
+    """A scripted run calls no model: $0 and 0 tokens in the runs, the ledger, usage and faculty overview."""
+    import asyncio
+
+    from app.models import AgentRun, ModelCallLedger
+    from app.services.checkin import run_checkin
+
+    res = client.post(
+        f"/api/projects/{project.id}/chat", json={"message": "Please refine our scope"}, headers=auth(student)
+    )
+    usage_events = [d for n, d in parse_sse(res.text) if n == "usage"]
+    assert usage_events and all(d["cost_usd"] == 0 for d in usage_events)
+    nudge = asyncio.run(run_checkin(session, project, commit_counter=_no_commits, user_id=student.id))
+    assert nudge.data["source"] == "llm"  # the scripted model wrote it, and it is still free
+
+    session.expire_all()
+    runs = session.exec(select(AgentRun)).all()
+    assert {r.trigger for r in runs} >= {"chat", "delegate", "checkin"}
+    for r in runs:
+        assert r.cost_usd == 0
+        assert (r.input_tokens, r.output_tokens, r.cache_read_tokens, r.cache_write_tokens) == (0, 0, 0, 0)
+    calls = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert calls and all(c.reserved_usd == 0 and c.actual_usd == 0 for c in calls)
+
+    totals = client.get("/api/stats/usage", headers=auth(faculty)).json()["totals"]
+    assert totals["runs"] == len(runs) and totals["cost_usd"] == 0
+    assert totals["input_tokens"] == 0 and totals["output_tokens"] == 0
+    row = client.get("/api/faculty/overview", headers=auth(faculty)).json()[0]
+    assert row["runs_count"] == len(runs) and row["runs_cost_usd"] == 0

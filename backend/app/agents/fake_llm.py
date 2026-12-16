@@ -608,6 +608,8 @@ class _DemoMessages:
 class DemoScriptClient:
     """``client.messages.stream`` / ``client.beta.messages.stream`` answering from the demo scenario."""
 
+    scripted = True  # no model is called: runs record $0 and 0 tokens (llm.is_scripted)
+
     def __init__(self, delay: float = 0.02):
         self.messages = _DemoMessages(delay)
         self.beta = SimpleNamespace(messages=self.messages)

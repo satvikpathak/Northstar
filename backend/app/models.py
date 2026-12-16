@@ -10,6 +10,8 @@ from sqlalchemy import JSON, Column, DateTime, Text
 from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
 
+from app.config import get_settings
+
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
@@ -229,7 +231,7 @@ class AgentConfig(SQLModel, table=True):
     name: str
     description: str = ""
     system_prompt: str = Field(sa_column=Column(Text))
-    model: str = "claude-opus-5-5"
+    model: str = Field(default_factory=lambda: get_settings().default_model)  # DEFAULT_MODEL
     effort: str = "medium"  # low | medium | high | xhigh | max
     tools: list[str] = Field(default_factory=list, sa_column=Column(JSON))
     max_steps: int = 12
