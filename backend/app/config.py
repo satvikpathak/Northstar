@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     ml_embed_cache_dir: str | None = Field(
         None, description="Where the model files are (Docker: /opt/models)"
     )
+    ml_allow_model_download: bool = Field(
+        False,
+        description="Download the model at run time if it is not cached (development only; the image has it)",
+    )
     ml_embed_threads: int | None = Field(None, description="ONNX Runtime CPU threads (empty = automatic)")
     ml_embed_batch_size: int = Field(32, description="Texts embedded per batch")
     ml_workers: int = Field(
