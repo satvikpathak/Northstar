@@ -187,7 +187,7 @@ def create_app() -> FastAPI:
             "edge": bool(getattr(request.state, "via_edge", False)),
             "llm_configured": llm.llm_configured(),
             "llm_fake": fake_llm.fake_enabled() and not get_settings().is_production,
-            # The landing and login pages offer one-click demo sign-in only while the seeded demo accounts exist.
+            # The landing and login pages offer one-click demo sign-in only while the demo accounts exist.
             "demo": demo_available(),
         }
 

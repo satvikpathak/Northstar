@@ -1,8 +1,8 @@
 /**
- * Pure-logic tests for the particle physics (no DOM, no WebGL). Run: npm run test:unit
+ * Pure-logic tests for the particle physics (no DOM, no WebGL). Run: npm test (vitest)
  */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { PARTICLE_CONFIG as C } from "../config";
 import { createFixedStepper } from "../clock";
 import { createNoise2D } from "../noise";
