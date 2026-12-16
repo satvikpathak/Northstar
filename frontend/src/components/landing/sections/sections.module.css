@@ -97,7 +97,10 @@
   color: var(--background);
   -webkit-text-stroke: max(2px, 0.024em) var(--foreground);
   paint-order: stroke fill;
-  font-variant-numeric: tabular-nums;
+  /* The page sets ss01 for Funnel; in Unbounded ss01 (and tnum) swap the digits for enclosed alternates, which drew
+     every number inside extra rings. Plain digits only. */
+  font-feature-settings: normal;
+  font-variant-numeric: normal;
   user-select: none;
 }
 .label {
