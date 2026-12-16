@@ -24,14 +24,15 @@ import json
 import logging
 import math
 import threading
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import Engine, insert, text, update
-from sqlmodel import Session, col
+from sqlmodel import Session, col, select
 
 from app.agents.pricing import FALLBACK_PRICES, PRICES, Price
 from app.config import get_settings
-from app.models import ModelCallLedger, utcnow
+from app.models import AgentRun, ModelCallLedger, utcnow
 from app.services.usage_limits import (
     LimitExceeded,
     global_budget_message,
@@ -57,9 +58,18 @@ _MOST_EXPENSIVE = Price(
 )
 
 
+def _price(model: str) -> Price:
+    return PRICES.get(model) or FALLBACK_PRICES.get(model) or _MOST_EXPENSIVE
+
+
+def least_reservation(model: str, max_tokens: int) -> float:
+    """A lower bound on any call's reservation: its ``max_tokens`` output alone."""
+    return max_tokens * _price(model).output / 1_000_000
+
+
 def worst_case_cost(model: str, request: dict[str, Any]) -> float:
     """The most a call can cost: its estimated input at the cache-write price plus ``max_tokens`` output."""
-    price = PRICES.get(model) or FALLBACK_PRICES.get(model) or _MOST_EXPENSIVE
+    price = _price(model)
     sized = {key: request.get(key) for key in ("system", "tools", "messages")}
     input_tokens = math.ceil(len(json.dumps(sized, default=str)) / CHARS_PER_TOKEN)
     output_tokens = int(request.get("max_tokens") or 0)
@@ -74,6 +84,7 @@ class _locked:  # noqa: N801 - a context manager used like ``with _locked(engine
 
     def __enter__(self):
         _PROCESS_LOCK.__enter__()
+        self.conn = None
         try:
             self.conn = self.engine.connect()
             dialect = self.conn.dialect.name
@@ -82,17 +93,23 @@ class _locked:  # noqa: N801 - a context manager used like ``with _locked(engine
             elif dialect == "sqlite" and self.engine.url.database not in (None, "", ":memory:"):
                 self.conn.exec_driver_sql("BEGIN IMMEDIATE")  # the write lock, taken before reading
         except BaseException:
-            _PROCESS_LOCK.__exit__(None, None, None)
+            try:
+                if self.conn is not None:
+                    self.conn.close()
+            finally:
+                _PROCESS_LOCK.__exit__(None, None, None)
             raise
         return self.conn
 
     def __exit__(self, exc_type, exc, tb):
         try:
-            if exc_type is None:
-                self.conn.commit()
-            else:
-                self.conn.rollback()
-            self.conn.close()
+            try:
+                if exc_type is None:
+                    self.conn.commit()
+                else:
+                    self.conn.rollback()
+            finally:
+                self.conn.close()
         finally:
             _PROCESS_LOCK.__exit__(None, None, None)
         return False
@@ -164,6 +181,55 @@ def record_run_start(
             created_at=clock(), kind="run_start", user_id=user_id, project_id=project_id, run_id=run_id
         )
     )
+
+
+def backfill_from_runs(session: Session) -> int:
+    """Seed an empty ledger from ``agent_run`` once (the first start after the ledger was added).
+
+    Copies today's run costs (dated at run start) and the last hour's top-level run starts, so the caps do
+    not reset on the day this ships. Does nothing once the ledger has any row. Returns the rows added.
+    """
+    if session.exec(select(ModelCallLedger.id).limit(1)).first() is not None:
+        return 0
+    now = clock()
+    rows: list[ModelCallLedger] = []
+    for run in session.exec(
+        select(AgentRun).where(col(AgentRun.started_at) >= start_of_utc_day(now), col(AgentRun.cost_usd) > 0)
+    ):
+        rows.append(
+            ModelCallLedger(
+                created_at=run.started_at,
+                kind="call",
+                user_id=run.user_id,
+                project_id=run.project_id,
+                run_id=run.id,
+                model=run.model,
+                status="settled",
+                reserved_usd=run.cost_usd,
+                actual_usd=run.cost_usd,
+            )
+        )
+    for run in session.exec(
+        select(AgentRun).where(
+            col(AgentRun.parent_run_id).is_(None),
+            col(AgentRun.user_id).is_not(None),
+            col(AgentRun.started_at) >= now - timedelta(hours=1),
+        )
+    ):
+        rows.append(
+            ModelCallLedger(
+                created_at=run.started_at,
+                kind="run_start",
+                user_id=run.user_id,
+                project_id=run.project_id,
+                run_id=run.id,
+            )
+        )
+    session.add_all(rows)
+    session.commit()
+    if rows:
+        log.info("Seeded the spend ledger with %s row(s) from agent_run", len(rows))
+    return len(rows)
 
 
 def forget_user(session: Session, user_id: int) -> None:

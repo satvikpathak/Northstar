@@ -282,7 +282,7 @@ async def llm_message(
     cost = 0.0
     request = {
         "model": model,
-        "max_tokens": 4000,
+        "max_tokens": NUDGE_MAX_TOKENS,
         # ~100 tokens (characters / 4): below the 512-token minimum cacheable prefix, so this marker is a
         # no-op today. Kept so the prompt caches if it grows; not padded to reach the minimum.
         "system": [{"type": "text", "text": NUDGE_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
@@ -335,6 +335,9 @@ async def llm_message(
         run.finished_at = utcnow()
         session.add(run)
         session.commit()
+
+
+NUDGE_MAX_TOKENS = 4000
 
 
 async def run_checkin(

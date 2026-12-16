@@ -349,12 +349,12 @@ class AgentRuntime:
             if problem is not None:
                 raise _RunFailed(problem.message)
             charge: float | None = None
-            output_began = False
+            accepted = False
             try:
                 started = time.monotonic()
                 async with llm.message_stream(client, request) as stream:
+                    accepted = True  # the API took the call; from here on it may be billed
                     async for event in stream:
-                        output_began = True
                         if event.type == "text":
                             text_parts.append(event.text)
                             yield state.event("text", {"delta": event.text})
@@ -368,8 +368,8 @@ class AgentRuntime:
                 latency = int((time.monotonic() - started) * 1000)
                 charge = state.add_usage(response.usage)
             except llm.API_ERRORS:
-                if not output_began:
-                    charge = 0.0  # rejected before any output: the API does not bill it
+                if not accepted:
+                    charge = 0.0  # rejected when the stream was opened: the API does not bill it
                 raise
             finally:
                 assert entry_id is not None

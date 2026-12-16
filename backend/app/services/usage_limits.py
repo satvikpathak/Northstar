@@ -94,34 +94,50 @@ def project_budget_message(spent: float, cap: float, next_call: float | None = N
     return f"This project has used its daily AI budget ({detail}). Agent runs start again after 00:00 UTC."
 
 
-def global_budget_exceeded(session: Session, now: datetime | None = None) -> LimitExceeded | None:
+def _fits(spent: float, cap: float, next_call: float) -> bool:
+    """Room left for a run whose first model call costs at least ``next_call`` (0: any room at all)."""
+    return spent < cap and spent + next_call <= cap
+
+
+def global_budget_exceeded(
+    session: Session, now: datetime | None = None, next_call: float = 0.0
+) -> LimitExceeded | None:
     cap = get_settings().max_daily_cost_usd_global
     if cap <= 0:
         return None
     now = _aware(now or datetime.now(UTC))
     spent = global_cost_today(session, now)
-    if spent < cap:
+    if _fits(spent, cap, next_call):
         return None
     log.warning("Global daily AI budget used up: $%.2f of $%.2f", spent, cap)
     return LimitExceeded(message=global_budget_message(), retry_after=until_utc_midnight(now))
 
 
 def project_budget_exceeded(
-    session: Session, project_id: int, now: datetime | None = None
+    session: Session, project_id: int, now: datetime | None = None, next_call: float = 0.0
 ) -> LimitExceeded | None:
     cap = get_settings().max_daily_cost_usd_per_project
     if cap <= 0:
         return None
     now = _aware(now or datetime.now(UTC))
     spent = project_cost_today(session, project_id, now)
-    if spent < cap:
+    if _fits(spent, cap, next_call):
         return None
-    return LimitExceeded(message=project_budget_message(spent, cap), retry_after=until_utc_midnight(now))
+    message = project_budget_message(spent, cap, next_call or None)
+    return LimitExceeded(message=message, retry_after=until_utc_midnight(now))
 
 
-def budget_exceeded(session: Session, project_id: int, now: datetime | None = None) -> LimitExceeded | None:
-    """The first daily spend cap (all projects, then this project) that is used up, or None."""
-    return global_budget_exceeded(session, now) or project_budget_exceeded(session, project_id, now)
+def budget_exceeded(
+    session: Session, project_id: int, now: datetime | None = None, next_call: float = 0.0
+) -> LimitExceeded | None:
+    """The first daily spend cap (all projects, then this project) without room for a run, or None.
+
+    ``next_call`` is the least the run's first model call will reserve (its ``max_tokens`` output alone), so a
+    run that could not even make its first call is refused with a 429 instead of starting and failing.
+    """
+    return global_budget_exceeded(session, now, next_call) or project_budget_exceeded(
+        session, project_id, now, next_call
+    )
 
 
 def user_rate_exceeded(session: Session, user_id: int, now: datetime | None = None) -> LimitExceeded | None:
@@ -155,10 +171,14 @@ def user_rate_exceeded(session: Session, user_id: int, now: datetime | None = No
 
 
 def run_limit_exceeded(
-    session: Session, project_id: int, user_id: int | None, now: datetime | None = None
+    session: Session,
+    project_id: int,
+    user_id: int | None,
+    now: datetime | None = None,
+    next_call: float = 0.0,
 ) -> LimitExceeded | None:
     """The first cap that blocks a new run for this project and user, or None."""
-    problem = budget_exceeded(session, project_id, now)
+    problem = budget_exceeded(session, project_id, now, next_call)
     if problem is None and user_id is not None:
         problem = user_rate_exceeded(session, user_id, now)
     return problem

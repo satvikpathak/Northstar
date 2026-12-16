@@ -204,3 +204,149 @@ def test_forget_user_keeps_the_spend_but_drops_the_person(session):
     rows = session.exec(select(ModelCallLedger)).all()
     assert all(r.user_id is None for r in rows)
     assert global_cost_today(session, now=datetime.now(UTC) + timedelta(seconds=1)) == pytest.approx(1.0)
+
+
+# ---------------------------------------------------------------- round 3
+
+
+def _spend(project_id, usd):
+    return ModelCallLedger(
+        kind="call", project_id=project_id, status="settled", model="m", reserved_usd=usd, actual_usd=usd
+    )
+
+
+def test_a_run_without_room_for_its_first_call_is_refused_before_it_starts(
+    client, session, project, student, monkeypatch
+):
+    # $4.00 of the project's $5.00 is spent; the mentor's first call reserves at least $1.28 (64k output
+    # tokens at $20/M), so the run could not make one call: 429 up front, not a stream that fails at once.
+    monkeypatch.setattr(get_settings(), "max_daily_cost_usd_global", 0)
+    session.add(_spend(project.id, 4.0))
+    session.commit()
+    fake = FakeAnthropic(turn(text("never")))
+    llm.set_client_factory(lambda: fake)
+    res = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
+    assert res.status_code == 429
+    assert "This project has used its daily AI budget" in res.json()["detail"]
+    assert fake.messages.calls == []
+    assert session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "run_start")).all() == []
+    assert client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json() == []
+
+
+def test_the_global_cap_refuses_a_run_that_cannot_fit_its_first_call(client, session, project, student):
+    session.add(_spend(None, 2.0))  # $2.00 + at least $1.28 > $3.00
+    session.commit()
+    llm.set_client_factory(lambda: FakeAnthropic(turn(text("never"))))
+    res = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
+    assert res.status_code == 429 and "all projects" in res.json()["detail"]
+
+
+class _DroppedAfterOpen:
+    """A stream the API accepted (opened) that then fails before the first event."""
+
+    def __init__(self, error):
+        self.error = error
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        raise self.error
+
+
+class _DroppingClient:
+    def __init__(self, error):
+        stream = lambda **kwargs: _DroppedAfterOpen(error)  # noqa: E731
+        self.messages = type("M", (), {"stream": staticmethod(stream)})()
+        self.beta = type("B", (), {"messages": self.messages})()
+
+
+async def test_an_error_after_the_api_accepted_the_call_keeps_the_reservation(session, project):
+    import anthropic
+    import httpx
+
+    error = anthropic.APIConnectionError(
+        request=httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    )
+    runtime = AgentRuntime(client_factory=lambda: _DroppingClient(error))
+    events = [e async for e in runtime.run("mentor", project_id=project.id, task="hi")]
+    assert events[-1]["data"]["status"] == "failed"
+    (row,) = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "call")).all()
+    assert row.status == "settled" and row.actual_usd == row.reserved_usd > 1.0
+
+
+def test_a_failed_lock_releases_the_connection_and_the_process_lock(tmp_path, monkeypatch):
+    path = tmp_path / "busy.db"
+    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False, "timeout": 0.1})
+    SQLModel.metadata.create_all(engine)
+    monkeypatch.setattr(get_settings(), "max_daily_cost_usd_global", 3.0)
+    holder = engine.raw_connection()
+    holder.execute("BEGIN IMMEDIATE")  # another process holds the write lock
+    try:
+        with pytest.raises(Exception, match="locked"):
+            spend_ledger.reserve(engine, model="m", amount=0.5, project_id=None, user_id=None)
+        assert engine.pool.checkedout() == 1  # only the holder; the ledger's connection went back
+        assert not spend_ledger._PROCESS_LOCK.locked()
+    finally:
+        holder.rollback()
+        holder.close()
+
+
+async def test_the_runtime_reserves_and_settles_on_a_file_database(tmp_path):
+    from datetime import date
+
+    from app.models import Project, User
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'app.db'}", connect_args={"check_same_thread": False})
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as s:
+        user = User(email="f@uni.test", name="F", password_hash="x")
+        s.add(user)
+        s.commit()
+        p = Project(
+            owner_id=user.id, title="t", idea="i", start_date=date(2026, 1, 5), deadline=date(2026, 4, 1)
+        )
+        s.add(p)
+        s.commit()
+        pid, uid = p.id, user.id
+    fake = FakeAnthropic(
+        turn(tool_use("get_project_state", {}), stop="tool_use", usage=(1000, 10, 0, 0)),
+        turn(text("Done."), usage=(1000, 10, 0, 0)),
+    )
+    runtime = AgentRuntime(session_factory=lambda: Session(engine), client_factory=lambda: fake)
+    events = [e async for e in runtime.run("mentor", project_id=pid, task="hi", user_id=uid)]
+    assert events[-1]["data"]["status"] == "done"
+    with Session(engine) as s:
+        rows = s.exec(select(ModelCallLedger).order_by(ModelCallLedger.id)).all()
+    assert [(r.kind, r.status) for r in rows] == [
+        ("run_start", "settled"),
+        ("call", "settled"),
+        ("call", "settled"),
+    ]
+    assert sum(r.actual_usd for r in rows) == pytest.approx(2 * (1000 * 4 + 10 * 20) / 1e6)
+
+
+def test_the_ledger_is_backfilled_from_todays_runs_once(session, project, student):
+    from app.models import AgentRun
+
+    now = datetime.now(UTC)
+    session.add_all(
+        [
+            AgentRun(
+                project_id=project.id, agent="mentor", user_id=student.id, cost_usd=1.25, started_at=now
+            ),
+            AgentRun(project_id=project.id, agent="mentor", cost_usd=9.0, started_at=now - timedelta(days=2)),
+        ]
+    )
+    session.commit()
+    assert spend_ledger.backfill_from_runs(session) == 2  # today's spend and the last hour's run start
+    assert spend_ledger.backfill_from_runs(session) == 0  # the ledger is no longer empty
+    assert global_cost_today(session) == pytest.approx(1.25)
+    starts = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "run_start")).all()
+    assert [r.user_id for r in starts] == [student.id]
