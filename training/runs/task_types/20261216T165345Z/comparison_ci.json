@@ -1,0 +1,146 @@
+{
+ "ours": "training/runs/task_types/20261216T165345Z",
+ "draws": 1000,
+ "seed": 0,
+ "n_test": 13889,
+ "ours_metrics": {
+  "micro_f1": 0.6733140054732165,
+  "macro_f1": 0.42709343526975474,
+  "precision_at_1": 0.7543379652962776,
+  "precision_at_3": 0.3635490916072671
+ },
+ "baselines": [
+  {
+   "name": "TF-IDF + linear (no NN)",
+   "run": "training/runs/task_types_tfidf/20261216T162212Z",
+   "metrics": {
+    "micro_f1": 0.6664881653636071,
+    "macro_f1": 0.3883017537416109,
+    "precision_at_1": 0.7462020303837569,
+    "precision_at_3": 0.35925312597499215
+   },
+   "difference": {
+    "micro_f1": {
+     "ours_minus_baseline": 0.006825840109609405,
+     "ci95": [
+      0.003101575952581784,
+      0.010653236507973266
+     ],
+     "ci_excludes_zero": true
+    },
+    "macro_f1": {
+     "ours_minus_baseline": 0.03879168152814383,
+     "ci95": [
+      0.027116683508008964,
+      0.050816663100732885
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_1": {
+     "ours_minus_baseline": 0.008135934912520737,
+     "ci95": [
+      0.003527971776225769,
+      0.012815897472820192
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_3": {
+     "ours_minus_baseline": 0.004295965632274967,
+     "ci95": [
+      0.0024959800321597268,
+      0.006072551419588638
+     ],
+     "ci_excludes_zero": true
+    }
+   }
+  },
+  {
+   "name": "Logistic regression (same embeddings)",
+   "run": "training/runs/task_types_linear/20261216T135014Z",
+   "metrics": {
+    "micro_f1": 0.5667876081495953,
+    "macro_f1": 0.32701811011792464,
+    "precision_at_1": 0.6460508315933473,
+    "precision_at_3": 0.3348933208534332
+   },
+   "difference": {
+    "micro_f1": {
+     "ours_minus_baseline": 0.10652639732362124,
+     "ci95": [
+      0.10074005425578676,
+      0.11234753057870822
+     ],
+     "ci_excludes_zero": true
+    },
+    "macro_f1": {
+     "ours_minus_baseline": 0.1000753251518301,
+     "ci95": [
+      0.08412027540961407,
+      0.11470458667343796
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_1": {
+     "ours_minus_baseline": 0.1082871337029303,
+     "ci95": [
+      0.10137158902728774,
+      0.11527107783137736
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_3": {
+     "ours_minus_baseline": 0.02865577075383391,
+     "ci95": [
+      0.026231790145678835,
+      0.031056351549187525
+     ],
+     "ci_excludes_zero": true
+    }
+   }
+  },
+  {
+   "name": "MLP only, no word features (previous model)",
+   "run": "training/runs/task_types/20261216T135518Z",
+   "metrics": {
+    "micro_f1": 0.6226216500688203,
+    "macro_f1": 0.37704564480574526,
+    "precision_at_1": 0.6966664266685867,
+    "precision_at_3": 0.3516451868385053
+   },
+   "difference": {
+    "micro_f1": {
+     "ours_minus_baseline": 0.050692355404396205,
+     "ci95": [
+      0.04593466786873678,
+      0.05549501138973136
+     ],
+     "ci_excludes_zero": true
+    },
+    "macro_f1": {
+     "ours_minus_baseline": 0.05004779046400948,
+     "ci95": [
+      0.03621638351151043,
+      0.06271040649833709
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_1": {
+     "ours_minus_baseline": 0.05767153862769092,
+     "ci95": [
+      0.05140758873929008,
+      0.06371949024407808
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_3": {
+     "ours_minus_baseline": 0.011903904768761797,
+     "ci95": [
+      0.009743322053423528,
+      0.014063887488900086
+     ],
+     "ci_excludes_zero": true
+    }
+   }
+  }
+ ]
+}
