@@ -196,6 +196,9 @@ def delete_project_rows(session: Session, project: Project) -> list[str]:
     the caller removes from disk only after the commit succeeds.
     """
     pid = project.id
+    # Lock the project row first (Postgres): ML writers lock the project, then the owner row, so taking the
+    # project before deleting any child keeps both sides in the same order and they cannot deadlock.
+    session.exec(select(Project.id).where(Project.id == pid).with_for_update())
     files = [
         path
         for path in session.exec(

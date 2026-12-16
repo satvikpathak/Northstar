@@ -24,7 +24,9 @@ def _count(model) -> int:
         return db.exec(select(func.count()).select_from(model)).one()
 
 
-# On SQLite the interleavings below are simulated in one thread. On Postgres the owner row is locked before
+# On SQLite the interleavings below are simulated in one thread over the tests' single shared connection: they
+# exercise the re-check and orphan clean-up code, not SQLite's own locking (with separate connections SQLite's
+# write lock makes the delete wait or fail as busy). On Postgres the owner row is locked before
 # the write, so the same delete would wait on this test's own transaction: the Postgres tests run it in a
 # second thread and check that it waits, then removes what was written.
 sqlite_only = pytest.mark.skipif(
@@ -184,3 +186,44 @@ def test_dataset_delete_waits_for_the_rescore_then_removes_its_score(session, pr
     with Session(engine) as db:
         owners = {(s.owner_type, s.owner_id) for s in db.exec(select(MLScore))}
     assert ("dataset", doomed_id) not in owners and len(owners) == 1
+
+
+@postgres_only
+def test_indexer_waits_for_an_erasure_that_started_first(session, project):
+    """Erasure locks the project before deleting children, so an indexer that starts later waits for it
+    and then writes nothing (no deadlock between the two lock orders)."""
+    from app.api.projects import delete_project_rows
+
+    sub = Submission(project_id=project.id, kind="text", stage="proposal", title="R", text="Some text.")
+    session.add(sub)
+    session.commit()
+    pid, sid = project.id, sub.id
+    session.rollback()
+    started, release, done = threading.Event(), threading.Event(), threading.Event()
+
+    def erase() -> None:
+        with Session(engine) as db:
+            delete_project_rows(db, db.get(Project, pid))
+            started.set()
+            release.wait(5)
+            db.commit()
+        done.set()
+
+    threading.Thread(target=erase).start()
+    assert started.wait(5)
+    result: dict = {}
+
+    def index() -> None:
+        with Session(engine) as db:
+            result["rows"] = ensure_chunks(db, "submission", sid, pid, [ChunkIn("Some text.")])
+            db.commit()
+
+    indexer = threading.Thread(target=index)
+    indexer.start()
+    indexer.join(0.5)
+    assert indexer.is_alive()  # waiting on the erasure's project lock
+    release.set()
+    assert done.wait(5)
+    indexer.join(5)
+    assert not indexer.is_alive() and "rows" in result
+    assert _count(Embedding) == 0
