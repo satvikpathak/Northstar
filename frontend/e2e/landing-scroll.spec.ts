@@ -1,0 +1,112 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * The landing must never show an empty screen while scrolling: once the wordmark has docked, the largest horizontal
+ * band with no content (element rects of text, SVG and rules) stays under 12% of the viewport height, at four
+ * window sizes. Runs against the web app alone.
+ */
+
+const SIZES = [
+  { width: 1366, height: 768 },
+  { width: 1684, height: 823 },
+  { width: 2483, height: 1228 },
+  { width: 390, height: 844 },
+];
+const MAX_BAND = 0.12;
+
+/** Largest vertical gap (px) in the viewport not covered by any visible content rect. */
+async function emptyBand(page: Page) {
+  return page.evaluate(() => {
+    const vh = innerHeight;
+    const iv: [number, number][] = [];
+    const add = (r: DOMRect) => {
+      if (r.bottom <= 0 || r.top >= vh || r.width <= 0 || r.height <= 0) return;
+      iv.push([Math.max(0, r.top), Math.min(vh, r.bottom)]);
+    };
+    const visible = (el: Element) => {
+      for (let e: Element | null = el; e && e !== document.documentElement; e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (cs.visibility === "hidden" || cs.display === "none" || parseFloat(cs.opacity) < 0.05) return false;
+      }
+      return true;
+    };
+    for (const el of document.querySelectorAll("main *")) {
+      const leaf = el.matches("svg, img, hr, [data-band]") || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
+      if (leaf && visible(el)) add(el.getBoundingClientRect());
+    }
+    for (const el of document.querySelectorAll("body header, a[aria-label^='Northstar']")) if (visible(el)) add(el.getBoundingClientRect());
+    iv.sort((a, b) => a[0] - b[0]);
+    let cur = 0;
+    let max = 0;
+    for (const [a, b] of iv) {
+      max = Math.max(max, a - cur);
+      cur = Math.max(cur, b);
+    }
+    max = Math.max(max, vh - cur);
+    const docked = document.querySelector<HTMLElement>("[data-docked]")?.dataset.docked === "true";
+    return { max, vh, docked, y: Math.round(scrollY) };
+  });
+}
+
+test.describe("landing scroll", () => {
+  test.skip(({ isMobile }) => isMobile, "one run covers every size");
+
+  for (const size of SIZES) {
+    test(`no empty band over ${MAX_BAND * 100}% at ${size.width}x${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      await page.keyboard.press("Escape"); // skip the intro
+      await page.waitForTimeout(1200);
+      let worst = { max: 0, vh: size.height, docked: false, y: 0 };
+      for (let f = 0.25; ; f += 0.25) {
+        const y = Math.round(f * size.height);
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await page.waitForTimeout(1100); // the spacer's rise runs for about 1 s
+        const band = await emptyBand(page);
+        expect(band.docked).toBe(true);
+        if (band.max > worst.max) worst = band;
+        const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+        if (y >= max) break;
+      }
+      expect(worst.max / worst.vh, `largest empty band ${Math.round(worst.max)} px at scrollY ${worst.y}`).toBeLessThanOrEqual(MAX_BAND);
+    });
+  }
+
+  test("corner chrome steps aside once the sections start, and comes back at the top", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(800);
+    const stats = page.getByLabel(/in numbers/);
+    await expect(stats).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, innerHeight));
+    await expect(stats).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(stats).toBeVisible();
+  });
+
+  for (const [w, h] of [
+    [360, 780],
+    [390, 844],
+  ] as const) {
+    test(`phone ${w}x${h}: every tap target is at least 44 px and nothing scrolls sideways`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto("/");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(800);
+      const small = await page.evaluate(() => {
+        const out: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>("a[href], button, [role='button'], input, select")) {
+          const cs = getComputedStyle(el);
+          if (cs.visibility === "hidden" || cs.display === "none" || el.closest("[aria-hidden='true']")) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          if (Math.min(r.width, r.height) < 44) out.push(`${(el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 30)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+        }
+        return out;
+      });
+      expect(small).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+});
