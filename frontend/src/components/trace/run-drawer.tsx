@@ -49,7 +49,7 @@ export function RunDrawer({
             {root?.model && <span className="font-mono text-[11px] text-muted-foreground">{root.model}</span>}
             {root?.runId && (
               <Link href={`/runs/${root.runId}`} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
-                Run #{root.runId} <ExternalLink className="size-3" />
+                Every step <ExternalLink className="size-3" />
               </Link>
             )}
           </div>

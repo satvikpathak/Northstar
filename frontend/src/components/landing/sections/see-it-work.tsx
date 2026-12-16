@@ -24,7 +24,7 @@ const PANELS = [
   { key: "datasets", title: "Datasets", note: "real datasets with a fit score and licence", to: "/projects/{project}/datasets", role: "student" },
   { key: "plan", title: "Plan", note: "milestones on a Gantt chart against the deadline", to: "/projects/{project}/plan", role: "student" },
   { key: "reviews", title: "Reviews", note: "a submission scored against the checklist", to: "/projects/{project}/reviews", role: "student" },
-  { key: "mentor", title: "Mentor", note: "the chat, with every agent run traced", to: "/projects/{project}/mentor", role: "student" },
+  { key: "mentor", title: "Mentor", note: "the chat, where every step an agent takes is shown", to: "/projects/{project}/mentor", role: "student" },
   { key: "faculty", title: "Faculty", note: "every team's progress on one page", to: "/faculty", role: "faculty" },
 ] as const;
 
@@ -187,7 +187,7 @@ export function SeeItWork(props: SectionProps) {
 
   const current = PANELS[front];
   return (
-    <SectionFrame {...props} headline="The real app, on real demo data.">
+    <SectionFrame {...props} headline="The real app, as students and supervisors see it.">
       <div ref={stageRef} className={styles.ringStage}>
         <div className={styles.ringWrap}>
           <div ref={ringRef} className={styles.ring3d}>
@@ -254,9 +254,9 @@ export function SeeItWork(props: SectionProps) {
             className={styles.link}
             role={current.role}
             to={current.to}
-            aria-label={`Open ${current.title} in the demo`}
+            aria-label={`Open ${current.title}`}
           >
-            Open it in the demo →
+            Open it →
           </TryDemo>
         ) : (
           <Link
