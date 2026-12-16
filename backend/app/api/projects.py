@@ -10,6 +10,7 @@ from sqlmodel import Session, col, select
 
 from app.api.deps import CurrentUser, ProjectDep, SessionDep, get_child_or_404
 from app.config import get_settings
+from app.ml.models import Embedding, MLScore
 from app.models import (
     AgentRun,
     AgentStep,
@@ -215,7 +216,7 @@ def delete_project_rows(session: Session, project: Project) -> list[str]:
         session.exec(delete(AgentRun).where(col(AgentRun.id).in_(chunk)))
     for model in (Review, Proposal, ChatMessage, Nudge, Submission):
         session.exec(delete(model).where(col(model.project_id) == pid))
-    for model in (Milestone, ScopeVersion, DatasetCandidate, Paper, ProjectMember):
+    for model in (Milestone, ScopeVersion, DatasetCandidate, Paper, ProjectMember, Embedding, MLScore):
         session.exec(delete(model).where(col(model.project_id) == pid))
     session.delete(project)
     return files

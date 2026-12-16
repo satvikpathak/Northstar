@@ -1,0 +1,143 @@
+"""Sentence encoders. The default runs BAAI/bge-small-en-v1.5 locally on CPU via fastembed (ONNX Runtime).
+
+``get_encoder()`` returns a process-wide singleton; the model loads on first use. Vectors are float32 and
+L2-normalised, so cosine similarity is a dot product.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import math
+import threading
+from collections import Counter
+from typing import Protocol
+
+import numpy as np
+
+from app.ml.settings import MLSettings, get_ml_settings
+from app.ml.text import tokenize
+
+log = logging.getLogger(__name__)
+
+
+class Encoder(Protocol):
+    name: str
+    dim: int
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        """Return an (n, dim) float32 array of unit vectors."""
+        ...
+
+
+def _normalise(matrix: np.ndarray) -> np.ndarray:
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    return (matrix / norms).astype(np.float32)
+
+
+class FastEmbedEncoder:
+    """BAAI/bge-small-en-v1.5 (MIT licence; 384 dimensions) through fastembed's ONNX export."""
+
+    dim = 384
+
+    def __init__(
+        self,
+        model: str,
+        cache_dir: str | None = None,
+        threads: int | None = None,
+        batch_size: int = 32,
+    ):
+        self.name = model
+        self._cache_dir = cache_dir
+        self._threads = threads
+        self._batch_size = batch_size
+        self._model = None
+        self._lock = threading.Lock()
+
+    def _load(self):
+        if self._model is None:
+            with self._lock:
+                if self._model is None:
+                    from fastembed import TextEmbedding
+
+                    kwargs = {"cache_dir": self._cache_dir, "threads": self._threads}
+                    try:  # the Docker image ships the model; never download at runtime when it is there
+                        self._model = TextEmbedding(self.name, local_files_only=True, **kwargs)
+                    except Exception:  # noqa: BLE001 - not cached locally: download once (dev machines)
+                        log.info("Embedding model %s not cached; downloading", self.name)
+                        self._model = TextEmbedding(self.name, **kwargs)
+                    self.dim = int(self._model.embedding_size)
+        return self._model
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        if not texts:
+            return np.zeros((0, self.dim), dtype=np.float32)
+        model = self._load()
+        vectors = np.array(list(model.embed(texts, batch_size=self._batch_size)), dtype=np.float32)
+        return _normalise(vectors)
+
+
+class HashEncoder:
+    """Deterministic feature hashing of word unigrams and bigrams (sublinear tf). No model, no download.
+
+    A lexical baseline, used by the test suite (fast and reproducible) and reported in the evals so the
+    neural model's gain over pure word overlap is visible.
+    """
+
+    name = "hash-384"
+
+    def __init__(self, dim: int = 384):
+        self.dim = dim
+
+    def _bucket(self, feature: str) -> tuple[int, float]:
+        digest = hashlib.md5(feature.encode("utf-8")).digest()
+        index = int.from_bytes(digest[:4], "little") % self.dim
+        sign = 1.0 if digest[4] & 1 else -1.0
+        return index, sign
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        matrix = np.zeros((len(texts), self.dim), dtype=np.float32)
+        for row, text in enumerate(texts):
+            tokens = tokenize(text)
+            features = Counter(tokens + [f"{a}_{b}" for a, b in zip(tokens, tokens[1:], strict=False)])
+            for feature, count in features.items():
+                index, sign = self._bucket(feature)
+                matrix[row, index] += sign * (1 + math.log(count))
+        return _normalise(matrix)
+
+
+_instance: Encoder | None = None
+_instance_key: tuple[str, str] | None = None
+_instance_lock = threading.Lock()
+
+
+def build_encoder(settings: MLSettings) -> Encoder:
+    if settings.encoder == "hash":
+        return HashEncoder()
+    if settings.encoder == "fastembed":
+        return FastEmbedEncoder(
+            settings.embed_model, settings.embed_cache_dir, settings.embed_threads, settings.embed_batch_size
+        )
+    raise ValueError(f"Unknown ML_ENCODER {settings.encoder!r} (use fastembed or hash)")
+
+
+def get_encoder() -> Encoder:
+    """The process-wide encoder (rebuilt only if ML_ENCODER / ML_EMBED_MODEL change, e.g. in tests)."""
+    global _instance, _instance_key
+    settings = get_ml_settings()
+    key = (settings.encoder, settings.embed_model)
+    if _instance is None or _instance_key != key:
+        with _instance_lock:
+            if _instance is None or _instance_key != key:
+                _instance = build_encoder(settings)
+                _instance_key = key
+    return _instance
+
+
+def set_encoder(encoder: Encoder | None) -> None:
+    """Override the singleton (tests). ``None`` resets to the configured encoder."""
+    global _instance, _instance_key
+    _instance = encoder
+    settings = get_ml_settings()
+    _instance_key = (settings.encoder, settings.embed_model) if encoder is not None else None
