@@ -26,33 +26,38 @@ export const PARTICLE_CONFIG = {
   grain: {
     /** Grain size in CSS px at the reference width (scaled up with the viewport, never below 1 CSS px). The
      *  reference grains are about 1 px at 1242 px wide; variety comes from opacity, not size. */
-    size: 1,
+    size: 1.3,
     /** Each grain gets a random opacity in this range, which gives the speckled fill. */
-    alpha: [0.3, 1] as const,
+    alpha: [0.55, 1] as const,
   },
 
   /** The intro streams (the "tendrils" that pour into the wordmark). */
   streams: {
-    /** Travel speed along a path, ref px per second (measured: heads cover ~470 px per second). */
+    /** Travel speed of the first grains along a path, ref px per second (heads reach the letters at ~1.4 s). */
     speed: 340,
+    /** Later grains flow faster: speed x (1 + speedAccel x emission rank). Keeps the tendrils attached to the screen
+     *  edges until ~2.0 s while the last grains are still in flight at 2.5 s and arrive by ~3.0 s. */
+    speedAccel: 0.5,
     /** +- fraction of random speed variation per particle. */
-    speedJitter: 0.12,
-    /** Ribbon half-width at the screen edge and at the wordmark end, ref px. Narrow + dense at the edge, wide + sparse inside. */
-    widthEdge: 1.8,
-    widthEnd: 40,
+    speedJitter: 0.08,
+    /** Tendril half-width at the screen edge and at the wordmark end, ref px. The core stays thin (~4 px) for most
+     *  of the length and only opens up near the letters (width grows with progress^widthPower). */
+    widthEdge: 3.2,
+    widthEnd: 34,
+    widthPower: 2.5,
     /** Seconds over which each stream emits its particles. The tail leaves the edge when emission stops. */
-    emitWindow: 1.5,
-    /** Emission ramps up (launch = window * u^(1/ramp), density grows like t^(ramp-1)): sparse heads, dense bodies, like the reference. */
+    emitWindow: 1.85,
+    /** Emission ramps up (launch = window * u^(1/ramp), density grows like t^(ramp-1)): sparse heads, dense bodies. */
     ramp: 1.5,
     /** Longest time any particle may spend on its path, s. Long streams speed up so every tail drains by ~3.2 s. */
-    maxTravel: 1.55,
+    maxTravel: 1.5,
     /** Delay between stream starts, seconds. */
     stagger: 0.035,
-    /** The head of a stream frays: extra sideways spread (x the core width), extra speed scatter, and fade for the
-     *  first grains out of the edge. Gives the thin bright core that thins into sparse grain at the front. */
-    headFray: 2.2,
-    headScatter: 0.22,
-    headFade: 0.5,
+    /** The first grains out of the edge fray a little: extra sideways spread (x the core width), speed scatter and
+     *  fade. Kept small: the reference heads scatter only slightly, the centre stays mostly black. */
+    headFray: 0.5,
+    headScatter: 0.04,
+    headFade: 0.25,
   },
 
   /** Spring that pulls every particle to its home pixel (semi-implicit Euler, per-second units). */
