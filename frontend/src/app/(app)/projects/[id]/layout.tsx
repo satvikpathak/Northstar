@@ -60,7 +60,7 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
           {p ? (
             <div className="flex flex-col gap-3 pb-3 md:flex-row md:items-start md:justify-between">
               <div className="min-w-0">
-                <h1 className="text-lg leading-snug font-semibold tracking-tight sm:text-xl">{p.title}</h1>
+                <h1 className="font-display-tight text-[clamp(1.6rem,3.2vw,2.5rem)] [line-height:0.95] text-balance">{p.title}</h1>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
                   <HealthBadge health={p.health} />
                   <StatusBadge status={p.status} />
@@ -75,7 +75,7 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
                   )}
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs">
+              <div className="flex shrink-0 items-center gap-2 border-l pl-4 text-xs">
                 <CalendarClock className="size-4 text-muted-foreground" />
                 <div>
                   <div className="text-muted-foreground">Deadline {formatDate(p.deadline)}</div>
