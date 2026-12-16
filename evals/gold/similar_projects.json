@@ -1,0 +1,21 @@
+{
+ "description": "Similar-project gold set (hand-written). The 8 reranker ideas plus 5 re-worded versions of some of them (same project described by another team: duplicates) and 3 projects from the same domain with a different task (not duplicates). A pair is a duplicate only when both texts describe the same project.",
+ "projects": [
+  {"id": "sentiment-reviews", "group": "sentiment-reviews", "text": "Classify the sentiment of English product and movie reviews as positive or negative with a fine-tuned transformer, and compare it with a bag-of-words baseline."},
+  {"id": "plant-disease", "group": "plant-disease", "text": "Detect plant leaf diseases from smartphone photos with a convolutional neural network so farmers can identify crop diseases early."},
+  {"id": "speech-emotion", "group": "speech-emotion", "text": "Recognise emotions such as anger, happiness and sadness from short speech recordings using spectrogram features and a deep neural network."},
+  {"id": "fake-news", "group": "fake-news", "text": "Detect fake news articles and misleading headlines with a text classifier trained on labelled news data."},
+  {"id": "chest-xray", "group": "chest-xray", "text": "Classify chest X-ray images as normal or pneumonia with transfer learning from an ImageNet-pretrained CNN, with attention to class imbalance."},
+  {"id": "sign-language", "group": "sign-language", "text": "Recognise American Sign Language alphabet hand signs from webcam images in real time with a lightweight neural network."},
+  {"id": "paper-summarization", "group": "paper-summarization", "text": "Generate abstractive summaries of long scientific papers with a pretrained sequence-to-sequence transformer and evaluate them with ROUGE."},
+  {"id": "toxic-comments", "group": "toxic-comments", "text": "Detect toxic, abusive and hateful comments in online discussions with a multi-label text classifier to support content moderation."},
+  {"id": "dup-plant", "group": "plant-disease", "text": "A mobile app for farmers: take a picture of a crop leaf and a deep CNN tells you which disease it has, trained on public leaf image datasets."},
+  {"id": "dup-xray", "group": "chest-xray", "text": "Pneumonia screening from chest radiographs: fine-tune a pretrained convolutional network to separate healthy and pneumonia X-rays, handling the imbalanced classes."},
+  {"id": "dup-toxic", "group": "toxic-comments", "text": "Build a moderation assistant that flags abusive, hateful or toxic user comments on a forum using a transformer classifier with several labels."},
+  {"id": "dup-sign", "group": "sign-language", "text": "Real-time fingerspelling recognition: a small neural network reads ASL letters from a laptop camera."},
+  {"id": "dup-sentiment", "group": "sentiment-reviews", "text": "Positive or negative? Fine-tune BERT to predict the polarity of Amazon and IMDB reviews and compare with TF-IDF plus logistic regression."},
+  {"id": "near-plant-yield", "group": "plant-yield", "text": "Predict crop yield per field from satellite images and weather data with a recurrent neural network."},
+  {"id": "near-xray-report", "group": "xray-report", "text": "Generate radiology report text from chest X-ray images with an image-to-text transformer."},
+  {"id": "near-speech-asr", "group": "speech-asr", "text": "Transcribe short speech recordings in Hindi to text with a fine-tuned speech recognition model."}
+ ]
+}
