@@ -102,19 +102,30 @@ function latestScope(projectId: number): ScopeVersion | null {
   return list.find((s) => s.accepted) ?? list[0] ?? null;
 }
 
-function summary(p: Project): ProjectSummary {
+function nextMilestone(projectId: number) {
   const next = db.milestones
-    .filter((m) => m.project_id === p.id && m.status !== "done")
+    .filter((m) => m.project_id === projectId && m.status !== "done")
     .sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
+  return next ? { id: next.id, key: next.key, title: next.title, due_date: next.due_date, status: next.status } : null;
+}
+
+function publicUser(id: number): User {
+  const u = db.users.find((x) => x.id === id);
+  return u ? { id: u.id, email: u.email, name: u.name, role: u.role } : { id, email: "", name: `User ${id}`, role: "student" };
+}
+
+function summary(p: Project): ProjectSummary {
   return {
     id: p.id,
+    owner_id: p.owner_id,
     title: p.title,
     course: p.course,
     status: p.status,
     health: p.health,
+    start_date: p.start_date,
     deadline: p.deadline,
     progress_pct: progress(p.id),
-    next_milestone: next ? { id: next.id, key: next.key, title: next.title, due_date: next.due_date } : null,
+    next_milestone: nextMilestone(p.id),
     open_nudges: db.nudges.filter((n) => n.project_id === p.id && !n.read).length,
   };
 }
@@ -123,9 +134,14 @@ function detail(p: Project): ProjectDetail {
   const reviews = db.reviews
     .filter((r) => r.project_id === p.id && r.status === "done")
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const checklist = db.checklists.find((c) => c.id === p.checklist_id) ?? null;
   return {
     ...p,
     progress_pct: progress(p.id),
+    next_milestone: nextMilestone(p.id),
+    owner: publicUser(p.owner_id),
+    members: (db.members[p.id] ?? []).filter((id) => id !== p.owner_id).map(publicUser),
+    checklist: checklist ? { id: checklist.id, slug: checklist.slug, name: checklist.name } : null,
     scope: latestScope(p.id),
     milestones: db.milestones.filter((m) => m.project_id === p.id).sort((a, b) => a.start_date.localeCompare(b.start_date)),
     datasets: db.datasets.filter((x) => x.project_id === p.id),
@@ -373,8 +389,10 @@ route("POST", "/projects/:id/submissions", (m, { form }) => {
     stage: String(form.get("stage") ?? "any"),
     kind,
     title: String(form.get("title") || (file instanceof File ? file.name : form.get("url") || "Pasted text")),
-    file_path: file instanceof File ? `uploads/${p.id}/${file.name}` : null,
     url: form.get("url") ? String(form.get("url")) : null,
+    has_file: file instanceof File,
+    text_chars: String(form.get("text") ?? "").length,
+    text_preview: String(form.get("text") ?? "").slice(0, 500),
     text: String(form.get("text") ?? ""),
     created_by: currentUser().id,
     created_at: now(),
@@ -382,7 +400,9 @@ route("POST", "/projects/:id/submissions", (m, { form }) => {
   db.submissions.push(sub);
   return sub;
 });
-route("GET", "/projects/:id/submissions", (m) => db.submissions.filter((x) => x.project_id === getProject(Number(m[1])).id));
+route("GET", "/projects/:id/submissions", (m) =>
+  db.submissions.filter((x) => x.project_id === getProject(Number(m[1])).id).map(({ text: _text, ...rest }) => rest),
+);
 route("GET", "/projects/:id/reviews", (m) =>
   db.reviews.filter((x) => x.project_id === getProject(Number(m[1])).id).sort((a, b) => b.created_at.localeCompare(a.created_at)),
 );
@@ -466,21 +486,30 @@ route("GET", "/admin/tools", () => fx.tools);
 route("GET", "/faculty/overview", (): FacultyProjectRow[] => {
   needStaff();
   return db.projects.map((p) => {
-    const ids = [p.owner_id, ...(db.members[p.id] ?? [])];
+    const ids = new Set([p.owner_id, ...(db.members[p.id] ?? [])]);
     const last = db.reviews.filter((r) => r.project_id === p.id && r.status === "done").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     const fallbackScore: Record<number, number> = { 2: 61, 4: 44, 5: 82, 6: 55 };
+    const runs = db.runs.filter((r) => r.project_id === p.id);
     return {
       id: p.id,
       title: p.title,
       course: p.course,
+      owner: publicUser(p.owner_id),
+      team_size: p.team_size,
+      member_count: ids.size,
       status: p.status,
       health: p.health,
-      progress_pct: progress(p.id) || ({ 4: 38, 5: 57, 6: 18 } as Record<number, number>)[p.id] || 0,
+      start_date: p.start_date,
       deadline: p.deadline,
-      last_review_score: last?.overall_score ?? fallbackScore[p.id] ?? null,
-      runs_cost_usd: db.runs.filter((r) => r.project_id === p.id).reduce((s, r) => s + r.cost_usd, 0) || 0.35 * p.id,
-      team: [...new Set(ids)].map((id) => db.users.find((u) => u.id === id)?.name ?? `User ${id}`),
+      progress_pct: progress(p.id) || ({ 4: 38, 5: 57, 6: 18 } as Record<number, number>)[p.id] || 0,
+      next_milestone: nextMilestone(p.id),
       open_nudges: db.nudges.filter((n) => n.project_id === p.id && !n.read).length,
+      pending_proposals: db.proposals.filter((x) => x.project_id === p.id && x.status === "draft").length,
+      last_review: last ? { id: last.id, overall_score: last.overall_score, verdict: last.verdict, created_at: last.created_at } : null,
+      last_review_score: last?.overall_score ?? fallbackScore[p.id] ?? null,
+      runs_count: runs.length,
+      runs_cost_usd: runs.reduce((s, r) => s + r.cost_usd, 0) || 0.35 * p.id,
+      last_checkin_at: p.last_checkin_at,
     };
   });
 });
