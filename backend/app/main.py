@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import auth
 from app.config import get_settings
 from app.db import init_db
 
@@ -25,6 +26,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Lane A REST routers (every router carries its own /api prefix).
+for _router in (auth.router,):
+    app.include_router(_router)
 
 
 @app.get("/api/health")
