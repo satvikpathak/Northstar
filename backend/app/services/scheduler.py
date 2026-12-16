@@ -2,8 +2,8 @@
 
 Started from the app lifespan only when SCHEDULER_ENABLED is true. Run the API with a single worker process
 when the scheduler is on (or enable it on exactly one instance); as a second line of defence a project that
-was checked in during the last RECENT_CHECKIN_HOURS is skipped, so two schedulers firing together do not
-produce duplicate nudges in normal operation.
+is claimed with a conditional UPDATE before its check-in runs, and one checked in during the last
+RECENT_CHECKIN_HOURS is skipped, so two schedulers firing together do not produce duplicate nudges.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy import or_, update
 from sqlmodel import Session, col, select
 
 from app.config import Settings
@@ -36,12 +37,10 @@ async def run_all_checkins(now: datetime | None = None) -> int:
         projects = session.exec(
             select(Project).where(Project.status != ProjectStatus.completed).order_by(col(Project.id))
         ).all()
+        cutoff = moment - timedelta(hours=RECENT_CHECKIN_HOURS)
         for project in projects:
-            last = project.last_checkin_at
-            if last is not None:
-                last = last if last.tzinfo else last.replace(tzinfo=UTC)
-                if moment - last < timedelta(hours=RECENT_CHECKIN_HOURS):
-                    continue
+            if not claim_project(session, project, moment, cutoff):
+                continue  # another scheduler (or a manual check-in) got there first
             try:
                 await run_checkin(session, project)
                 created += 1
@@ -50,6 +49,26 @@ async def run_all_checkins(now: datetime | None = None) -> int:
                 session.rollback()
     log.info("Scheduled check-in created %d nudges", created)
     return created
+
+
+def claim_project(session: Session, project: Project, moment: datetime, cutoff: datetime) -> bool:
+    """Atomically stamp the project as checked in unless it was checked in after ``cutoff``.
+
+    The conditional UPDATE is the lock: when two processes fire together only one sees rowcount 1."""
+    claim = (
+        update(Project)
+        .where(
+            col(Project.id) == project.id,
+            or_(col(Project.last_checkin_at).is_(None), col(Project.last_checkin_at) < cutoff),
+        )
+        .values(last_checkin_at=moment)
+    )
+    result = session.connection().execute(claim)
+    session.commit()
+    if result.rowcount != 1:
+        return False
+    session.refresh(project)
+    return True
 
 
 def start_scheduler(settings: Settings) -> AsyncIOScheduler | None:

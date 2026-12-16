@@ -51,8 +51,8 @@ def overdue(key="M2", days=3, critical=False):
         ({"overdue": [overdue(days=9, critical=True)]}, Health.behind, "Critical-path milestone M2"),
         ({"effort_done_pct": 22}, Health.at_risk, "trails time elapsed"),
         ({"effort_done_pct": 5}, Health.behind, "trails time elapsed"),
-        ({"commits_since_last_checkin": 0}, Health.at_risk, "No commits"),
-        ({"commits_since_last_checkin": 0, "project_age_days": 3}, Health.on_track, "No overdue"),
+        ({"commits_in_window": 0}, Health.at_risk, "No commits since 2027-02-22"),
+        ({"commits_in_window": 0, "project_age_days": 3}, Health.on_track, "No overdue"),
         ({"last_review_score": 55.0}, Health.at_risk, "55/100"),
         ({"last_review_score": 30.0}, Health.behind, "30/100"),
         ({"milestones_total": 0, "effort_done_pct": 0}, Health.at_risk, "no milestone plan"),
@@ -127,13 +127,14 @@ async def test_gather_facts(session, project, submission):
         return 4
 
     f = await gather_facts(session, project, on=TODAY, commit_counter=counter)
-    assert seen["args"] == ("https://github.com/ana/sentiment", datetime(2027, 2, 22, 9, 0, tzinfo=UTC))
+    # the last check-in (22 Feb 09:00) is older than a week before 1 Mar, so it is the window start
+    assert seen["args"] == ("https://github.com/ana/sentiment", datetime(2027, 2, 22, 0, 0, tzinfo=UTC))
     assert f.days_to_deadline == 30 and f.timeline_elapsed_pct == 50
     assert f.effort_done_pct == 25 and f.milestones_done == 1
     assert [m["key"] for m in f.overdue] == ["M2"] and f.overdue[0]["days_overdue"] == 2
     assert [m["key"] for m in f.due_soon_not_started] == ["M3"]
     assert f.next_milestone["key"] == "M3"
-    assert f.commits_since_last_checkin == 4 and f.last_review_score == 64.0
+    assert f.commits_in_window == 4 and f.last_review_score == 64.0
     assert assess_health(f).health == Health.at_risk  # one overdue milestone, 25-point gap
 
 
@@ -142,7 +143,7 @@ async def test_github_failure_does_not_break_checkin(session, project):
         raise ToolError("GitHub API rate limit reached.")
 
     f = await gather_facts(session, project, commit_counter=broken)
-    assert f.commits_since_last_checkin is None and "rate limit" in f.commits_error
+    assert f.commits_in_window is None and "rate limit" in f.commits_error
 
 
 async def test_run_checkin_without_api_key_uses_template(session, project, monkeypatch):
@@ -157,7 +158,7 @@ async def test_run_checkin_without_api_key_uses_template(session, project, monke
     assert nudge.id is not None and nudge.kind == "checkin"
     assert nudge.health == Health.at_risk  # no commits for a week-old project
     assert nudge.data["source"] == "template"
-    assert "0 commits since the last check-in" in nudge.body
+    assert "0 commits since" in nudge.body
     assert project.health == Health.at_risk and project.last_checkin_at is not None
     assert session.exec(select(AgentRun)).all() == []
 
@@ -193,7 +194,7 @@ async def test_run_checkin_falls_back_when_the_model_fails(session, project):
     assert nudge.data["source"] == "template"
 
 
-async def test_run_all_checkins_skips_recent_projects(session, project, monkeypatch):
+async def test_run_all_checkins_claims_each_project_once(session, project, monkeypatch):
     calls = []
 
     async def fake_checkin(s, p, **kw):
@@ -202,11 +203,18 @@ async def test_run_all_checkins_skips_recent_projects(session, project, monkeypa
 
     monkeypatch.setattr(scheduler_mod, "run_checkin", fake_checkin)
     assert await scheduler_mod.run_all_checkins() == 1
-    project.last_checkin_at = datetime.now(UTC) - timedelta(hours=1)
-    session.add(project)
-    session.commit()
+    # the claim stamped last_checkin_at, so a second scheduler firing now does nothing
     assert await scheduler_mod.run_all_checkins() == 0
     assert calls == [project.id]
+    later = datetime.now(UTC) + timedelta(hours=7)
+    assert await scheduler_mod.run_all_checkins(now=later) == 1
+
+
+def test_claim_is_conditional(session, project):
+    now = datetime.now(UTC)
+    cutoff = now - timedelta(hours=6)
+    assert scheduler_mod.claim_project(session, project, now, cutoff) is True
+    assert scheduler_mod.claim_project(session, project, now, cutoff) is False
 
 
 async def test_scheduler_starts_only_when_enabled():
@@ -217,3 +225,16 @@ async def test_scheduler_starts_only_when_enabled():
         assert job is not None and "day_of_week='mon'" in str(job.trigger)
     finally:
         scheduler_mod.shutdown_scheduler()
+
+
+def test_commit_window_is_at_least_a_week_and_never_before_the_start(project):
+    from app.services.checkin import commit_window_start
+
+    project.start_date = date(2027, 1, 4)
+    project.last_checkin_at = datetime(2027, 3, 1, 8, 0, tzinfo=UTC)  # a manual check-in minutes ago
+    assert commit_window_start(project, TODAY) == datetime(2027, 2, 22, tzinfo=UTC)
+    project.last_checkin_at = datetime(2027, 2, 1, tzinfo=UTC)  # long ago: use it
+    assert commit_window_start(project, TODAY) == datetime(2027, 2, 1, tzinfo=UTC)
+    project.start_date = date(2027, 2, 26)
+    project.last_checkin_at = None
+    assert commit_window_start(project, TODAY) == datetime(2027, 2, 26, tzinfo=UTC)
