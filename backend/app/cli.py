@@ -16,7 +16,9 @@ through the normal agent runtime and spend ledger. Guarantees:
 - no retries: the client has SDK retries off, and a failed step stops the command;
 - idempotent: a step whose output already exists is skipped (a waiting proposal is accepted without a model
   call), so running it again only does what is missing;
-- it refuses the scripted fake model (LLM_FAKE): the demo outputs must come from the real model.
+- it refuses the scripted fake model (LLM_FAKE): the demo outputs must come from the real model;
+- it refuses a project holding outputs no agent produced (a database seeded by the old hand-typed seed), since
+  skipping those steps would keep the typed rows and present them as real.
 """
 
 from __future__ import annotations
@@ -45,6 +47,7 @@ from app.models import (
     Milestone,
     ModelCallLedger,
     Nudge,
+    Paper,
     Project,
     Proposal,
     Review,
@@ -52,7 +55,7 @@ from app.models import (
     Submission,
     User,
 )
-from app.seeds.demo import DEMO_STUDENT, DEMO_TITLE
+from app.seeds.demo import DEMO_STUDENT, DEMO_SUBMISSION_TITLE, DEMO_TITLE
 from app.seeds.loader import seed_checklists, seed_demo
 from app.services import spend_ledger
 from app.services.usage_limits import CHARGE, LimitExceeded
@@ -153,6 +156,12 @@ class DemoRun:
     def _url(self, path: str) -> str:
         return f"/api/projects/{self.pid}{path}"
 
+    def _call(self, method: str, path: str, **kwargs: Any) -> Any:
+        # Each TestClient request runs on a new event loop; the cached Anthropic client's pooled connections
+        # belong to the loop that opened them, so every request starts with a fresh client.
+        llm.forget_client()
+        return getattr(self.http, method)(self._url(path), headers=self.headers, **kwargs)
+
     def _ok(self, response: Any, what: str) -> Any:
         if response.status_code >= 400:
             raise StepFailed(f"{what}: HTTP {response.status_code} {response.text[:300]}")
@@ -160,9 +169,7 @@ class DemoRun:
 
     def _stream(self, path: str, body: dict[str, Any], what: str) -> tuple[list[int], dict[str, Any]]:
         """POST an SSE route; returns (every run id started, the top run's run_finished data)."""
-        events = _sse_events(
-            self._ok(self.http.post(self._url(path), json=body, headers=self.headers), what).text
-        )
+        events = _sse_events(self._ok(self._call("post", path, json=body), what).text)
         started = [d["run_id"] for name, d in events if name == "run_started"]
         top = started[0] if started else None
         finished = next((d for name, d in events if name == "run_finished" and d.get("run_id") == top), {})
@@ -192,7 +199,7 @@ class DemoRun:
                 draft = self._draft(db, kind)
             if draft is None:
                 raise StepFailed(f"{what}: the agents finished without a {kind} proposal (runs {runs})")
-        self._ok(self.http.post(self._url(f"/proposals/{draft.id}/accept"), headers=self.headers), what)
+        self._ok(self._call("post", f"/proposals/{draft.id}/accept"), what)
         return f"accepted {kind} proposal #{draft.id}", runs
 
     # ---------------------------------------------------------------- steps
@@ -215,17 +222,15 @@ class DemoRun:
         runs: list[int] = []
         if not listed:
             runs = self._mentor(DATASETS_ASK, "datasets")
-        ranked = self._ok(self.http.get(self._url("/datasets"), headers=self.headers), "datasets").json()
+        ranked = self._ok(self._call("get", "/datasets"), "datasets").json()
         if not ranked:
             raise StepFailed(f"datasets: the agents saved no dataset (runs {runs})")
         picked = ranked[:shortlist]  # the API orders by fit score, highest first
+        guessed = [d["name"] for d in picked if d.get("score_source") != "ml"]
+        if guessed:  # the encoder did not load or rescoring failed: the order is the agent's own guess
+            raise StepFailed(f"datasets: no ML fit score for {', '.join(guessed)} (runs {runs})")
         for d in picked:
-            self._ok(
-                self.http.patch(
-                    self._url(f"/datasets/{d['id']}"), json={"status": "shortlisted"}, headers=self.headers
-                ),
-                "datasets",
-            )
+            self._ok(self._call("patch", f"/datasets/{d['id']}", json={"status": "shortlisted"}), "datasets")
         names = ", ".join(f"{d['name']} (fit {d['fit_score']}, {d.get('score_source')})" for d in picked)
         return StepResult("datasets", "done", f"shortlisted {names}", runs)
 
@@ -239,13 +244,13 @@ class DemoRun:
 
     def review(self) -> StepResult:
         with Session(engine) as db:
-            submission = db.exec(
+            submission = db.exec(  # the seeded report, not something uploaded to the demo project since
                 select(Submission)
-                .where(Submission.project_id == self.pid)
-                .order_by(col(Submission.id).desc())
+                .where(Submission.project_id == self.pid, Submission.title == DEMO_SUBMISSION_TITLE)
+                .order_by(col(Submission.id))
             ).first()
             if submission is None:
-                raise StepFailed("review: the project has no submission to review")
+                raise StepFailed(f"review: the seeded submission {DEMO_SUBMISSION_TITLE!r} is missing")
             done = db.exec(
                 select(Review).where(Review.submission_id == submission.id, Review.status == "done")
             ).first()
@@ -270,7 +275,7 @@ class DemoRun:
             before = db.exec(select(func.max(AgentRun.id))).one() or 0
         if any((n.data or {}).get("source") == "llm" for n in nudges):
             return StepResult("checkin", "skipped", "a model-written check-in already exists")
-        nudge = self._ok(self.http.post(self._url("/checkin"), headers=self.headers), "checkin").json()
+        nudge = self._ok(self._call("post", "/checkin"), "checkin").json()
         with Session(engine) as db:
             runs = list(
                 db.exec(
@@ -285,6 +290,46 @@ class DemoRun:
         if source != "llm":  # the template fallback: the model call failed or was refused by a cap
             raise StepFailed(f"checkin: the nudge fell back to the template (runs {runs})")
         return StepResult("checkin", "done", f"nudge #{nudge['id']}: {nudge['health']}", runs)
+
+
+def untraced_outputs(db: Session, project_id: int) -> list[str]:
+    """Outputs on the project that no agent run produced (rows typed by the old demo seed).
+
+    demo-run skips a step whose output exists, so such rows would be kept and look real; it refuses instead.
+    """
+
+    def accepted(kind: str) -> bool:
+        return (
+            db.exec(
+                select(Proposal.id).where(
+                    Proposal.project_id == project_id, Proposal.kind == kind, Proposal.status == "accepted"
+                )
+            ).first()
+            is not None
+        )
+
+    def exists(query: Any) -> bool:
+        return db.exec(query.limit(1)).first() is not None
+
+    found = []
+    if exists(select(ScopeVersion.id).where(ScopeVersion.project_id == project_id)) and not accepted("scope"):
+        found.append("a scope no accepted proposal produced")
+    if exists(select(Milestone.id).where(Milestone.project_id == project_id)) and not accepted("plan"):
+        found.append("milestones no accepted plan produced")
+    saved = exists(select(DatasetCandidate.id).where(DatasetCandidate.project_id == project_id)) or exists(
+        select(Paper.id).where(Paper.project_id == project_id)
+    )
+    scouted = exists(
+        select(AgentRun.id).where(AgentRun.project_id == project_id, AgentRun.agent == "datasets")
+    )
+    if saved and not scouted:
+        found.append("datasets or papers no Dataset Scout run saved")
+    if exists(select(Review.id).where(Review.project_id == project_id, col(Review.run_id).is_(None))):
+        found.append("a review with no reviewer run")
+    nudges = db.exec(select(Nudge).where(Nudge.project_id == project_id)).all()
+    if any("source" not in (n.data or {}) for n in nudges):
+        found.append("a nudge no check-in wrote")
+    return found
 
 
 def _bootstrap(out: Callable[[str], None]) -> None:
@@ -334,7 +379,12 @@ def _summary(
     )
 
 
-def demo_run(max_usd: float, shortlist: int = 2, out: Callable[[str], None] = print) -> int:
+def demo_run(
+    max_usd: float,
+    shortlist: int = 2,
+    out: Callable[[str], None] = print,
+    max_tokens: int | None = None,
+) -> int:
     if fake_llm.fake_enabled():
         out(
             "Refusing to run: LLM_FAKE is on. The demo outputs must come from the real model; unset LLM_FAKE."
@@ -365,9 +415,26 @@ def demo_run(max_usd: float, shortlist: int = 2, out: Callable[[str], None] = pr
                 "(seed it on an empty database)."
             )
             return EXIT_REFUSED
+        typed = untraced_outputs(db, project.id)
+        if typed:
+            out(
+                "Refusing to run: the demo project holds outputs no agent produced ("
+                + "; ".join(typed)
+                + "). It was seeded by an older version: delete the demo database, start the API with "
+                "SEED_DEMO=true on the empty database, then run demo-run again."
+            )
+            return EXIT_REFUSED
         start_run = db.exec(select(func.max(AgentRun.id))).one() or 0
         start_ledger = db.exec(select(func.max(ModelCallLedger.id))).one() or 0
-    out(f"demo-run on project #{project.id} {project.title!r}, cap ${max_usd:.2f}")
+    settings = get_settings()
+    configured_tokens = settings.agent_max_tokens
+    if max_tokens is not None:
+        settings.agent_max_tokens = max_tokens  # this process only; restored below
+    out(
+        f"demo-run on project #{project.id} {project.title!r}, cap ${max_usd:.2f}. Every model call first "
+        f"reserves its worst case ({settings.agent_max_tokens} output tokens) and is refused if that would "
+        "pass the cap; other use of this project during the run counts too."
+    )
     runner = DemoRun(project, student, out)
     steps: list[tuple[str, Callable[[], StepResult]]] = [
         ("scope", runner.scope),
@@ -379,15 +446,19 @@ def demo_run(max_usd: float, shortlist: int = 2, out: Callable[[str], None] = pr
     results: list[StepResult] = []
     code = EXIT_OK
     with spend_cap(engine, project.id, start_ledger, max_usd):
-        for name, step in steps:
-            try:
-                result = step()
-            except StepFailed as exc:
-                results.append(StepResult(name, "failed", str(exc)))
-                code = EXIT_STEP_FAILED
-                break  # no retries, and later steps build on this one
-            results.append(result)
-            out(f"{result.name}: {result.status} - {result.detail}")
+        try:
+            for name, step in steps:
+                try:
+                    result = step()
+                except StepFailed as exc:
+                    results.append(StepResult(name, "failed", str(exc)))
+                    code = EXIT_STEP_FAILED
+                    break  # no retries, and later steps build on this one
+                results.append(result)
+                out(f"{result.name}: {result.status} - {result.detail}")
+        finally:
+            settings.agent_max_tokens = configured_tokens
+            llm.forget_client()
     _summary(out, results, start_run, start_ledger, project.id, max_usd)
     return code
 
@@ -398,9 +469,17 @@ def main(argv: list[str] | None = None) -> int:
     demo = sub.add_parser("demo-run", help="Produce the demo project's outputs with the real agents, once")
     demo.add_argument("--max-usd", type=float, required=True, help="Hard cap on this command's model spend")
     demo.add_argument("--shortlist", type=int, default=2, help="How many top-fit datasets to shortlist")
+    demo.add_argument(
+        "--max-tokens",
+        type=int,
+        default=None,
+        help="Output cap per agent model call for this run (default AGENT_MAX_TOKENS); lower values reserve "
+        "less of --max-usd per call",
+    )
     args = parser.parse_args(argv)
     if args.command == "demo-run":
-        return demo_run(args.max_usd, shortlist=max(args.shortlist, 1))
+        tokens = max(args.max_tokens, 1000) if args.max_tokens is not None else None
+        return demo_run(args.max_usd, shortlist=max(args.shortlist, 1), max_tokens=tokens)
     return EXIT_REFUSED  # pragma: no cover - argparse rejects unknown commands
 
 
