@@ -33,9 +33,8 @@ const unbounded = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Northstar - autonomous project mentor", template: "%s · Northstar" },
-  description:
-    "An autonomous multi-agent mentor that helps student teams scope, plan, research and review their final-year projects.",
+  title: { default: "Northstar - autonomous academic project mentor", template: "%s · Northstar" },
+  description: "Refines your scope, finds datasets, plans milestones and reviews your progress against a checklist.",
 };
 
 export const viewport: Viewport = {

@@ -4,7 +4,7 @@ import styles from "./sections.module.css";
 export function LandingFooter() {
   return (
     <footer className={styles.footer}>
-      <p>Northstar · final-year project, Neural Networks &amp; Deep Learning (P29).</p>
+      <p>Northstar · academic project, Neural Networks &amp; Deep Learning (P29).</p>
       <p>
         Landing animation inspired by{" "}
         <a href={REFERENCE_URL} target="_blank" rel="noreferrer" className={styles.link}>

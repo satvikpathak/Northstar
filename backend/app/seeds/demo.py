@@ -397,7 +397,7 @@ def seed_demo(session: Session, today: date | None = None) -> bool:
             "A phone app that tells farmers which disease a tomato, potato or pepper leaf has from a photo, "
             "trained on public plant disease datasets."
         ),
-        course="CS4099 Final Year Project",
+        course="CS4099 Academic Project",
         domain="Computer vision / agriculture",
         team_size=3,
         weekly_hours=10,

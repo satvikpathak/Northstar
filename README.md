@@ -5,7 +5,7 @@ project scope, find datasets and prior work, plan milestones against the real de
 progress against a checklist that faculty can customise. A scheduler checks in on every project by itself and
 flags teams that are falling behind.
 
-> Final-year project, Neural Networks & Deep Learning (P29: Agentic AI Applications - Autonomous Academic
+> Academic project, Neural Networks & Deep Learning (P29: Agentic AI Applications - Autonomous Academic
 > Project Mentor). Satvik Pathak (CO23358) and Shivam Vats (CO23361).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
