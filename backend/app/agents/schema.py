@@ -19,6 +19,9 @@ ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "chatmessage": [("synthetic", "BOOLEAN NOT NULL DEFAULT FALSE")],
 }
 
+# Server-written chat notices from before ``chatmessage.synthetic`` existed: every one starts with this text.
+OLD_NOTICE_PREFIX = "Sorry, I could not answer this time ("
+
 # (index name as SQLModel names it, table, column): indexes the model declares on added columns
 ADDED_INDEXES: list[tuple[str, str, str]] = [("ix_agentrun_user_id", "agentrun", "user_id")]
 
@@ -46,9 +49,34 @@ def upgrade_agent_tables(engine: Engine) -> list[str]:
                 continue
             added.append(f"{table}.{name}")
             log.info("Added column %s.%s", table, name)
+    if "chatmessage.synthetic" in added:
+        _mark_old_notices(engine, tables)
     for index, table, column in ADDED_INDEXES:
         if table in tables:
             # IF NOT EXISTS works on SQLite and Postgres and makes a restart idempotent (one API process).
             with engine.begin() as conn:
                 conn.execute(text(f"CREATE INDEX IF NOT EXISTS {index} ON {table} ({column})"))
     return added
+
+
+def _mark_old_notices(engine: Engine, tables: set[str]) -> None:
+    """Once, when the marker column is added: flag the notices the server wrote before it existed, so they
+    stay out of the model's history like new ones. A notice is an assistant row with the old notice text, or
+    one attached to a run that failed, was refused or ended without an answer."""
+    conditions = ["content LIKE :prefix"]
+    columns = {c["name"] for c in inspect(engine).get_columns("chatmessage")}
+    if "agentrun" in tables and "run_id" in columns:
+        conditions.append(
+            "run_id IN (SELECT id FROM agentrun WHERE status IN ('failed', 'refused') "
+            "OR final_text IS NULL OR final_text = '')"
+        )
+    with engine.begin() as conn:
+        marked = conn.execute(
+            text(
+                "UPDATE chatmessage SET synthetic = TRUE "
+                f"WHERE role = 'assistant' AND ({' OR '.join(conditions)})"
+            ),
+            {"prefix": OLD_NOTICE_PREFIX + "%"},
+        ).rowcount
+    if marked:
+        log.info("Marked %s earlier server notice(s) in chatmessage as synthetic", marked)
