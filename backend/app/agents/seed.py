@@ -54,7 +54,7 @@ def _check_values(data: dict[str, Any]) -> None:
                 problems.append(f"{key}: {field} must be non-blank text")
         if isinstance(seed["system_prompt"], str) and len(seed["system_prompt"].strip()) > MAX_PROMPT_CHARS:
             problems.append(f"{key}: system_prompt is longer than {MAX_PROMPT_CHARS} characters")
-        if not isinstance(seed.get("description", ""), str):
+        if not isinstance(seed.get("description", ""), str | None):
             problems.append(f"{key}: description must be text")
         if not isinstance(seed.get("enabled", True), bool):
             problems.append(f"{key}: enabled must be true or false")
