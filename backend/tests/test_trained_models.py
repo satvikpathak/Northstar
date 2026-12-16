@@ -16,7 +16,7 @@ from app.agents.tools import registry
 from app.agents.tools.registry import ToolContext, ToolError
 from app.trained_models.head import TrainedHead, load_safetensors
 from app.trained_models.service import TrainedModels, set_trained_models
-from app.trained_models.tfidf import TfidfWords
+from app.trained_models.tfidf import TfidfWords, save_hashed_vocabulary
 
 DIM = 6
 
@@ -310,6 +310,7 @@ def add_wide(folder, n_labels, seed=7):
     """Turn a made-up head into a wide & deep one: TF-IDF files + int8 word weights."""
     rng = np.random.default_rng(seed)
     (folder / "vocabulary.json").write_text(json.dumps(VOCAB))
+    save_hashed_vocabulary(VOCAB, folder)
     idf = np.array([1.5, 2.0, 3.0, 2.5, 1.1, 4.0], dtype=np.float32)
     np.save(folder / "idf.npy", idf)
     (folder / "settings.json").write_text(json.dumps(TFIDF_SETTINGS))

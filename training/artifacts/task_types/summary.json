@@ -20,7 +20,8 @@
   "dropout": 0.5,
   "num_parameters": 10342834,
   "loss": "BCEWithLogitsLoss",
-  "optimiser": "AdamW (MLP) + SparseAdam (word weights)"
+  "optimiser": "AdamW (MLP) + SparseAdam (word weights)",
+  "word_features": 200000
  },
  "hardware": "AMD EPYC 9655 96-Core Processor",
  "train_wall_seconds": 108.8,
