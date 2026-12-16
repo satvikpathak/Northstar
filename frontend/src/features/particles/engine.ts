@@ -358,11 +358,14 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
 
       if (mode === MODE.DOCK || mode === MODE.UNDOCK || mode === MODE.DOCKED) {
         // Grains carry the word; the crisp quad stays hidden (mask 0) until they are home again.
+        // The crisp word itself (the quad, full mask) moves and scales with the grains, so the word stays as dense and
+        // black as at rest at every size; the grains on top add a fine dust texture and a soft edge.
+        mask[s.cell[i]] = 255;
         const keep = (s.seed[i] * 13.73) % 1 < keepFrac;
         if (mode === MODE.DOCKED) {
           points[o] = s.lx[i];
           points[o + 1] = s.ly[i];
-          points[o + 2] = keep ? 1 : 0;
+          points[o + 2] = keep ? C.dock.dust : 0;
           parked++;
           continue;
         }
@@ -374,7 +377,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
         const ph = s.seed[i] * 40;
         points[o] = hx + (s.lx[i] - hx) * e + wob * Math.sin(ph);
         points[o + 1] = hy + (s.ly[i] - hy) * e + wob * Math.cos(ph * 0.77);
-        points[o + 2] = keep ? s.galpha[i] + (1 - s.galpha[i]) * e : s.galpha[i] * (1 - e) * (1 - e);
+        points[o + 2] = s.galpha[i] * C.dock.dust * (keep ? 1 : (1 - e) * (1 - e));
         s.px[i] = points[o];
         s.py[i] = points[o + 1];
         continue;
@@ -436,8 +439,18 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
   }
 
   const grainSizeBase = () => C.grain.size * Math.max(1, scale);
+  /** The wordmark quad at dock progress e: scaled about the ink box exactly like the grains' homes (lx, ly). */
+  function quadRect(e: number): [number, number, number, number] {
+    const [x, y, w, h] = renderer.textRect;
+    const k = (logoBox.bottom - logoBox.top) / Math.max(1, word.bottom - word.top);
+    const lx = logoBox.left + (x - word.left) * k;
+    const ly = logoBox.top + (y - word.top) * k;
+    return [x + (lx - x) * e, y + (ly - y) * e, w + (w * k - w) * e, h + (h * k - h) * e];
+  }
+
   function render() {
     const grainSize = Math.max(C.dock.logoGrain / dpr, grainSizeBase());
+    const e = dockP * dockP * (3 - 2 * dockP);
     renderer.draw({
       viewW,
       viewH,
@@ -447,6 +460,7 @@ export function createParticleEngine(opts: EngineOptions): ParticleEngine {
       color,
       quadOpacity: 1,
       pointOpacity: 1,
+      quadRect: dockP > 0 ? quadRect(e) : undefined,
     });
     needsDraw = false;
   }
