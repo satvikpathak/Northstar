@@ -39,6 +39,7 @@ async def run_all_checkins(now: datetime | None = None) -> int:
         ).all()
         cutoff = moment - timedelta(hours=RECENT_CHECKIN_HOURS)
         for project in projects:
+            previous = project.last_checkin_at
             if not claim_project(session, project, moment, cutoff):
                 continue  # another scheduler (or a manual check-in) got there first
             try:
@@ -47,6 +48,7 @@ async def run_all_checkins(now: datetime | None = None) -> int:
             except Exception:
                 log.exception("Check-in failed for project %s", project.id)
                 session.rollback()
+                release_claim(session, project, moment, previous)
     log.info("Scheduled check-in created %d nudges", created)
     return created
 
@@ -69,6 +71,16 @@ def claim_project(session: Session, project: Project, moment: datetime, cutoff: 
         return False
     session.refresh(project)
     return True
+
+
+def release_claim(session: Session, project: Project, moment: datetime, previous: datetime | None) -> None:
+    """Undo our claim after a failed check-in so the next run retries (unless someone checked in since)."""
+    session.connection().execute(
+        update(Project)
+        .where(col(Project.id) == project.id, col(Project.last_checkin_at) == moment)
+        .values(last_checkin_at=previous)
+    )
+    session.commit()
 
 
 def start_scheduler(settings: Settings) -> AsyncIOScheduler | None:
