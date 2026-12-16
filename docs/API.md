@@ -63,7 +63,7 @@ Item: `{id, title, description, stage: proposal|midterm|final|any, weight: numbe
 
 ## Agents and runs  (lane B)
 | POST | /projects/{id}/chat | `{message, agent?: "mentor"}` | `text/event-stream` (see ARCHITECTURE.md SSE contract) |
-| GET | /projects/{id}/chat | - | chat history |
+| GET | /projects/{id}/chat | - | chat history `[{id, role, content, agent, run_id, synthetic, created_at}]`; `synthetic` marks a notice the server wrote when a run ended without an answer (shown to the team, never sent back to the model) |
 | POST | /projects/{id}/agents/{agent}/run | `{task}` (scope/datasets/planner) | `text/event-stream` |
 | POST | /projects/{id}/submissions/{sid}/review | `{checklist_id?}` | `text/event-stream` (reviewer) |
 | POST | /projects/{id}/checkin | - | nudge (runs the autonomous check-in now; the cost guard applies only when a model key is configured) |
@@ -102,9 +102,8 @@ A value of 0 or less turns a cap off. All three read the spend ledger (`model_ca
 
 Because a reservation is the worst case, a cap admits a new call only while spend + that call's worst case
 fits: with the defaults, new agent calls stop once roughly $1.40 to $1.70 of the $3.00 global budget is spent
-(the reservation grows with the conversation). With the
-defaults the global cap is below the project cap, so the global cap is the one a single busy project meets
-first.
+(the reservation grows with the conversation). With the defaults the global cap is below the project cap,
+so the global cap is the one a single busy project meets first.
 
 ## Admin  (lane B)
 | GET | /admin/agents | (faculty/admin) | agent configs |

@@ -217,8 +217,8 @@ async def chat(
         .order_by(col(ChatMessage.created_at).desc(), col(ChatMessage.id).desc())
         .limit(CHAT_HISTORY_LIMIT)
     ).all()
-    # A failed or refused run's reply (an error notice, or a partial answer) is shown to the team but not sent
-    # back to the model as something it said.
+    # Server-written notices (``synthetic``) and a failed or refused run's partial answer are shown to the
+    # team but not sent back to the model as something it said.
     failed_runs = set(
         session.exec(
             select(AgentRun.id).where(
@@ -230,7 +230,7 @@ async def chat(
     history = [
         {"role": m.role, "content": m.content}
         for m in reversed(previous)
-        if not (m.role == "assistant" and m.run_id in failed_runs)
+        if not (m.role == "assistant" and (m.synthetic or m.run_id in failed_runs))
     ]
     session.add(
         ChatMessage(project_id=project.id, role="user", content=body.message.strip(), agent=body.agent)
@@ -241,7 +241,7 @@ async def chat(
         top_run: int | None = None
         replied = False
 
-        def reply(content: str) -> None:
+        def reply(content: str, synthetic: bool) -> None:
             nonlocal replied
             replied = True
             with Session(engine) as db:
@@ -252,6 +252,7 @@ async def chat(
                         content=content,
                         agent=body.agent,
                         run_id=top_run,
+                        synthetic=synthetic,
                     )
                 )
                 db.commit()
@@ -273,11 +274,14 @@ async def chat(
                     # so the student's message is never left without one in the chat history.
                     status_note = data.get("status") if data.get("status") != "done" else None
                     reason = data.get("error") or status_note
-                    reply(data.get("final_text") or failed_reply(reason))
+                    if data.get("final_text"):
+                        reply(data["final_text"], synthetic=False)
+                    else:
+                        reply(failed_reply(reason), synthetic=True)
                 yield event
         finally:
             if not replied:
-                reply(failed_reply("the answer was interrupted before it finished"))
+                reply(failed_reply("the answer was interrupted before it finished"), synthetic=True)
 
     return _stream(events())
 
@@ -303,6 +307,7 @@ def chat_history(
             "content": m.content,
             "agent": m.agent,
             "run_id": m.run_id,
+            "synthetic": m.synthetic,
             "created_at": _iso(m.created_at),
         }
         for m in reversed(rows)

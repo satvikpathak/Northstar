@@ -19,6 +19,17 @@ def test_adds_missing_column_once_and_keeps_rows():
         assert conn.execute(text("SELECT user_id FROM agentrun")).scalar_one() is None
 
 
+def test_adds_the_chat_message_synthetic_marker():
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE chatmessage (id INTEGER PRIMARY KEY, role VARCHAR, content TEXT)"))
+        conn.execute(text("INSERT INTO chatmessage (role, content) VALUES ('assistant', 'old reply')"))
+    assert upgrade_agent_tables(engine) == ["chatmessage.synthetic"]
+    assert upgrade_agent_tables(engine) == []
+    with engine.connect() as conn:
+        assert not conn.execute(text("SELECT synthetic FROM chatmessage")).scalar_one()
+
+
 def test_no_table_is_a_no_op():
     engine = create_engine("sqlite://")
     assert upgrade_agent_tables(engine) == []
