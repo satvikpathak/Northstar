@@ -7,10 +7,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
+from app.agents.schema import upgrade_agent_tables
+from app.agents.seed import ensure_agent_configs
 from app.api import auth, checklists, datasets, faculty, plan, projects, proposals, scope, submissions
+from app.api.agents_routes import router as agents_router
 from app.config import get_settings
 from app.db import engine, init_db
 from app.seeds.loader import seed_checklists, seed_demo
+from app.services.scheduler import shutdown_scheduler, start_scheduler
 
 settings = get_settings()
 log = logging.getLogger(__name__)
@@ -19,6 +23,7 @@ log = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    upgrade_agent_tables(engine)
     with Session(engine) as session:
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
         if get_settings().seed_demo:
@@ -27,7 +32,10 @@ async def lifespan(app: FastAPI):
                 log.warning("SEED_DEMO is ignored when ENVIRONMENT=production")
             else:
                 seed_demo(session)  # only when the database has no users yet
+        ensure_agent_configs(session)
+    start_scheduler(settings)
     yield
+    shutdown_scheduler()
 
 
 app = FastAPI(title="ProjectPilot API", version="0.1.0", lifespan=lifespan)
@@ -38,6 +46,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(agents_router)
 
 # Lane A REST routers (every router carries its own /api prefix).
 for _router in (
