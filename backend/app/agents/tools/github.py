@@ -90,9 +90,23 @@ async def count_commits_since(
     return len(response.json())
 
 
+async def _public_repo_meta(client: httpx.AsyncClient, owner: str, repo: str) -> dict[str, Any]:
+    """Repository metadata, refusing private repositories: the server token may be able to read repos the
+    project's team has no right to see, so only public repositories are ever inspected."""
+    response = await client.get(f"/repos/{owner}/{repo}")
+    _raise_for(response, f"Repository {owner}/{repo}")
+    meta = response.json()
+    if meta.get("private") or meta.get("visibility") not in (None, "public"):
+        raise ToolError(
+            f"{owner}/{repo} is not a public repository; only public repositories can be inspected."
+        )
+    return meta
+
+
 async def commits_since(repo_url: str, since: date | datetime) -> int:
     owner, repo = parse_repo_url(repo_url)
     async with github_client() as client:
+        await _public_repo_meta(client, owner, repo)
         return await count_commits_since(client, owner, repo, since)
 
 
@@ -118,9 +132,7 @@ def _key_files(entries: list[dict[str, Any]], workflows: list[str]) -> dict[str,
 async def inspect_repo(repo_url: str, project_start: date | None = None) -> dict[str, Any]:
     owner, repo = parse_repo_url(repo_url)
     async with github_client() as client:
-        meta_r = await client.get(f"/repos/{owner}/{repo}")
-        _raise_for(meta_r, f"Repository {owner}/{repo}")
-        meta = meta_r.json()
+        meta = await _public_repo_meta(client, owner, repo)
         base = f"/repos/{meta.get('full_name', f'{owner}/{repo}')}"
         langs_r, tree_r, commits_r, contrib_r, readme_r = await asyncio.gather(
             client.get(f"{base}/languages"),
