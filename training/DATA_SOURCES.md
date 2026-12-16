@@ -25,7 +25,7 @@ run's `data_manifest.json`.
 | URL | https://huggingface.co/api/datasets?full=true (paginated with the `Link` header, no token, within the published rate limit of 500 requests per 5 minutes) |
 | Terms | Hub metadata used under the Hugging Face terms of service; every dataset keeps its own licence. We use only the listing fields (repository id, card excerpt, pretty name, `task_categories` tags), never dataset contents. |
 | Crawled | 2026-12-16 11:11:59Z to 11:37:12Z, 1,187 pages, 1,186,517 datasets |
-| Used for training | 275,991 declare task categories; 139,557 after cleaning, template de-duplication and an author cap: 108,188 train / 15,229 validation / 16,140 test, split by author; 50 task categories |
+| Used for training | 275,991 declare task categories; 135,210 after cleaning, template de-duplication, an author cap and dropping validation/test cards whose template occurs in an earlier split: 108,188 train / 13,133 validation / 13,889 test, split by author; 50 task categories |
 
 ## Models and libraries the training depends on
 

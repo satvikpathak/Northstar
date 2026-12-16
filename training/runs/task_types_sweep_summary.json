@@ -1,80 +1,80 @@
 {
-  "selection": "highest validation micro-F1; test metrics were not used",
-  "chosen": "task_types_sweep_d (re-run as training/runs/task_types/20261216T123455Z with the same seed: identical validation micro-F1)",
-  "runs": [
-    {
-      "run": "training/runs/task_types_sweep_base/20261216T120937Z",
-      "hidden_sizes": [
-        512,
-        256
-      ],
-      "dropout": 0.3,
-      "weight_decay": 0.0001,
-      "learning_rate": 0.002,
-      "pos_weight_cap": 10.0,
-      "val_micro_f1": 0.6282087053571429,
-      "val_macro_f1": 0.46793877529751227,
-      "val_precision_at_1": 0.7228971042090748,
-      "best_epoch": 31
-    },
-    {
-      "run": "training/runs/task_types_sweep_a/20261216T121302Z",
-      "hidden_sizes": [
-        512,
-        256
-      ],
-      "dropout": 0.5,
-      "weight_decay": 0.01,
-      "learning_rate": 0.002,
-      "pos_weight_cap": 10.0,
-      "val_micro_f1": 0.6142545730262534,
-      "val_macro_f1": 0.43319202473497276,
-      "val_precision_at_1": 0.7170529910040055,
-      "best_epoch": 18
-    },
-    {
-      "run": "training/runs/task_types_sweep_b/20261216T121434Z",
-      "hidden_sizes": [
-        1024,
-        512
-      ],
-      "dropout": 0.5,
-      "weight_decay": 0.01,
-      "learning_rate": 0.001,
-      "pos_weight_cap": 10.0,
-      "val_micro_f1": 0.6436056798076488,
-      "val_macro_f1": 0.494560638497745,
-      "val_precision_at_1": 0.7339943528793749,
-      "best_epoch": 54
-    },
-    {
-      "run": "training/runs/task_types_sweep_c/20261216T122136Z",
-      "hidden_sizes": [
-        512,
-        256
-      ],
-      "dropout": 0.5,
-      "weight_decay": 0.0001,
-      "learning_rate": 0.002,
-      "pos_weight_cap": 0,
-      "val_micro_f1": 0.6414889857462599,
-      "val_macro_f1": 0.4072785246567075,
-      "val_precision_at_1": 0.7360299428721518,
-      "best_epoch": 34
-    },
-    {
-      "run": "training/runs/task_types_sweep_d/20261216T122518Z",
-      "hidden_sizes": [
-        2048
-      ],
-      "dropout": 0.5,
-      "weight_decay": 0.05,
-      "learning_rate": 0.002,
-      "pos_weight_cap": 10.0,
-      "val_micro_f1": 0.6580563499132718,
-      "val_macro_f1": 0.480965250974483,
-      "val_precision_at_1": 0.7462078928360365,
-      "best_epoch": 52
-    }
-  ]
+ "selection": "highest validation micro-F1; test metrics were not used",
+ "chosen": "task_types_sweep_c (re-run as training/runs/task_types/20261216T135518Z with the same seed: identical validation micro-F1)",
+ "runs": [
+  {
+   "run": "training/runs/task_types_sweep_base/20261216T135013Z",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.3,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "val_micro_f1": 0.5849881828801173,
+   "val_macro_f1": 0.41102057024317096,
+   "val_precision_at_1": 0.6833168354526765,
+   "best_epoch": 14
+  },
+  {
+   "run": "training/runs/task_types_sweep_a/20261216T135056Z",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.01,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "val_micro_f1": 0.5830148175297136,
+   "val_macro_f1": 0.38163152253471383,
+   "val_precision_at_1": 0.6898652250057108,
+   "best_epoch": 7
+  },
+  {
+   "run": "training/runs/task_types_sweep_b/20261216T135013Z",
+   "hidden_sizes": [
+    1024,
+    512
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.01,
+   "learning_rate": 0.001,
+   "pos_weight_cap": 10.0,
+   "val_micro_f1": 0.5966465319725057,
+   "val_macro_f1": 0.4236917385908852,
+   "val_precision_at_1": 0.6946623010736314,
+   "best_epoch": 14
+  },
+  {
+   "run": "training/runs/task_types_sweep_c/20261216T135129Z",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "val_micro_f1": 0.608382715047217,
+   "val_macro_f1": 0.3799030417243551,
+   "val_precision_at_1": 0.704104165080332,
+   "best_epoch": 34
+  },
+  {
+   "run": "training/runs/task_types_sweep_d/20261216T135134Z",
+   "hidden_sizes": [
+    2048
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.05,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "val_micro_f1": 0.5993311383610298,
+   "val_macro_f1": 0.41451566809739065,
+   "val_precision_at_1": 0.6936724282342192,
+   "best_epoch": 15
+  }
+ ]
 }

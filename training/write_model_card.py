@@ -42,8 +42,8 @@ TEXT = {
             "Trained on dataset descriptions, used on project descriptions: a domain shift.",
             "Rare tasks (around 100-300 training datasets) score far lower than common ones; see the "
             "per-label table.",
-            "The split is by author, so scores reflect new uploaders; near-duplicate templated cards "
-            "were capped.",
+            "The split is by author, so scores reflect new uploaders. Near-duplicate templated cards were "
+            "capped, and validation/test cards whose template also occurs in an earlier split were dropped.",
         ],
     },
 }
