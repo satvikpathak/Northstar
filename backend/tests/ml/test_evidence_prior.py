@@ -57,3 +57,32 @@ def test_prior_labels_items_by_signal():
     assert "consent" in rows["ethics"]["keywords_missing"]
     assert label_for(0.9, 0.6, 0.4) == "likely_met" and label_for(0.5, 0.6, 0.4) == "unclear"
     assert "team" not in item_keywords({"title": "Team plan", "description": "the team has a plan"})
+
+
+def test_retrieval_parameters_are_read_from_config_at_call_time(monkeypatch):
+    from app.config import get_settings
+
+    texts = [
+        "the dataset licence is cc by 4.0",
+        "we trained a resnet baseline",
+        "results table with accuracy",
+    ]
+    vecs = np.eye(3, 384, dtype=np.float32)
+    index = build_index([chunk_text(t, 300, 50)[0] for t in texts], vecs)
+    assert len(search(index, "dataset licence")) == 3  # default ML_EVIDENCE_TOP_K = 3
+    monkeypatch.setattr(get_settings(), "ml_evidence_top_k", 1)
+    assert len(search(index, "dataset licence")) == 1  # changed without a restart or re-import
+    monkeypatch.setattr(get_settings(), "ml_evidence_top_k", 3)
+    monkeypatch.setattr(get_settings(), "ml_evidence_min_score", 0.99)
+    assert search(index, "dataset licence") == []
+
+
+def test_ml_parameters_list_every_config_field():
+    from app.config import Settings
+    from app.ml.settings import get_ml_settings, ml_parameters
+
+    params = {p["name"]: p for p in ml_parameters()}
+    assert set(params) == {n.removeprefix("ml_") for n in Settings.model_fields if n.startswith("ml_")}
+    assert params["evidence_top_k"]["env"] == "ML_EVIDENCE_TOP_K" and params["evidence_top_k"]["description"]
+    assert all(p["description"] for p in params.values())
+    assert params["chunk_words"]["value"] == get_ml_settings().chunk_words

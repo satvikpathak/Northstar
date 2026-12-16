@@ -39,6 +39,10 @@ Measured results on hand-labelled gold sets (`evals/`, shown in the app at `/eva
 reaches nDCG@5 0.96 against 0.86 for BM25 alone and 0.66 for random order. Run `evals/run_evals.py` to
 reproduce them.
 
+Every retrieval and ranking parameter (chunk size and overlap, top_k, score floor, reranker weights,
+novelty and similarity thresholds) is defined once in `backend/app/config.py` (fields `ml_*`, env vars `ML_*`),
+read when the ML code runs, and listed with its current value on the `/evals` page.
+
 - [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md): models, APIs, licences, hosting requirements and cost per run.
 - [docs/SCOPE.md](docs/SCOPE.md): problem, MVP, stretch goals and what is out of scope.
 - [evals/results/summary.md](evals/results/summary.md): full evaluation results and their limits.

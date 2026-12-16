@@ -83,8 +83,18 @@ type MetricRow = { "ndcg@5": number; "recall@5": number; "precision@5": number }
 type RecallRow = { "r@1": number; "r@3": number };
 type ClassifierRow = { accuracy: number; macro_f1: number };
 
+export interface MlParameter {
+  name: string;
+  env: string;
+  value: string | number | null;
+  default: string | number | null;
+  description: string;
+}
+
 export interface EvalResults {
   available: boolean;
+  /** The values the running API uses right now (backend/app/config.py, overridable by env vars). */
+  parameters?: MlParameter[];
   message?: string;
   generated_at?: string;
   model?: string;

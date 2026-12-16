@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, PageHeader } from "@/components/states";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useEvals, type EvalResults } from "@/lib/ml";
+import { useEvals, type EvalResults, type MlParameter } from "@/lib/ml";
 
 const METHOD_LABELS: Record<string, string> = {
   random: "Random order",
@@ -207,6 +207,43 @@ function EvalBody({ data }: { data: EvalResults }) {
   );
 }
 
+function ParametersCard({ params }: { params: MlParameter[] }) {
+  return (
+    <Card data-testid="ml-parameters">
+      <CardHeader>
+        <CardTitle>Current retrieval and ranking parameters</CardTitle>
+        <CardDescription>
+          Live values from the running API. Change one in backend/app/config.py (or set its environment variable) and
+          restart the API; the next request uses it. Evaluation numbers above were measured with the defaults.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Setting</TableHead>
+              <TableHead className="text-right">Value</TableHead>
+              <TableHead>Meaning</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {params.map((p) => (
+              <TableRow key={p.name}>
+                <TableCell className="font-mono text-xs">{p.env}</TableCell>
+                <TableCell className="text-right font-mono text-xs">
+                  {p.value == null ? "auto" : String(p.value)}
+                  {p.value !== p.default && <span className="ml-1 text-amber-600">(default {String(p.default ?? "auto")})</span>}
+                </TableCell>
+                <TableCell className="text-[13px] text-muted-foreground">{p.description}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function EvalsPage() {
   const q = useEvals();
   let body: ReactNode;
@@ -223,6 +260,11 @@ export default function EvalsPage() {
         className="mb-8"
       />
       {body}
+      {q.data?.parameters && q.data.parameters.length > 0 && (
+        <div className="mt-6">
+          <ParametersCard params={q.data.parameters} />
+        </div>
+      )}
     </div>
   );
 }

@@ -113,6 +113,7 @@ _instance_lock = threading.Lock()
 
 
 def build_encoder(settings: MLSettings) -> Encoder:
+    """The encoder ML_ENCODER names: the local ONNX model, or the hashing encoder for tests."""
     if settings.encoder == "hash":
         return HashEncoder()
     if settings.encoder == "fastembed":
