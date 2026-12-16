@@ -14,7 +14,7 @@ export function SimilarProjectsPanel() {
   const q = useSimilarProjects();
   if (q.isLoading) return <Skeleton className="h-28 rounded-xl" />;
   if (q.isError || !q.data) return null;
-  const { pairs, threshold, model } = q.data;
+  const { pairs, threshold, model, compared, pending } = q.data;
   return (
     <Card data-testid="similar-projects">
       <CardHeader>
@@ -24,7 +24,8 @@ export function SimilarProjectsPanel() {
         </CardTitle>
         <CardDescription>
           Pairs whose idea and scope have cosine similarity at or above {threshold} ({model}, computed locally). Check for
-          overlap or duplication.
+          overlap or duplication. {compared} project{compared === 1 ? "" : "s"} compared
+          {pending > 0 ? `; ${pending} not indexed yet (indexing now, refresh in a moment)` : ""}.
         </CardDescription>
       </CardHeader>
       <CardContent>
