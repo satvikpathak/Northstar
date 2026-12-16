@@ -29,8 +29,8 @@ from app.api import (
     submissions,
 )
 from app.api.agents_routes import router as agents_router
-from app.config import get_settings, production_problems
-from app.db import engine, init_db
+from app.config import Settings, get_settings, production_problems
+from app.db import engine, init_db, startup_lock
 from app.edge import EdgeMiddleware
 from app.logging_setup import configure_logging
 from app.seeds.loader import seed_checklists, seed_demo
@@ -41,6 +41,24 @@ settings = get_settings()
 log = logging.getLogger(__name__)
 
 
+def bootstrap_database(current: Settings) -> None:
+    """Create/upgrade the schema and the seed rows, one instance at a time (see startup_lock)."""
+    with startup_lock():
+        init_db()
+        upgrade_agent_tables(engine)
+        with Session(engine) as session:
+            # Runs older than the grace cannot still be streaming anywhere (see fail_interrupted_runs).
+            fail_interrupted_runs(session, grace_s=current.interrupted_run_grace_s)
+            seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
+            if get_settings().seed_demo:
+                if get_settings().is_production:
+                    # The demo accounts have a public password; never create them on a production database.
+                    log.warning("SEED_DEMO is ignored when ENVIRONMENT=production")
+                else:
+                    seed_demo(session)  # only when the database has no users yet
+            ensure_agent_configs(session)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     current = get_settings()
@@ -48,19 +66,7 @@ async def lifespan(app: FastAPI):
     if problems:  # fail the deploy (the new revision never starts) instead of serving with unsafe settings
         raise RuntimeError("Refusing to start: " + "; ".join(problems))
     configure_logging(json_lines=current.is_production if current.log_json is None else current.log_json)
-    init_db()
-    upgrade_agent_tables(engine)
-    with Session(engine) as session:
-        # Runs older than the grace cannot still be streaming anywhere (see fail_interrupted_runs).
-        fail_interrupted_runs(session, grace_s=current.interrupted_run_grace_s)
-        seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
-        if get_settings().seed_demo:
-            if get_settings().is_production:
-                # The demo accounts have a public password; never create them on a production database.
-                log.warning("SEED_DEMO is ignored when ENVIRONMENT=production")
-            else:
-                seed_demo(session)  # only when the database has no users yet
-        ensure_agent_configs(session)
+    bootstrap_database(current)
     fake_llm.install_from_env(get_settings().is_production)  # LLM_FAKE=1: scripted model, test/demo only
     start_scheduler(settings)
     yield

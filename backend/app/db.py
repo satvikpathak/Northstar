@@ -1,6 +1,7 @@
 """Database engine and session dependency."""
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from sqlalchemy import text
@@ -44,24 +45,32 @@ def _make_engine(url: str):
 engine = _make_engine(_settings.database_url)
 
 
-# Any fixed number: every instance asks Postgres for the same lock while it creates the schema.
-_SCHEMA_LOCK_KEY = 7_201_812_026
+# Any fixed number: every instance asks Postgres for the same lock while it prepares the database.
+_STARTUP_LOCK_KEY = 7_201_812_026
 
 
 def init_db() -> None:
     from app import models  # noqa: F401  (register tables)
 
+    SQLModel.metadata.create_all(engine)
+
+
+@contextmanager
+def startup_lock() -> Iterator[None]:
+    """Hold a database-wide lock while one instance creates the schema and seeds.
+
+    Several Cloud Run instances can start at the same moment against an empty database; without a lock they
+    all run CREATE TYPE/TABLE and INSERT the seed rows, and all but one crash. The lock is a transaction-
+    scoped advisory lock on a connection of its own, kept open until the block ends: that also works through
+    Neon's PgBouncer in transaction mode (an open transaction keeps its server connection), unlike a session
+    lock. The other instances wait, then find everything in place and create nothing.
+    """
     if engine.dialect.name != "postgresql":
-        SQLModel.metadata.create_all(engine)
+        yield
         return
-    # Several Cloud Run instances can start at the same moment against an empty database; without a lock
-    # they all run CREATE TYPE/TABLE and all but one crash. A transaction-scoped advisory lock serialises
-    # them (and works through Neon's PgBouncer in transaction mode, unlike a session lock). Postgres DDL is
-    # transactional, so the schema appears all at once when the first instance commits; the others then find
-    # it and create nothing.
-    with engine.begin() as conn:
-        conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _SCHEMA_LOCK_KEY})
-        SQLModel.metadata.create_all(conn)
+    with engine.connect() as conn, conn.begin():
+        conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _STARTUP_LOCK_KEY})
+        yield
 
 
 def get_session() -> Iterator[Session]:
