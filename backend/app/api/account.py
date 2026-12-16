@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import Field
-from sqlalchemy import delete, func, update
+from sqlalchemy import delete, update
 from sqlmodel import Session, SQLModel, col, select
 
 from app.api.deps import CurrentUser, SessionDep
@@ -84,6 +84,12 @@ def build_export(session: Session, user: User) -> dict[str, Any]:
                 else [],
             }
         )
+    owned_ids = [p["project"]["id"] for p in projects] or [-1]
+    # Runs you started in other teams' projects are yours too (AgentRun.user_id); teammates' runs are not.
+    runs_elsewhere = _rows(
+        session, AgentRun, AgentRun.user_id == user.id, col(AgentRun.project_id).not_in(owned_ids)
+    )
+    run_ids_elsewhere = [r["id"] for r in runs_elsewhere]
     memberships = session.exec(
         select(Project.id, Project.title)
         .join(ProjectMember, col(ProjectMember.project_id) == col(Project.id))
@@ -98,9 +104,13 @@ def build_export(session: Session, user: User) -> dict[str, Any]:
             session,
             Submission,
             Submission.created_by == user.id,
-            col(Submission.project_id).not_in([p["project"]["id"] for p in projects] or [-1]),
+            col(Submission.project_id).not_in(owned_ids),
             exclude={"file_path"},
         ),
+        "agent_runs_elsewhere": runs_elsewhere,
+        "agent_steps_elsewhere": _rows(session, AgentStep, col(AgentStep.run_id).in_(run_ids_elsewhere))
+        if run_ids_elsewhere
+        else [],
     }
 
 
@@ -115,6 +125,15 @@ def export_my_data(user: CurrentUser, session: SessionDep) -> Response:
     )
 
 
+def refuse_last_admin(session: Session) -> None:
+    """409 if deleting one admin would leave none. Locks the admin rows until the transaction ends, so two
+    admins deleting themselves at the same moment cannot both see the other one and both go (Postgres; the
+    second waits, then sees one admin)."""
+    admins = session.exec(select(User.id).where(User.role == Role.admin).with_for_update()).all()
+    if len(admins) <= 1:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The last admin account cannot be deleted")
+
+
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 def delete_my_account(
     body: DeleteAccountIn, request: Request, user: CurrentUser, session: SessionDep
@@ -127,9 +146,7 @@ def delete_my_account(
     if not verify_password(body.password, user.password_hash):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Password is incorrect")
     if user.role == Role.admin:
-        admins = session.exec(select(func.count()).select_from(User).where(User.role == Role.admin)).one()
-        if admins <= 1:
-            raise HTTPException(status.HTTP_409_CONFLICT, "The last admin account cannot be deleted")
+        refuse_last_admin(session)
     uid = user.id
     removed: list[tuple[int, list[str]]] = []
     # One transaction: projects you own (with everything in them) go; your links in other teams' projects are
