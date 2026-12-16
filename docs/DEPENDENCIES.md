@@ -19,10 +19,18 @@ The licences above were checked through the Hugging Face model API (`/api/models
 **Why this split.** The LLM agents need open-ended reasoning, planning and writing, which a hosted frontier
 model does best. Everything that must be cheap, fast, deterministic and measurable runs on a small open-source
 model the project owns: ranking, similarity, retrieval and the checklist prior run in milliseconds on a CPU,
-cost nothing per call, keep student submissions on our own server, and are evaluated on gold sets
-(see section 6). bge-small was chosen because it is MIT-licensed, small enough for a 1-2 vCPU server, and
+cost nothing per call and are evaluated on gold sets (see section 6).
+
+**What stays on our server and what goes to Anthropic.** The embeddings of submissions, papers, datasets and
+project descriptions, the reranking, novelty, similar-project detection, evidence search and the checklist
+prior are computed locally and never sent anywhere. The LLM agents are a different matter: when the reviewer
+runs, the passages it reads (`read_submission`, `find_evidence`) and its checklist go to the Anthropic API as
+part of the conversation, and the mentor, scope, dataset and planner agents send the project's idea, scope
+and plan. So submission text does leave the server whenever an agent reads it; the local model only means
+the ML scoring itself adds no further disclosure. bge-small was chosen because it is MIT-licensed, small enough for a 1-2 vCPU server, and
 runs through ONNX Runtime without PyTorch or a GPU. The model is baked into the Docker image at build time
-(`backend/Dockerfile`), so the API never downloads it at runtime.
+(`backend/Dockerfile`) and the API only loads it from disk: if it is missing, ML calls fail with the original
+load error instead of downloading it, unless a developer sets `ML_ALLOW_MODEL_DOWNLOAD=true`.
 
 ## 2. External APIs
 
@@ -44,8 +52,9 @@ in `evals/gold/`:
 
 | File | Source | What is stored | Licence |
 |---|---|---|---|
-| `reranker.json` | 16 Hugging Face Hub dataset searches and 8 OpenAlex searches run by `evals/fetch_candidates.py` on 16 Dec 2026 | For 125 candidates: id, title, URL, the first 700 characters of the card description or abstract, licence tag, downloads or citation count, year; plus our own relevance label and reason | OpenAlex metadata: CC0. Hub metadata: each dataset's licence is recorded per candidate (`license` field, from the Hub tags; many say `unknown`). Only short descriptive excerpts are stored, no dataset content. Labels: written by the project team. |
-| `submissions.json` | Written by the project team | 6 synthetic student reports with checklist labels | Our own work |
+| `reranker.json` | 16 Hugging Face Hub dataset searches and 8 OpenAlex searches run by `evals/fetch_candidates.py` on 16 Dec 2026, plus 31 hard negatives from 21 keyword-sharing Hub searches for a different task (`evals/fetch_hard_negatives.py`) | For 156 candidates: id, title, URL, the first 700 characters of the card description or abstract, licence tag, downloads or citation count, year; plus our own relevance label and reason. Junk card titles ("r", "c") and raw repo ids were replaced by the readable repo name (`title_source`); 30 datasets have no card text at all (`text_source`) | OpenAlex metadata: CC0. Hub metadata: each dataset's licence is recorded per candidate (`license` field, from the Hub tags; many say `unknown`). Only short descriptive excerpts are stored, no dataset content. Labels: the original 125 by the project team; the 31 hard negatives by the AI assistant during the review fix round (to be checked by the team). |
+| `novelty.json` | 24 OpenAlex searches (`evals/fetch_novelty.py`, 16 Dec 2026): per idea one query for work doing the same thing and two for same-field work on a different task | 144 papers: title, URL, year, first 800 characters of the abstract; label near_duplicate (45), same_field_different (90) or drop (9) | OpenAlex metadata: CC0. Labels: by the AI assistant during the review fix round from titles and abstracts, single annotator, to be checked by the team. |
+| `submissions.json` | Written by the project team | 6 synthetic student reports (213-396 words) with checklist labels. Synthetic: not real student work | Our own work |
 | `similar_projects.json` | Written by the project team | 16 short project descriptions | Our own work |
 
 Datasets the Dataset Scout suggests to students come with the licence the source states; non-commercial and
@@ -120,10 +129,12 @@ The API image grows from 411 MB to 831 MB with fastembed, ONNX Runtime and the m
 - **Database:** PostgreSQL 16 (SQLite works for a single-process demo). Embeddings are float32 BLOBs
   (384 x 4 = 1.5 KB per item or chunk).
 - **Vector search:** exact cosine top-k in numpy over one project's vectors (tens of datasets/papers, at most
-  a few hundred chunks per submission) takes well under a millisecond. Similar-project detection compares all
-  projects pairwise: fine for hundreds of projects; at roughly 10x that (thousands of projects, or millions of
-  chunks) switch to the `pgvector` extension with an HNSW index on the `embedding.vector` column, which keeps
-  the same table layout.
+  a few hundred chunks per submission) takes well under a millisecond. Similar-project detection reads only
+  stored project embeddings (a page view never re-embeds the cohort or writes): a student's page compares one
+  project with the cohort (one matrix-vector product); the faculty view compares at most
+  `ML_SIMILAR_MAX_PROJECTS` (2,000) newest projects pairwise and caches the result until a project's text
+  changes. Beyond that, switch to the `pgvector` extension with an HNSW index on the `embedding.vector`
+  column, which keeps the same table layout.
 - **Network:** outbound HTTPS to api.anthropic.com (agents), huggingface.co, api.openalex.org,
   export.arxiv.org, api.github.com and the dataset links being verified. The embedding model needs no network
   after the image is built.
@@ -145,12 +156,31 @@ Choosing Sonnet 5.5 halves these; Haiku 5.5 makes them about 40x cheaper. Real p
 ## 6. How the ML layer is evaluated
 
 `evals/run_evals.py` (results in `evals/results/`, summary in `evals/results/summary.md`, shown in the app at
-`/evals`). Headline numbers from the committed run:
+`/evals`). Headline numbers from the committed run, with what each one can and cannot claim:
 
-- Reranker, 8 ideas / 125 real candidates: nDCG@5 0.96 for the hybrid (0.9596 with the weights chosen by
-  leave-one-idea-out cross-validation), against 0.94 embeddings only, 0.86 BM25 only, 0.64 popularity only and
-  0.66 random order.
-- Evidence retrieval (60-word chunks): Recall@3 0.96 against 0.54 by chance.
-- Checklist pre-classifier: 0.64 accuracy / 0.63 macro-F1 with leave-one-report-out, against 0.42 / 0.20 for
-  the majority class.
-- The LLM reviewer agreement run needs `ANTHROPIC_API_KEY` and was not run.
+- **Reranker**, 8 ideas / 156 real candidates (41 not relevant, including 31 hard negatives): held-out
+  nDCG@5 **0.92** (weights chosen leave-one-idea-out), against 0.89 embeddings only, 0.81 BM25 only, 0.59
+  popularity only and 0.52 random order. The default weights 0.70/0.20/0.10 are the best point of the weight
+  sweep on this same gold set, so their own score (0.94) is in-sample and optimistic; the a-priori weights
+  0.60/0.25/0.15 score 0.90 on the same set.
+- **Evidence retrieval** on 6 synthetic reports (25 queries): the gold set is synthetic and small, and BM25
+  alone does as well as the hybrid. At the production chunk size (150 words, chosen as the size with the
+  largest Recall@1 gain over chance among 60/100/150/200/300 words) Recall@1 is 0.92 for BM25, 0.88 for the
+  hybrid, 0.76 for embeddings only, against 0.46 by chance; Recall@3 is 1.0 for every method because a report
+  has only 2-3 chunks. These numbers do not show that the embeddings improve retrieval; they show the
+  pipeline finds the right passage on easy, keyword-rich reports.
+- **Checklist pre-classifier**, 36 labels: keyword coverage alone 0.69 accuracy / 0.69 macro-F1
+  (leave-one-report-out), combined similarity + coverage 0.64 / 0.63, similarity alone 0.47 / 0.47, majority
+  class 0.42 / 0.20. Choosing the variant inside each fold (nested cross-validation) scores 0.67 / 0.65 and
+  picked coverage in 5 of 6 folds, so coverage is shipped. The differences are 1-2 labels out of 36; the
+  synthetic reports reuse the rubric's wording, which favours keyword matching. The embedding model still
+  finds the passage the prior points to.
+- **Novelty**, within field (45 same-task vs 90 same-field different-task real papers, 8 ideas): idea-level
+  AUC 0.94, paper-level AUC 0.97; one threshold fitted leave-one-idea-out is right 81% of the time. The bands
+  (Low at closeness >= 0.825, High below 0.74, Medium between) are fitted on the same 8 ideas; Medium means
+  the score cannot tell. The score only knows the papers saved for the project.
+- **Similar projects**, 16 hand-written descriptions: AUC 0.998, precision 1.0 and recall 0.8 at 0.78
+  (threshold set on the same pairs).
+- **LLM reviewer agreement** (LLM vs gold, with the ML prior hidden from the agent and shown): not run. The
+  harness estimates $5.46 for both conditions with Opus 5.5, above its default $1.50 budget
+  (`LLM_EVAL_MAX_USD`).
