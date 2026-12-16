@@ -66,5 +66,5 @@
    "similarity": 0.7414
   }
  ],
- "note": "The threshold was set between the two distributions measured here (in-sample)."
+ "note": "The threshold was set just above the most similar different-project pair measured here (in-sample); the two distributions overlap, so one duplicate falls below it."
 }

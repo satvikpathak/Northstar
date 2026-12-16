@@ -1,6 +1,6 @@
 # ProjectPilot ML evaluation
 
-Generated 2026-12-16 13:05 UTC with `BAAI/bge-small-en-v1.5` (commit 3424581). Produced by `evals/run_evals.py`; do not edit by hand.
+Generated 2026-12-16 13:29 UTC with `BAAI/bge-small-en-v1.5` (commit ba712b7). Produced by `evals/run_evals.py`; do not edit by hand.
 
 ## Reranker (8 ideas, 156 real candidates: {'relevant': 68, 'partly': 47, 'not_relevant': 41})
 
@@ -51,7 +51,7 @@ Cross-topic sanity check (other ideas' papers): AUC 1.0, band accuracy 0.6875.
 
 ## Similar projects
 
-120 pairs, 5 duplicates: AUC 0.9983, precision 1.0, recall 0.8 at threshold 0.78 (duplicates {'min': 0.7626, 'max': 0.9184}, non-duplicates {'max': 0.7716, 'mean': 0.6206}). The threshold was set between the two distributions measured here (in-sample).
+120 pairs, 5 duplicates: AUC 0.9983, precision 1.0, recall 0.8 at threshold 0.78 (duplicates {'min': 0.7626, 'max': 0.9184}, non-duplicates {'max': 0.7716, 'mean': 0.6206}). The threshold was set just above the most similar different-project pair measured here (in-sample); the two distributions overlap, so one duplicate falls below it.
 
 ## LLM reviewer agreement
 
