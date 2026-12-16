@@ -15,6 +15,7 @@ from app.api import auth, checklists, datasets, faculty, plan, projects, proposa
 from app.api.agents_routes import router as agents_router
 from app.config import get_settings
 from app.db import engine, init_db
+from app.seeds.demo_runs import seed_demo_runs
 from app.seeds.loader import seed_checklists, seed_demo
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 
@@ -26,6 +27,7 @@ log = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     init_db()
     upgrade_agent_tables(engine)
+    seeded = False
     with Session(engine) as session:
         fail_interrupted_runs(session)  # nothing survives a restart, so "running" rows are stale
         seed_checklists(session)  # idempotent; keeps checklists edited in the Admin page
@@ -34,9 +36,16 @@ async def lifespan(app: FastAPI):
                 # The demo accounts have a public password; never create them on a production database.
                 log.warning("SEED_DEMO is ignored when ENVIRONMENT=production")
             else:
-                seed_demo(session)  # only when the database has no users yet
+                seeded = seed_demo(session)  # only when the database has no users yet
         ensure_agent_configs(session)
     fake_llm.install_from_env(get_settings().is_production)  # LLM_FAKE=1: scripted model, test/demo only
+    if seeded:
+        try:
+            runs = await seed_demo_runs()  # scripted model only; a no-op with a real model
+            if runs:
+                log.info("Seeded the demo with %d traced agent runs (scripted model)", runs)
+        except Exception:  # the demo must still start if the scripted chat breaks
+            log.exception("Could not seed demo agent runs")
     start_scheduler(settings)
     yield
     shutdown_scheduler()
