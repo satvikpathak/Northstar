@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import yaml
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import Field
 from sqlmodel import Session, col, select
@@ -627,7 +628,10 @@ def reset_agent_config(
 ) -> dict[str, Any]:
     if key not in load_seed_agents():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Agent not found")
-    return config_dict(reset_agent(session, key))
+    try:
+        return config_dict(reset_agent(session, key))
+    except (ValueError, yaml.YAMLError) as exc:  # agents.yaml was edited into an invalid state
+        raise HTTPException(422, f"agents.yaml is invalid, so nothing was reset: {exc}") from exc
 
 
 @router.get("/admin/tools")
