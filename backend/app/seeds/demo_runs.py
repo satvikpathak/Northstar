@@ -26,8 +26,12 @@ DEMO_CHAT = (
 
 
 async def seed_demo_runs() -> int:
-    """Play the demo chat once (scripted model only) until the demo project has a reply. Returns the run
-    count, or 0 when there was nothing to do."""
+    """Play each scripted demo question once (scripted model only).
+
+    A question and its reply are stored together after the run, so a crash never leaves half a conversation
+    and nothing is ever deleted; a restart plays only the questions not stored yet. Returns the number of
+    runs, or 0 when there was nothing to do.
+    """
     if not fake_llm.fake_enabled():
         return 0
     with Session(engine) as db:
@@ -37,21 +41,20 @@ async def seed_demo_runs() -> int:
         if student is None or project is None:
             return 0
         user_id, project_id = student.id, project.id
-        chat = db.exec(select(ChatMessage).where(ChatMessage.project_id == project_id)).all()
-        if any(m.role == "assistant" for m in chat):
-            return 0  # seeded already (or the student has chatted): leave the conversation alone
-        # A start that crashed mid-chat left a scripted question without a reply: remove those and replay.
-        for message in chat:
-            if message.role == "user" and message.content in DEMO_CHAT:
-                db.delete(message)
-        db.commit()
+        asked = set(
+            db.exec(
+                select(ChatMessage.content).where(
+                    ChatMessage.project_id == project_id, ChatMessage.role == "user"
+                )
+            ).all()
+        )
+    todo = [m for m in DEMO_CHAT if m not in asked]
+    if not todo:
+        return 0
 
     runtime = AgentRuntime()
     history: list[dict[str, str]] = []
-    for message in DEMO_CHAT:
-        with Session(engine) as db:
-            db.add(ChatMessage(project_id=project_id, role="user", content=message, agent="mentor"))
-            db.commit()
+    for message in todo:
         top_run: int | None = None
         final_text = ""
         async for event in runtime.run(
@@ -67,18 +70,20 @@ async def seed_demo_runs() -> int:
                 top_run = data["run_id"]
             if event["type"] == "run_finished" and data["run_id"] == top_run:
                 final_text = data.get("final_text") or ""
-        if final_text:
-            with Session(engine) as db:
-                db.add(
-                    ChatMessage(
-                        project_id=project_id,
-                        role="assistant",
-                        content=final_text,
-                        agent="mentor",
-                        run_id=top_run,
-                    )
+        if not final_text:
+            continue  # the run is still traced; the question is retried on the next start
+        with Session(engine) as db:
+            db.add(ChatMessage(project_id=project_id, role="user", content=message, agent="mentor"))
+            db.add(
+                ChatMessage(
+                    project_id=project_id,
+                    role="assistant",
+                    content=final_text,
+                    agent="mentor",
+                    run_id=top_run,
                 )
-                db.commit()
+            )
+            db.commit()
         history += [{"role": "user", "content": message}, {"role": "assistant", "content": final_text}]
 
     with Session(engine) as db:
