@@ -30,21 +30,26 @@ export function ProjectTabs({ projectId, badges }: { projectId: string; badges?:
     setEdges((e) => (e.left === left && e.right === right ? e : { left, right }));
   }, []);
 
-  // Bring the current tab into view (horizontally only, so the page itself never jumps).
+  // Keep the current tab in view (horizontally only, so the page itself never jumps). Re-run while the tabs change size
+  // (web font swap, badge counts arriving) so the centring uses the final widths.
   React.useEffect(() => {
     const el = ref.current;
-    const cur = el?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (el && cur) {
-      const target = cur.offsetLeft - (el.clientWidth - cur.offsetWidth) / 2;
-      el.scrollTo({ left: Math.max(0, target), behavior: "instant" as ScrollBehavior });
-    }
-    measure();
+    if (!el) return;
+    const centre = () => {
+      const cur = el.querySelector<HTMLElement>('[aria-current="page"]');
+      if (cur) {
+        const c = cur.getBoundingClientRect();
+        const n = el.getBoundingClientRect();
+        el.scrollLeft = Math.max(0, el.scrollLeft + c.left - n.left - (el.clientWidth - c.width) / 2);
+      }
+      measure();
+    };
+    centre();
+    const ro = new ResizeObserver(centre);
+    ro.observe(el);
+    for (const c of Array.from(el.children)) ro.observe(c);
+    return () => ro.disconnect();
   }, [pathname, measure]);
-
-  React.useEffect(() => {
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [measure]);
 
   // Fade whichever edge still has tabs past it.
   const fade = `linear-gradient(to right, ${edges.left ? "transparent" : "#000"} 0, #000 ${edges.left ? "32px" : "0"}, #000 calc(100% - ${edges.right ? "32px" : "0px"}), ${edges.right ? "transparent" : "#000"} 100%)`;
