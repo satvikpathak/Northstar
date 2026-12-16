@@ -41,7 +41,7 @@ Resolver = Callable[[str], Awaitable[list[str]]]
 async def _system_resolver(host: str) -> list[str]:
     loop = asyncio.get_running_loop()
     infos = await loop.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-    return sorted({info[4][0] for info in infos})
+    return list(dict.fromkeys(info[4][0] for info in infos))  # keep the resolver's order, drop repeats
 
 
 _resolver: Resolver = _system_resolver
@@ -69,10 +69,11 @@ def is_public_ip(value: str) -> bool:
     return addr.is_global and not addr.is_multicast
 
 
-async def ensure_public_url(url: str) -> str:
+async def ensure_public_url(url: str) -> list[str]:
     """Check that ``url`` is http(s) and its host resolves only to public addresses.
 
-    Returns the address to connect to. Raises UnsafeURLError otherwise.
+    Returns the checked addresses to try, IPv4 first (many containers have no IPv6 route).
+    Raises UnsafeURLError otherwise.
     """
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
@@ -98,7 +99,7 @@ async def ensure_public_url(url: str) -> str:
     for address in addresses:
         if not is_public_ip(address):
             raise UnsafeURLError(f"Refusing to fetch {host}: it resolves to a non-public address.")
-    return addresses[0]
+    return sorted(addresses, key=lambda a: ":" in a)  # stable: IPv4 before IPv6
 
 
 def pinned_request(client: httpx.AsyncClient, method: str, url: str, address: str) -> httpx.Request:
@@ -111,16 +112,29 @@ def pinned_request(client: httpx.AsyncClient, method: str, url: str, address: st
     return client.build_request(method, target, headers={"Host": host_header}, extensions=extensions)
 
 
-async def _request_following_redirects(
-    client: httpx.AsyncClient, method: str, url: str
-) -> tuple[int, str, int]:
+async def _send_pinned(method: str, url: str, addresses: list[str]) -> httpx.Response:
+    """Try each checked address in turn. A fresh client per attempt, so no pooled connection opened for
+    another host name (SNI) is reused."""
+    last_error: httpx.TransportError | None = None
+    for address in addresses:
+        async with http_client(timeout=VERIFY_TIMEOUT) as client:
+            try:
+                response = await client.send(pinned_request(client, method, url, address), stream=True)
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                last_error = exc
+                continue
+            await response.aclose()  # never download bodies
+            return response
+    assert last_error is not None
+    raise last_error
+
+
+async def _request_following_redirects(method: str, url: str) -> tuple[int, str, int]:
     """Send ``method``, following up to MAX_REDIRECTS hops and checking each. Returns (status, url, hops)."""
     current = url
     for hops in range(MAX_REDIRECTS + 1):
-        address = await ensure_public_url(current)
-        request = pinned_request(client, method, current, address)
-        response = await client.send(request, stream=True, follow_redirects=False)
-        await response.aclose()  # never download bodies
+        addresses = await ensure_public_url(current)
+        response = await _send_pinned(method, current, addresses)
         location = response.headers.get("location")
         if response.is_redirect and location:
             current = urljoin(current, location)
@@ -138,20 +152,19 @@ async def verify_url(url: str) -> dict[str, Any]:
         result["error"] = str(exc)
         result["blocked"] = True
         return result
-    async with http_client(timeout=VERIFY_TIMEOUT) as client:
-        for method in ("HEAD", "GET"):
-            try:
-                status, final_url, hops = await _request_following_redirects(client, method, url)
-            except UnsafeURLError as exc:
-                result.update(error=f"Redirect blocked: {exc}", blocked=True, ok=False)
-                return result
-            except httpx.HTTPError as exc:
-                result["error"] = f"{type(exc).__name__}: {exc}"[:200]
-                continue
-            result.update(status=status, final_url=final_url, redirects=hops, method=method, error=None)
-            result["ok"] = 200 <= status < 400
-            if result["ok"]:
-                break
+    for method in ("HEAD", "GET"):
+        try:
+            status, final_url, hops = await _request_following_redirects(method, url)
+        except UnsafeURLError as exc:
+            result.update(error=f"Redirect blocked: {exc}", blocked=True, ok=False)
+            return result
+        except httpx.HTTPError as exc:
+            result["error"] = f"{type(exc).__name__}: {exc}"[:200]
+            continue
+        result.update(status=status, final_url=final_url, redirects=hops, method=method, error=None)
+        result["ok"] = 200 <= status < 400
+        if result["ok"]:
+            break
     return result
 
 
