@@ -1,4 +1,4 @@
-"""Login and register limits live in the database, so they hold across Cloud Run instances."""
+"""Login and register limits live in the database, so they hold across instances and restarts."""
 
 from sqlmodel import Session, select
 

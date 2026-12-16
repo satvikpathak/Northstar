@@ -130,7 +130,8 @@ def create_app() -> FastAPI:
         return {
             "status": "ok",
             "app": settings.app_name,
-            "revision": os.environ.get("K_REVISION"),  # set by Cloud Run; the deploy smoke test checks it
+            # The deployed commit (Render sets RENDER_GIT_COMMIT); the deploy smoke test compares it.
+            "revision": (os.environ.get("RENDER_GIT_COMMIT") or "")[:12] or None,
             "edge": bool(getattr(request.state, "via_edge", False)),
             "llm_configured": llm.llm_configured(),
             "llm_fake": fake_llm.fake_enabled() and not get_settings().is_production,

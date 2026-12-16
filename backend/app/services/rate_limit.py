@@ -1,7 +1,7 @@
 """A rate limiter shared by every API instance, backed by one database table.
 
-Cloud Run may run up to 3 copies of the API. An in-memory counter would give an attacker 3x the attempts (and
-reset on every cold start), so the counter lives in Postgres. One atomic statement per attempt:
+Two copies of the API run side by side during a zero-downtime deploy, and an in-memory counter would also
+reset on every restart or wake-up, so the counter lives in Postgres. One atomic statement per attempt:
 
     INSERT ... ON CONFLICT (key) DO UPDATE
         SET count = CASE WHEN window_start = <this window> THEN count + 1 ELSE 1 END,

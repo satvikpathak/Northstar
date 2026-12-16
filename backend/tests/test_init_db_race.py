@@ -1,6 +1,6 @@
 """API instances that start together against an empty Postgres must not all create the schema and seeds.
 
-Cloud Run can start several instances at once (first deploy, or a burst on a fresh Neon branch). Without a
+Two instances can start at once (a zero-downtime deploy, or a restart on a fresh Neon branch). Without a
 lock both ran CREATE TYPE role ... (then INSERT the default checklist) and the loser exited with
 UniqueViolation. Needs a real Postgres: set TEST_POSTGRES_URL (an empty database) to run it.
 """

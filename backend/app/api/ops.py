@@ -1,10 +1,10 @@
-"""Operations endpoints called by Cloud Scheduler, not by people.
+"""Operations endpoints called by a scheduler, not by people.
 
-POST /api/cron/checkin runs the weekly autonomous check-in. On Cloud Run the in-process APScheduler is
-unreliable (instances scale to zero and get almost no CPU between requests), so production sets
-SCHEDULER_ENABLED=false and a Cloud Scheduler job calls this endpoint instead. It is 404 unless CRON_SECRET is
-set, POST only, needs ``Authorization: Bearer <CRON_SECRET>`` (constant-time compare) and still sits behind
-the edge gate.
+POST /api/cron/checkin runs the weekly autonomous check-in. A free Render instance can sleep, restart or run
+twice during a deploy, so the in-process APScheduler is unreliable there: production sets
+SCHEDULER_ENABLED=false and the edge Worker's weekly Cron Trigger calls this endpoint instead. It is 404
+unless CRON_SECRET is set, POST only, needs ``Authorization: Bearer <CRON_SECRET>`` (constant-time compare)
+and still sits behind the edge gate.
 """
 
 from __future__ import annotations

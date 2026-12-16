@@ -49,9 +49,9 @@ def fail_interrupted_runs(session: Session, grace_s: int = 0) -> tuple[int, int]
     """Close runs and reviews still marked ``running`` from before this process started.
 
     Runs execute inside the API process (SSE), so after a restart nothing can still be working on them.
-    With several replicas (Cloud Run), another replica may still be streaming a recent run: only rows
-    older than ``grace_s`` are closed. A run lives inside its request, which Cloud Run ends at the request
-    timeout, so a grace just above that timeout is safe (INTERRUPTED_RUN_GRACE_S).
+    During a zero-downtime deploy the old instance may still be streaming a recent run: only rows
+    older than ``grace_s`` are closed. A run lives inside its request, so a grace above the longest run is
+    safe (INTERRUPTED_RUN_GRACE_S).
     Returns (runs, reviews) closed.
     """
     now = utcnow()
