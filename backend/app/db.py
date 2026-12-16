@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from sqlalchemy import event, text
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.config import get_settings
@@ -54,15 +54,20 @@ def _make_engine(url: str):
     connect_args: dict = {"connect_timeout": 15}
     if "-pooler." in url:
         connect_args["prepare_threshold"] = None
-    pg_engine = create_engine(
-        url,
-        pool_pre_ping=True,
-        pool_size=_settings.db_pool_size,
-        max_overflow=_settings.db_max_overflow,
-        pool_recycle=_settings.db_pool_recycle_s,
-        pool_timeout=10,
-        connect_args=connect_args,
-    )
+    if _settings.db_pool_size <= 0:
+        # No pool: each session opens its own connection and closes it at the end, so nothing idle stays
+        # connected (the fallback if pooled connections keep Neon's free compute from scaling to zero).
+        pg_engine = create_engine(url, poolclass=NullPool, connect_args=connect_args)
+    else:
+        pg_engine = create_engine(
+            url,
+            pool_pre_ping=True,
+            pool_size=_settings.db_pool_size,
+            max_overflow=_settings.db_max_overflow,
+            pool_recycle=_settings.db_pool_recycle_s,
+            pool_timeout=10,
+            connect_args=connect_args,
+        )
     event.listen(pg_engine, "before_cursor_execute", _strip_nul_before_execute, retval=True)
     return pg_engine
 
