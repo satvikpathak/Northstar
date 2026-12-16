@@ -70,7 +70,7 @@ Item: `{id, title, description, stage: proposal|midterm|final|any, weight: numbe
 | GET | /projects/{id}/runs | - | runs with totals |
 | GET | /runs/{run_id} | - | run + steps (trace) |
 
-## Admin  (lane A)
+## Admin  (lane B)
 | GET | /admin/agents | - | agent configs |
 | PUT | /admin/agents/{key} | `{system_prompt?, model?, effort?, tools?, max_steps?, enabled?}` (faculty/admin) | config |
 | POST | /admin/agents/{key}/reset | (admin) | config restored from seeds/agents.yaml |
