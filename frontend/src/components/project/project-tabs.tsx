@@ -58,7 +58,7 @@ export function ProjectTabs({ projectId, badges }: { projectId: string; badges?:
       ref={ref}
       onScroll={measure}
       aria-label="Project sections"
-      className="-mb-px flex gap-1 overflow-x-auto scrollbar-thin"
+      className="-mb-px flex h-11 shrink-0 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       style={{ maskImage: fade, WebkitMaskImage: fade }}
     >
       {TABS.map((t) => {

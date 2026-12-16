@@ -91,7 +91,8 @@ export default function DatasetsPage() {
       </div>
 
       <section aria-labelledby="ds-heading">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {/* Fixed height: the filter tabs appear once data loads and must not push the list down. */}
+        <div className="mb-3 flex flex-col gap-3 sm:min-h-9 sm:flex-row sm:items-center sm:justify-between">
           <h3 id="ds-heading" className="text-[13px] font-semibold tracking-tight text-muted-foreground uppercase">
             Datasets
           </h3>
