@@ -14,6 +14,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
+from contextlib import aclosing
 from typing import Any
 
 from sqlmodel import Session, col, select
@@ -181,10 +182,12 @@ class AgentRuntime:
         except Exception as exc:  # never crash the SSE stream
             log.exception("Agent run %s crashed", run.id)
             message = f"Internal error in the agent runtime ({type(exc).__name__})."
+            state.recover()  # a database error leaves the session needing a rollback
             state.fail(message)
             yield state.error_event(message)
         except BaseException:
             # Client disconnected / task cancelled: record it, then let cancellation propagate.
+            state.recover()
             state.finish("failed", error="Cancelled: the client disconnected before the run finished.")
             raise
         finally:
@@ -268,8 +271,10 @@ class AgentRuntime:
                     return
                 results: list[dict[str, Any]] = []
                 for block in tool_uses:
-                    async for event in self._execute_tool(state, cfg, ctx, block, results, allowed, ancestry):
-                        yield event
+                    tool_events = self._execute_tool(state, cfg, ctx, block, results, allowed, ancestry)
+                    async with aclosing(tool_events):  # a cancelled run also closes a running child run
+                        async for event in tool_events:
+                            yield event
                 messages.append({"role": "user", "content": results})  # all results in ONE user message
                 continue
             if stop == "pause_turn":
@@ -299,11 +304,9 @@ class AgentRuntime:
                     yield state.error_event(message, persist=False)
                     state.finish("failed", final_text=turn_text, error=message)
                     return
-                state.finish(
-                    "done",
-                    final_text=turn_text or "\n\n".join(all_text),
-                    error="Output truncated at max_tokens.",
-                )
+                message = "The answer was cut off at the max_tokens limit."
+                yield state.error_event(message)
+                state.finish("done", final_text=turn_text or "\n\n".join(all_text), error=message)
                 return
             if stop in ("end_turn", "stop_sequence"):
                 state.finish("done", final_text=turn_text or (all_text[-1] if all_text else ""))
@@ -387,8 +390,10 @@ class AgentRuntime:
             error = "Invalid input: " + "; ".join(problems[:8])
         elif name == "delegate":
             holder: dict[str, Any] = {}
-            async for event in self._delegate(state, ctx, args, ancestry, holder):
-                yield event
+            delegate_events = self._delegate(state, ctx, args, ancestry, holder)
+            async with aclosing(delegate_events):
+                async for event in delegate_events:
+                    yield event
             output, summary, error = holder.get("output"), holder.get("summary", ""), holder.get("error")
         else:
             ctx.events.clear()
@@ -396,6 +401,7 @@ class AgentRuntime:
                 result = await spec.handler(ctx, args)
                 output, summary = result.output, result.summary
             except ToolError as exc:
+                ctx.session.rollback()  # never commit half of what a failed tool added
                 error = str(exc)
             except Exception as exc:
                 log.exception("Tool %s crashed in run %s", name, state.run.id)
@@ -462,7 +468,7 @@ class AgentRuntime:
 
         child_id: int | None = None
         final: dict[str, Any] = {}
-        async for event in self.run(
+        child = self.run(
             target,
             project_id=ctx.project.id if ctx.project else None,
             task=task,
@@ -472,29 +478,32 @@ class AgentRuntime:
             depth=ctx.depth + 1,
             ancestry=chain,
             session=ctx.session,
-        ):
-            data = event["data"]
-            if event["type"] == "run_started" and child_id is None:
-                child_id = data["run_id"]
-                if extra.get("review_id"):
-                    review = ctx.session.get(Review, extra["review_id"])
-                    if review is not None:
-                        review.run_id = child_id
-                        ctx.session.add(review)
-                        ctx.session.commit()
-                delegate_data = {"to_agent": target, "task": task, "child_run_id": child_id}
-                state.step("delegate", delegate_data)
-                yield state.event("delegate", delegate_data)
-            if event["type"] == "run_finished" and data.get("run_id") == child_id:
-                final = data
-            yield event
-
-        if extra.get("review_id"):
-            review = ctx.session.get(Review, extra["review_id"])
-            if review is not None and review.status == "running":
-                review.status = "failed"
-                ctx.session.add(review)
-                ctx.session.commit()
+        )
+        try:
+            async with aclosing(child):
+                async for event in child:
+                    data = event["data"]
+                    if event["type"] == "run_started" and child_id is None:
+                        child_id = data["run_id"]
+                        if extra.get("review_id"):
+                            review = ctx.session.get(Review, extra["review_id"])
+                            if review is not None:
+                                review.run_id = child_id
+                                ctx.session.add(review)
+                                ctx.session.commit()
+                        delegate_data = {"to_agent": target, "task": task, "child_run_id": child_id}
+                        state.step("delegate", delegate_data)
+                        yield state.event("delegate", delegate_data)
+                    if event["type"] == "run_finished" and data.get("run_id") == child_id:
+                        final = data
+                    yield event
+        finally:
+            if extra.get("review_id"):
+                review = ctx.session.get(Review, extra["review_id"])
+                if review is not None and review.status == "running":
+                    review.status = "failed"
+                    ctx.session.add(review)
+                    ctx.session.commit()
         status = final.get("status", "failed")
         text = final.get("final_text", "")
         output = {"agent": target, "child_run_id": child_id, "status": status, "final_text": text}
@@ -593,8 +602,19 @@ class _RunState:
         self.run.final_text = final_text
         self.run.error = error
         self.run.finished_at = utcnow()
-        self.db.add(self.run)
-        self.db.commit()
+        try:
+            self.db.add(self.run)
+            self.db.commit()
+        except Exception:  # recording the outcome must never break the stream
+            log.exception("Could not record the final status of run %s", self.run.id)
+            self.recover()
+
+    def recover(self) -> None:
+        """Roll back a failed transaction so the run's final status can still be written."""
+        try:
+            self.db.rollback()
+        except Exception:  # pragma: no cover - nothing more can be done
+            log.exception("Rollback failed for run %s", self.run.id)
 
     def fail(self, message: str) -> None:
         self.finish("failed", error=message)

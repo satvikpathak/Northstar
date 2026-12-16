@@ -377,3 +377,58 @@ async def test_history_is_sent_before_the_new_message(session, project, agents):
     sent = fake.messages.calls[0]["messages"]
     assert [m["role"] for m in sent] == ["user", "assistant", "user"]
     assert sent[0]["content"] == "earlier q" and sent[2]["content"].endswith("new q")
+
+
+async def test_cancelling_during_a_delegation_closes_the_child_and_its_review(
+    session, project, submission, agents
+):
+    fake = FakeAnthropic(
+        turn(tool_use("delegate", {"agent": "reviewer", "task": "Review it"}), stop="tool_use"),
+        turn(text("Reading the submission carefully before judging anything at all.")),
+    )
+    gen = runtime_with(fake).run("mentor", project_id=project.id, task="review")
+    seen = []
+    async for event in gen:
+        seen.append(event)
+        if event["type"] == "text" and event["data"]["agent"] == "reviewer":
+            break  # the client goes away mid-way through the child's answer
+    await gen.aclose()
+    session.expire_all()
+    runs = session.exec(select(AgentRun).order_by(AgentRun.id)).all()
+    assert [(r.agent, r.status) for r in runs] == [("mentor", "failed"), ("reviewer", "failed")]
+    assert all(r.error.startswith("Cancelled") for r in runs)
+    assert session.exec(select(Review)).one().status == "failed"
+
+
+async def test_a_database_error_still_finishes_the_run(session, project, agents, monkeypatch):
+    from sqlalchemy import text as sql
+
+    from app.agents import runtime as runtime_mod
+
+    original = runtime_mod._RunState.step
+
+    def broken_step(self, step_type, payload, **kw):
+        if step_type == "text":
+            self.db.execute(sql("SELECT * FROM table_that_does_not_exist"))
+        return original(self, step_type, payload, **kw)
+
+    monkeypatch.setattr(runtime_mod._RunState, "step", broken_step)
+    events = await collect(
+        runtime_with(FakeAnthropic(turn(text("hi")))).run("mentor", project_id=project.id, task="x")
+    )
+    assert types(events)[-2:] == ["error", "run_finished"]
+    assert "Internal error" in events[-2]["data"]["message"]
+    session.expire_all()
+    assert session.get(AgentRun, events[0]["data"]["run_id"]).status == "failed"
+
+
+async def test_truncated_answer_is_flagged(session, project, agents):
+    fake = FakeAnthropic(turn(text("A long answer that stops mid"), stop="max_tokens"))
+    events = await collect(runtime_with(fake).run("mentor", project_id=project.id, task="x"))
+    assert (
+        "error" in types(events)
+        and "cut off" in next(e for e in events if e["type"] == "error")["data"]["message"]
+    )
+    assert events[-1]["data"]["status"] == "done" and events[-1]["data"]["final_text"].startswith(
+        "A long answer"
+    )
