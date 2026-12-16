@@ -124,7 +124,7 @@ def test_example_only_from_demo_accounts(client, session, make_user, monkeypatch
 
 
 def test_no_examples_without_demo_seeding(client, session, make_user, monkeypatch):
-    # Production (and any stack without demo seeding): anyone could register a demo email, so no examples at all.
+    # Production, or any stack without demo seeding: anyone could register a demo email, so no examples.
     from app.config import get_settings
 
     monkeypatch.setattr(get_settings(), "seed_demo", False)
