@@ -563,3 +563,35 @@ class ProposalApplyResult(BaseModel):
     proposal: ProposalOut
     scope: ScopeOut | None = None
     milestones: list[MilestoneOut] | None = None
+
+
+# ---------------------------------------------------------------- faculty
+
+
+class LastReviewBrief(BaseModel):
+    id: int
+    overall_score: float
+    verdict: str
+    created_at: UTCDateTime
+
+
+class FacultyOverviewRow(BaseModel):
+    id: int
+    title: str
+    course: str
+    owner: UserOut
+    team_size: int
+    member_count: int
+    status: ProjectStatus
+    health: Health
+    start_date: date
+    deadline: date
+    progress_pct: int
+    next_milestone: NextMilestoneOut | None
+    open_nudges: int
+    pending_proposals: int
+    last_review: LastReviewBrief | None
+    last_review_score: float | None
+    runs_count: int
+    runs_cost_usd: float
+    last_checkin_at: UTCDateTime | None
