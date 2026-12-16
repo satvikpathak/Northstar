@@ -1,0 +1,255 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, CircleCheck, ExternalLink, FileSearch, ListTodo, LoaderCircle, Sparkles } from "lucide-react";
+import { HealthBadge } from "@/components/health";
+import { Markdown } from "@/components/markdown";
+import { useProjectId } from "@/components/project/use-project-id";
+import { ItemStatusChip, verdictVariant } from "@/components/reviews/review-bits";
+import { ScoreRing, scoreColor } from "@/components/score-ring";
+import { EmptyState, ErrorState } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { api, isApiError } from "@/lib/api";
+import { qk, useChecklists } from "@/lib/queries";
+import type { ReviewItem } from "@/lib/types";
+import { cn, formatDateTime } from "@/lib/utils";
+
+const ORDER: Record<string, number> = { missing: 0, partial: 1, met: 2, na: 3 };
+
+function ScoreBar({ score }: { score: number }) {
+  const pct = Math.round(Math.max(0, Math.min(1, score)) * 100);
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className={cn("h-full rounded-full bg-current", scoreColor(pct))} style={{ width: `${pct}%` }} />
+      </div>
+      <span className="font-mono text-xs tabular-nums">{pct}%</span>
+    </div>
+  );
+}
+
+function Evidence({ text }: { text: string }) {
+  if (!text) return <span className="text-muted-foreground">-</span>;
+  return <blockquote className="border-l-2 border-primary/40 pl-2.5 text-[13px] text-muted-foreground italic">{text}</blockquote>;
+}
+
+function ItemCard({ item }: { item: ReviewItem }) {
+  return (
+    <div className="grid gap-2 rounded-lg border p-3">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm font-medium">{item.title}</p>
+        <ItemStatusChip status={item.status} />
+      </div>
+      {item.status !== "na" && <ScoreBar score={item.score} />}
+      <Evidence text={item.evidence} />
+      {item.feedback && <p className="text-[13px]">{item.feedback}</p>}
+    </div>
+  );
+}
+
+export default function ReviewReportPage() {
+  const projectId = useProjectId();
+  const { rid } = useParams<{ rid: string }>();
+  const review = useQuery({
+    queryKey: qk.review(rid),
+    queryFn: () => api.reviews.get(rid),
+    refetchInterval: (q) => (q.state.data?.status === "running" ? 3000 : false),
+  });
+  const checklists = useChecklists();
+  const back = (
+    <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
+      <Link href={`/projects/${projectId}/reviews`}>
+        <ArrowLeft /> All reviews
+      </Link>
+    </Button>
+  );
+
+  if (review.isLoading) {
+    return (
+      <div className="grid gap-4">
+        {back}
+        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className="h-96 rounded-xl" />
+      </div>
+    );
+  }
+  if (review.isError || !review.data) {
+    return (
+      <div className="grid gap-4">
+        {back}
+        {isApiError(review.error, 404) ? (
+          <EmptyState icon={FileSearch} title="Review not found" description="It may have been removed." />
+        ) : (
+          <ErrorState error={review.error} onRetry={() => review.refetch()} title="Couldn't load this review" />
+        )}
+      </div>
+    );
+  }
+
+  const r = review.data;
+  const checklist = checklists.data?.find((c) => c.id === r.checklist_id);
+  const items = [...r.items].sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9));
+  const counts = r.items.reduce<Record<string, number>>((acc, i) => ({ ...acc, [i.status]: (acc[i.status] ?? 0) + 1 }), {});
+
+  if (r.status === "running") {
+    return (
+      <div className="grid gap-4">
+        {back}
+        <EmptyState
+          icon={LoaderCircle}
+          title="The reviewer is still working"
+          description="This page refreshes automatically when the review is ready."
+          action={
+            r.run_id ? (
+              <Button variant="outline" asChild>
+                <Link href={`/runs/${r.run_id}`}>Watch the trace</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-6">
+      {back}
+      {r.status === "failed" && (
+        <ErrorState
+          title="This review failed"
+          error="The reviewer stopped before finishing. Open the run trace to see why, or submit again."
+          className="py-6"
+        />
+      )}
+      <Card className="overflow-hidden">
+        <div className="flex flex-col gap-6 p-5 sm:flex-row sm:items-center sm:p-6">
+          <ScoreRing value={r.overall_score} size={128} stroke={10} label="Overall" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={verdictVariant(r.overall_score)} className="px-2.5 py-1 text-xs">
+                {r.verdict || "Reviewed"}
+              </Badge>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                Schedule <HealthBadge health={r.schedule_status} />
+              </span>
+            </div>
+            {r.summary && <Markdown className="mt-3 text-[13px] text-muted-foreground">{r.summary}</Markdown>}
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span>{checklist ? checklist.name : `Checklist #${r.checklist_id}`}</span>
+              <span>{formatDateTime(r.created_at)}</span>
+              <span className="tabular-nums">
+                {counts.met ?? 0} met · {counts.partial ?? 0} partial · {counts.missing ?? 0} missing
+              </span>
+              {r.run_id && (
+                <Link href={`/runs/${r.run_id}`} className="inline-flex items-center gap-1 hover:text-foreground">
+                  Agent trace <ExternalLink className="size-3" />
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="size-4 text-emerald-500" /> Strengths
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {r.strengths.length ? (
+              <ul className="grid gap-2 text-[13px]">
+                {r.strengths.map((s, i) => (
+                  <li key={i} className="flex gap-2">
+                    <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                    {s}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-muted-foreground">No strengths recorded.</p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ListTodo className="size-4 text-primary" /> Next actions
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {r.next_actions.length ? (
+              <ol className="grid gap-2 text-[13px]">
+                {r.next_actions.map((s, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <span className="grid size-5 shrink-0 place-items-center rounded border text-[11px] font-medium text-muted-foreground tabular-nums">{i + 1}</span>
+                    {s}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-[13px] text-muted-foreground">Nothing to do. Nice work.</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Checklist items</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {items.length === 0 ? (
+            <p className="text-[13px] text-muted-foreground">No items were assessed.</p>
+          ) : (
+            <>
+              <div className="grid gap-2 md:hidden">
+                {items.map((it) => (
+                  <ItemCard key={it.item_id} item={it} />
+                ))}
+              </div>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="w-48">Item</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Score</TableHead>
+                      <TableHead>Evidence</TableHead>
+                      <TableHead>Feedback</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((it) => (
+                      <TableRow key={it.item_id} className="align-top">
+                        <TableCell className="align-top font-medium">
+                          {it.title}
+                          <div className="font-mono text-[10px] font-normal text-muted-foreground">{it.item_id}</div>
+                        </TableCell>
+                        <TableCell className="align-top">
+                          <ItemStatusChip status={it.status} />
+                        </TableCell>
+                        <TableCell className="align-top">{it.status === "na" ? <span className="text-muted-foreground">-</span> : <ScoreBar score={it.score} />}</TableCell>
+                        <TableCell className="max-w-xs align-top">
+                          <Evidence text={it.evidence} />
+                        </TableCell>
+                        <TableCell className="max-w-xs align-top text-[13px]">{it.feedback}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
