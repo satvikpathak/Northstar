@@ -3,10 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FlaskConical, GraduationCap, LayoutGrid, LogOut, Menu, Settings2 } from "lucide-react";
-import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { FlaskConical, GraduationCap, LayoutGrid, LogOut, Settings2 } from "lucide-react";
+import { SiteNav, type SiteNavLink } from "@/components/site-nav";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HEALTH_COLORS } from "@/components/health";
 import { useAuth } from "@/lib/auth";
@@ -134,85 +131,56 @@ function MockBanner() {
   );
 }
 
-const CRUMB_LABELS: Record<string, string> = {
-  dashboard: "Dashboard",
-  projects: "Projects",
-  faculty: "Faculty",
-  admin: "Admin",
-  runs: "Agent runs",
-  evals: "Evaluation",
-};
-
-/** Where you are, from the URL: "Projects / 12 / Plan". Numeric segments stay as ids; the page itself shows titles. */
-function Breadcrumb() {
-  const path = usePathname() ?? "";
-  const parts = path.split("/").filter(Boolean);
+/** Compact account button for the top bar: avatar, then name, email and log out. */
+function AccountButton() {
+  const { user, logout } = useAuth();
+  if (!user) return null;
   return (
-    <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground lg:flex">
-      {parts.map((seg, i) => {
-        const href = "/" + parts.slice(0, i + 1).join("/");
-        const label = CRUMB_LABELS[seg] ?? (/^\d+$/.test(seg) ? `#${seg}` : seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, " "));
-        const last = i === parts.length - 1;
-        return (
-          <React.Fragment key={href}>
-            {i > 0 && <span aria-hidden>/</span>}
-            {last ? (
-              <span aria-current="page" className="truncate font-medium text-foreground">
-                {label}
-              </span>
-            ) : (
-              <Link href={href} className="truncate transition-colors hover:text-foreground">
-                {label}
-              </Link>
-            )}
-          </React.Fragment>
-        );
-      })}
-    </nav>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className="grid size-9 place-items-center rounded-full bg-foreground text-[11px] font-semibold text-background outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background max-md:size-11" aria-label={`Account: ${user.name}`}>
+          {initials(user.name)}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="grid">
+          <span className="truncate">{user.name}</span>
+          <span className="truncate text-xs font-normal text-muted-foreground">{user.email}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={logout}>
+          <LogOut /> Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = React.useState(false);
+  const pathname = usePathname() ?? "";
+  const { isStaff } = useAuth();
+  // The same top bar as the landing page, logged-in variant.
+  const links: SiteNavLink[] = [
+    { href: "/dashboard", label: "Projects", match: "/dashboard" },
+    ...(isStaff
+      ? [
+          { href: "/faculty", label: "Faculty", match: "/faculty" },
+          { href: "/admin/agents", label: "Admin", match: "/admin" },
+        ]
+      : []),
+  ];
+  const active = links.find((l) => l.match && pathname.startsWith(l.match))?.match;
   return (
-    <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar lg:flex">
-        <div className="flex h-16 items-center justify-between px-4">
-          <Logo href="/dashboard" className="text-[15px]" />
-          <ThemeToggle />
-        </div>
-        <SidebarNav />
-        <MockBanner />
-        <div className="border-t p-2">
-          <UserMenu />
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Frosted sticky header: the page scrolls under it. Breadcrumb on desktop, menu and logo on mobile. */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-foreground/10 bg-background/70 px-3 backdrop-blur-md backdrop-saturate-150 lg:h-12 lg:px-6">
-          <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation">
-            <Menu />
-          </Button>
-          <Logo href="/dashboard" className="text-[15px] lg:hidden" />
-          <Breadcrumb />
-          <span className="lg:hidden">
-            <ThemeToggle />
-          </span>
-        </header>
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent side="left" className="w-72 bg-sidebar sm:max-w-72">
-            <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <div className="flex h-14 items-center px-4">
-              <Logo href="/dashboard" className="text-[15px]" />
-            </div>
-            <SidebarNav onNavigate={() => setOpen(false)} />
-            <MockBanner />
-            <div className="border-t p-2">
-              <UserMenu />
-            </div>
-          </SheetContent>
-        </Sheet>
+    <div className="min-h-dvh">
+      <SiteNav links={links} active={active} right={<AccountButton />} />
+      <div className="flex pt-14 md:pt-16">
+        <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-60 shrink-0 flex-col border-r bg-sidebar lg:flex">
+          <SidebarNav />
+          <MockBanner />
+          <div className="border-t p-2">
+            <UserMenu />
+          </div>
+        </aside>
         <main id="main" className="min-w-0 flex-1">
           {children}
         </main>
