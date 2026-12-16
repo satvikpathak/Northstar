@@ -9,6 +9,11 @@ layers are:
     layers.8  Linear(h2 -> labels)
 
 Dropout does nothing at inference time, so it is skipped. Probabilities are sigmoid(logits / temperature).
+
+Wide & deep models (head.json has a "wide" entry) add a linear layer on the TF-IDF word features of the text
+(tfidf.py): logits = MLP(embedding) + sum over the text's terms of (TF-IDF value x the term's weight row).
+The term weights are stored as int8 with one float scale per term (wide_int8.npy, wide_scale.npy) to keep
+the files small, and are memory-mapped, so only the rows of terms that occur in a text are read.
 """
 
 from __future__ import annotations
@@ -19,6 +24,8 @@ import struct
 from pathlib import Path
 
 import numpy as np
+
+from app.trained_models.tfidf import TfidfWords
 
 _DTYPES = {"F32": np.float32, "F16": np.float16, "F64": np.float64}
 
@@ -69,9 +76,27 @@ class TrainedHead:
             raise ValueError(
                 f"{folder}: {self.weights[final].shape[0]} outputs for {len(self.labels)} labels"
             )
+        self.words: TfidfWords | None = None  # wide part (wide & deep models only)
+        if "wide" in self.config:
+            self.words = TfidfWords(folder)
+            self.wide_q = np.load(folder / "wide_int8.npy", mmap_mode="r")  # (vocabulary, labels) int8
+            self.wide_scale = np.load(folder / "wide_scale.npy")  # (vocabulary,) float32
+            if self.wide_q.shape != (len(self.words.index), len(self.labels)):
+                raise ValueError(f"{folder}: wide weights {self.wide_q.shape} do not fit vocabulary/labels")
 
-    def logits(self, embeddings: np.ndarray) -> np.ndarray:
-        """embeddings: (n, 384) L2-normalised bge-small vectors -> (n, number of labels) logits."""
+    def wide_logits(self, text: str) -> np.ndarray:
+        """Sum of (TF-IDF value x weight row) over the known terms of the text."""
+        ids, values = self.words.vector(text)
+        if len(ids) == 0:
+            return np.zeros(len(self.labels), dtype=np.float32)
+        rows = np.asarray(self.wide_q[np.sort(ids)], dtype=np.float32)  # read only these rows
+        order = np.argsort(ids)
+        scale = self.wide_scale[ids[order]] * values[order]
+        return (rows * scale[:, None]).sum(axis=0)
+
+    def logits(self, embeddings: np.ndarray, texts: list[str] | None = None) -> np.ndarray:
+        """embeddings: (n, 384) L2-normalised bge-small vectors (+ the n texts for wide & deep models)
+        -> (n, number of labels) logits."""
         x = np.asarray(embeddings, dtype=np.float32)
         w = self.weights
         for block in range(len(self.hidden_sizes)):
@@ -80,16 +105,21 @@ class TrainedHead:
             x = layer_norm(x, w[f"layers.{norm}.weight"], w[f"layers.{norm}.bias"])
             x = gelu(x)
         last = 4 * len(self.hidden_sizes)
-        return x @ w[f"layers.{last}.weight"].T + w[f"layers.{last}.bias"]
+        out = x @ w[f"layers.{last}.weight"].T + w[f"layers.{last}.bias"]
+        if self.words is not None:
+            if texts is None or len(texts) != len(out):
+                raise ValueError("a wide & deep model needs the text of every embedding")
+            out = out + np.stack([self.wide_logits(t) for t in texts])
+        return out
 
-    def probabilities(self, embeddings: np.ndarray) -> np.ndarray:
-        z = self.logits(embeddings) / self.temperature
+    def probabilities(self, embeddings: np.ndarray, texts: list[str] | None = None) -> np.ndarray:
+        z = self.logits(embeddings, texts) / self.temperature
         return 1.0 / (1.0 + np.exp(-np.clip(z, -40, 40)))
 
-    def top_k(self, embedding: np.ndarray, k: int) -> list[dict]:
-        """The k most likely labels for one embedding, highest first. As in evaluation, the top label always
+    def top_k(self, embedding: np.ndarray, k: int, text: str | None = None) -> list[dict]:
+        """The k most likely labels for one text, highest first. As in evaluation, the top label always
         counts as predicted; the others only when their probability reaches the threshold."""
-        probs = self.probabilities(embedding[None, :])[0]
+        probs = self.probabilities(embedding[None, :], None if text is None else [text])[0]
         order = np.argsort(-probs)[:k]
         return [
             {

@@ -16,6 +16,7 @@ from app.agents.tools import registry
 from app.agents.tools.registry import ToolContext, ToolError
 from app.trained_models.head import TrainedHead, load_safetensors
 from app.trained_models.service import TrainedModels, set_trained_models
+from app.trained_models.tfidf import TfidfWords
 
 DIM = 6
 
@@ -132,7 +133,8 @@ def test_top_k_is_sorted_and_flags_threshold(tmp_path):
     top = head.top_k(x, 3)
     probs = [t["probability"] for t in top]
     assert len(top) == 3 and probs == sorted(probs, reverse=True)
-    assert all(t["above_threshold"] == (t["probability"] >= 0.5) for t in top)
+    assert top[0]["above_threshold"] is True  # the top label always counts, as in evaluation
+    assert all(t["above_threshold"] == (t["probability"] >= 0.5) for t in top[1:])
     assert top[0]["name"] == top[0]["code"].upper()
 
 
@@ -291,3 +293,85 @@ def test_bad_summary_file_is_ignored(models_dir):
     (models_dir / "task_types" / "summary.json").write_text("{broken")
     models = TrainedModels(models_dir, encoder=FakeEncoder())
     assert models.summary("task_types") is None
+
+
+VOCAB = ["neural", "networks", "neural networks", "cafe", "and", "graph"]
+TFIDF_SETTINGS = {
+    "lowercase": True,
+    "strip_accents": "unicode",
+    "token_pattern": r"(?u)\b\w\w+\b",
+    "ngram_range": [1, 2],
+    "sublinear_tf": True,
+    "norm": "l2",
+}
+
+
+def add_wide(folder, n_labels, seed=7):
+    """Turn a made-up head into a wide & deep one: TF-IDF files + int8 word weights."""
+    rng = np.random.default_rng(seed)
+    (folder / "vocabulary.json").write_text(json.dumps(VOCAB))
+    idf = np.array([1.5, 2.0, 3.0, 2.5, 1.1, 4.0], dtype=np.float32)
+    np.save(folder / "idf.npy", idf)
+    (folder / "settings.json").write_text(json.dumps(TFIDF_SETTINGS))
+    q = rng.integers(-127, 128, size=(len(VOCAB), n_labels)).astype(np.int8)
+    scale = rng.uniform(0.001, 0.02, size=len(VOCAB)).astype(np.float32)
+    np.save(folder / "wide_int8.npy", q)
+    np.save(folder / "wide_scale.npy", scale)
+    head = json.loads((folder / "head.json").read_text())
+    head["wide"] = {"vocabulary_size": len(VOCAB)}
+    (folder / "head.json").write_text(json.dumps(head))
+    return idf, q.astype(np.float32) * scale[:, None]
+
+
+def test_tfidf_matches_the_definition(tmp_path):
+    folder = tmp_path / "m"
+    make_head(folder, ["a", "b"])
+    idf, _ = add_wide(folder, 2)
+    words = TfidfWords(folder)
+    ids, values = words.vector("Neural networks, NEURAL networks and Café!")
+    # neural x2, networks x2, "neural networks" x2, and x1, cafe x1 (accent removed); unknown pairs dropped
+    raw = {
+        0: (1 + math.log(2)) * idf[0],
+        1: (1 + math.log(2)) * idf[1],
+        2: (1 + math.log(2)) * idf[2],
+        4: 1.0 * idf[4],
+        3: 1.0 * idf[3],
+    }
+    norm = math.sqrt(sum(v * v for v in raw.values()))
+    got = dict(zip(ids.tolist(), values.tolist(), strict=True))
+    assert got == pytest.approx({k: v / norm for k, v in raw.items()})
+    ids, values = words.vector("nothing known here")
+    assert len(ids) == 0 and len(values) == 0
+
+
+def test_wide_deep_adds_word_weights_to_the_mlp(tmp_path):
+    folder = tmp_path / "m"
+    tensors = make_head(folder, ["a", "b", "c"], hidden=(4,), temperature=1.3)
+    _, wide = add_wide(folder, 3)
+    head = TrainedHead(folder)
+    x = np.random.default_rng(2).normal(size=(2, DIM)).astype(np.float32)
+    texts = ["graph neural networks", "no known words"]
+    ids, values = head.words.vector(texts[0])
+    deep = reference_probs(tensors, (4,), x, 1.0)  # temperature 1 -> logits via inverse sigmoid
+    deep_logits = np.log(deep / (1 - deep))
+    expected = deep_logits.copy()
+    expected[0] += (values[:, None] * wide[ids]).sum(0)
+    got = head.logits(x, texts)
+    assert np.allclose(got, expected, atol=1e-4)
+    with pytest.raises(ValueError):
+        head.logits(x)  # the wide part needs the texts
+
+
+def test_wide_deep_model_serves_through_the_api(tmp_path, client, student):
+    make_head(tmp_path / "research_area", ["cs.CV", "cs.LG"], hidden=(4,))
+    add_wide(tmp_path / "research_area", 2)
+    make_head(tmp_path / "task_types", ["image-classification", "text-generation"], hidden=())
+    add_wide(tmp_path / "task_types", 2)
+    set_trained_models(TrainedModels(tmp_path, encoder=FakeEncoder()))
+    try:
+        r = client.post(
+            "/api/ml/research-area", json={"text": "graph neural networks"}, headers=student.headers
+        )
+        assert r.status_code == 200 and len(r.json()["labels"]) == 2
+    finally:
+        set_trained_models(None)
