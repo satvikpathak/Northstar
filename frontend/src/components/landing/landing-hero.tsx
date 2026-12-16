@@ -164,10 +164,11 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         ticking = false;
         const y = window.scrollY;
         applyDock(docked ? y > PARTICLE_CONFIG.dock.leaveAt : y > PARTICLE_CONFIG.dock.enterAt);
-        // Progress through the pinned hero (scroll-linked): the copy and the bottom row fade with it.
-        const pin = Math.min(1, Math.max(0, y / (window.innerHeight * HERO_PIN)));
+        // Progress through the pinned hero (scroll-linked, 1 = end of the pin). The copy rises to the middle while the
+        // word docks, stays while section 01 comes up under it, and fades as the band covers it.
+        const pin = Math.min(2, Math.max(0, y / (window.innerHeight * HERO_PIN)));
         setVar("--pin", pin.toFixed(4));
-        root.dataset.heroOut = String(pin >= 0.99);
+        root.dataset.heroOut = String(pin >= 1.5);
         // The nav underlines the section whose top has passed the middle of the screen.
         let current: string | undefined;
         if (docked)
@@ -352,7 +353,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
               <span>star</span>
             </h1>
             <div className={`${styles.clarity} ${styles.ui}`} inert={navInert}>
-              <div className={styles.copy}>
+              <div className={styles.copy} data-hero-copy>
                 <p>Autonomous academic project mentor.</p>
                 <p className={styles.support}>Refines your scope, finds datasets, plans milestones and reviews your progress against a checklist.</p>
                 {/* The one call to action. Signed-in users go to their dashboard; without the demo, to sign-up. */}
