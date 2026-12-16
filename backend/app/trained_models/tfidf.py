@@ -52,6 +52,7 @@ def save_hashed_vocabulary(terms: list[str], folder: Path) -> None:
 
 class TfidfWords:
     def __init__(self, folder: Path):
+        """Load settings.json, idf.npy and the hashed vocabulary; refuse settings not implemented here."""
         folder = Path(folder)
         self.settings = json.loads((folder / "settings.json").read_text())
         expected = {
@@ -59,6 +60,8 @@ class TfidfWords:
             "strip_accents": "unicode",
             "ngram_range": [1, 2],
             "sublinear_tf": True,
+            "norm": "l2",
+            "smooth_idf": True,
         }
         for key, value in expected.items():
             if self.settings.get(key) != value:

@@ -40,7 +40,7 @@ Model B and only tied it on precision@1 for Model A; the word part fixed that.
 
 **Head-to-head with Claude (notebook 05).** On 300 held-out arXiv test papers (stratified, fixed seed), Claude
 (`claude-opus-5-5`, zero-shot, the 146 categories in the prompt) is more accurate than Model A: precision@1 0.820
-vs 0.737 (difference -0.083, 95% CI -0.127 to -0.040), precision@3 0.471 vs 0.449. Model A answers in 0.11 s on one
+vs 0.737 (difference -0.083, 95% CI -0.127 to -0.040), precision@3 0.471 vs 0.449. Model A answers in 0.11 s on the
 CPU against 1.1 s, costs nothing per request (Claude: about $2.64 per 1,000 papers) and keeps the text on our
 server. The one Claude run cost $0.79.
 

@@ -13,7 +13,10 @@ Design, fixed before the run:
   * effort "low", max_tokens 600, no retries (max_retries=0), no fallback model; every request id is logged.
   * Spend cap $1.50, enforced here: the free count_tokens endpoint gives the exact input size first and the
     run aborts if the estimate exceeds the cap; during the run, a request is only sent if the money already
-    spent plus the worst case of that request (all input uncached + max_tokens of output) stays under the cap.
+    spent plus the worst case of that request (all input at the cache-write rate + max_tokens of output) stays
+    under the cap. A failed request is counted at its worst case, and every request is appended to a ledger
+    file as it happens. (The ledger and the failed-request accounting were added after the one real run, in
+    which all 300 requests succeeded; the cost guard itself is unchanged.)
 
 The API key is read by the SDK from ANTHROPIC_API_KEY; it is never printed or written anywhere.
 
@@ -122,6 +125,11 @@ def main() -> None:
     if estimate > CAP_USD:
         raise SystemExit(f"estimated ${estimate:.3f} exceeds the ${CAP_USD} cap; nothing sent")
 
+    # ledger: one line per request, written as it happens, so a crash cannot lose the spend record and a
+    # second launch refuses to start (the ledger exists)
+    ledger = args.out.with_suffix(".ledger.jsonl")
+    if ledger.exists():
+        raise SystemExit(f"{ledger} exists: a run already started; the head-to-head runs once only")
     results, spent, stopped = [], 0.0, None
     for i, row in papers.iterrows():
         # worst case of one request: every prompt token billed at the highest input rate (a cache write; a
@@ -149,17 +157,19 @@ def main() -> None:
             spent += item["cost_usd"]
             text = next((b.text for b in msg.content if b.type == "text"), None)
             item["top3"] = json.loads(text)["top3"] if msg.stop_reason == "end_turn" and text else None
-        except anthropic.APIStatusError as exc:
+        except anthropic.APIError as exc:  # failed request: it may still be billed, so count its worst case
             item.update(
                 latency_s=time.perf_counter() - t0,
-                error=f"{type(exc).__name__} {exc.status_code}",
-                request_id=exc.request_id,
+                error=f"{type(exc).__name__} {getattr(exc, 'status_code', '')}".strip(),
+                request_id=getattr(exc, "request_id", None),
+                cost_usd_assumed=worst,
             )
-        except anthropic.APIConnectionError as exc:
-            item.update(latency_s=time.perf_counter() - t0, error=type(exc).__name__)
-        except (json.JSONDecodeError, KeyError) as exc:
+            spent += worst
+        except Exception as exc:  # noqa: BLE001 - an answer we cannot read counts as wrong, the run goes on
             item["error"] = f"unparseable output: {type(exc).__name__}"
         results.append(item)
+        with ledger.open("a") as fh:
+            fh.write(json.dumps({**item, "spent_usd_so_far": spent}) + "\n")
         if (i + 1) % 25 == 0:
             print(f"{i + 1} papers, ${spent:.4f} spent", flush=True)
 

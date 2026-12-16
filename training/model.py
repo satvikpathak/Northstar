@@ -9,7 +9,7 @@ With the default config (hidden_sizes = [1024, 512]) the layers are:
 
     384  --Linear-->  1024  --LayerNorm--GELU--Dropout-->
     1024 --Linear-->   512  --LayerNorm--GELU--Dropout-->
-    512  --Linear-->   number of labels (149 arXiv categories for Model A)
+    512  --Linear-->   number of labels (146 arXiv categories for Model A)
 
 With hidden_sizes = [] it is a single Linear layer: plain logistic regression (our baseline).
 

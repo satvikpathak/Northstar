@@ -89,10 +89,9 @@ class TrainedHead:
         ids, values = self.words.vector(text)
         if len(ids) == 0:
             return np.zeros(len(self.labels), dtype=np.float32)
-        rows = np.asarray(self.wide_q[np.sort(ids)], dtype=np.float32)  # read only these rows
-        order = np.argsort(ids)
-        scale = self.wide_scale[ids[order]] * values[order]
-        return (rows * scale[:, None]).sum(axis=0)
+        rows = np.asarray(self.wide_q[ids], dtype=np.float32)  # int8 rows of only these terms
+        weight = self.wide_scale[ids] * values  # undo the int8 scaling and apply the TF-IDF value
+        return (rows * weight[:, None]).sum(axis=0)
 
     def logits(self, embeddings: np.ndarray, texts: list[str] | None = None) -> np.ndarray:
         """embeddings: (n, 384) L2-normalised bge-small vectors (+ the n texts for wide & deep models)
