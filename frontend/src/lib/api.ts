@@ -124,7 +124,12 @@ async function send(method: Method, path: string, opts: RequestOptions = {}): Pr
 export async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
   if (MOCK) {
     const { mockRequest } = await import("./mock/handler");
-    return mockRequest<T>(method, path, opts);
+    try {
+      return await mockRequest<T>(method, path, opts);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401 && !path.startsWith("/auth/login")) emitUnauthorized();
+      throw err;
+    }
   }
   const res = await send(method, path, opts);
   if (res.status === 204) return undefined as T;
