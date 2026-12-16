@@ -5,12 +5,17 @@ from sqlmodel import select
 
 from app.config import get_settings
 from app.main import app
+from app.ml.models import MLScore
 from app.models import (
+    AgentRun,
     DatasetCandidate,
+    Health,
     Milestone,
     Nudge,
     Paper,
     Project,
+    ProjectStatus,
+    Proposal,
     Review,
     ScopeVersion,
     Submission,
@@ -19,7 +24,9 @@ from app.models import (
 from app.seeds.loader import seed_checklists, seed_demo
 
 
-def test_seed_demo_builds_a_live_looking_workspace(session):
+def test_seed_demo_creates_only_real_inputs(session):
+    """The seed types the inputs a team would type (accounts, idea, checklist, a report). Every output (scope,
+    datasets, plan, review, check-in) must come from the real agents and ML: `python -m app.cli demo-run`."""
     seed_checklists(session)
     assert seed_demo(session, today=date(2026, 3, 2)) is True
     assert seed_demo(session) is False  # only into an empty database
@@ -31,20 +38,16 @@ def test_seed_demo_builds_a_live_looking_workspace(session):
     }
     project = session.exec(select(Project)).one()
     assert project.title == "Crop Disease Detection from Leaf Images"
+    assert project.idea and project.course and project.team_size == 3
     assert project.start_date < date(2026, 3, 2) < project.deadline
-    assert session.exec(select(ScopeVersion).where(ScopeVersion.accepted)).one().version == 1
-    milestones = session.exec(select(Milestone)).all()
-    assert len(milestones) == 6
-    assert all(m.start_date <= m.due_date <= project.deadline for m in milestones)
-    assert {m.status for m in milestones} == {"done", "in_progress", "todo"}
-    assert len(session.exec(select(DatasetCandidate)).all()) == 3
-    assert len(session.exec(select(Paper)).all()) == 2
-    assert session.exec(select(Submission)).one().kind == "text"
-    review = session.exec(select(Review)).one()
-    assert review.status == "done"
-    assert 0 < review.overall_score < 100
-    assert all({"item_id", "status", "score", "evidence", "feedback"} <= item.keys() for item in review.items)
-    assert len(session.exec(select(Nudge)).all()) == 1
+    assert project.checklist_id is not None
+    assert project.status == ProjectStatus.ideation and project.health == Health.unknown
+    assert project.last_checkin_at is None
+    submission = session.exec(select(Submission)).one()
+    assert submission.kind == "text" and submission.milestone_id is None and len(submission.text) > 500
+    for model in (ScopeVersion, Milestone, DatasetCandidate, Paper, Review, Nudge, Proposal, AgentRun):
+        assert session.exec(select(model)).all() == [], f"{model.__name__} must come from the agents"
+    assert session.exec(select(MLScore)).all() == []
 
 
 def test_demo_users_can_log_in_and_see_the_project(client, session, monkeypatch):
@@ -55,18 +58,17 @@ def test_demo_users_can_log_in_and_see_the_project(client, session, monkeypatch)
         headers = {"Authorization": f"Bearer {login.json()['token']}"}
         projects = seeded.get("/api/projects", headers=headers).json()
         assert len(projects) == 1
-        assert projects[0]["progress_pct"] > 0
-        assert projects[0]["next_milestone"]["key"] == "M3"
-        assert projects[0]["open_nudges"] == 1
+        assert projects[0]["progress_pct"] == 0 and projects[0]["next_milestone"] is None
+        assert projects[0]["open_nudges"] == 0
         detail = seeded.get(f"/api/projects/{projects[0]['id']}", headers=headers).json()
-        assert detail["latest_review"]["verdict"] == "Needs work"
+        assert detail["latest_review"] is None and detail["scope"] is None
         assert detail["checklist"]["slug"] == "capstone-default"
 
         faculty = seeded.post("/api/auth/login", json={"email": "faculty@demo.edu", "password": "demo1234"})
         rows = seeded.get(
             "/api/faculty/overview", headers={"Authorization": f"Bearer {faculty.json()['token']}"}
         ).json()
-        assert rows[0]["last_review_score"] == detail["latest_review"]["overall_score"]
+        assert rows[0]["last_review_score"] is None and rows[0]["runs_count"] == 0
 
 
 def test_no_demo_when_disabled(client, session):

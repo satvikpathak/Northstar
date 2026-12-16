@@ -281,6 +281,9 @@ class DatasetOut(ORMModel):
     modality: str
     description: str
     fit_score: int
+    # "ml": fit_score is the hybrid reranker's score; "agent_estimate": no ML score matches it (the encoder
+    # was not loaded or the rescore failed), so it is the Dataset Scout's own guess.
+    score_source: Literal["ml", "agent_estimate"] = "agent_estimate"
     rationale: str
     link_ok: bool | None
     verified_at: UTCDateTime | None
@@ -303,6 +306,7 @@ class PaperOut(ORMModel):
     cited_by: int | None
     summary: str
     relevance: str
+    score_source: Literal["ml"] | None = None  # "ml" once the reranker scored it; papers have no agent score
     created_at: UTCDateTime
 
 

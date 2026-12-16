@@ -26,15 +26,25 @@ LABELS = ("likely_met", "unclear", "likely_missing")
 SIGNALS = ("coverage", "similarity", "combined")
 
 
+# signal = weights["similarity"] * similarity + weights["coverage"] * coverage, per ML_PRIOR_SIGNAL variant.
+SIGNAL_WEIGHTS: dict[str, dict[str, float]] = {
+    "coverage": {"similarity": 0.0, "coverage": 1.0},
+    "similarity": {"similarity": 1.0, "coverage": 0.0},
+    "combined": {"similarity": 0.5, "coverage": 0.5},
+}
+
+
+def signal_weights(variant: str) -> dict[str, float]:
+    """The weights of similarity and coverage in the signal under ``variant`` (shown with every prior)."""
+    if variant not in SIGNAL_WEIGHTS:
+        raise ValueError(f"Unknown ML_PRIOR_SIGNAL {variant!r} (use one of {', '.join(SIGNALS)})")
+    return dict(SIGNAL_WEIGHTS[variant])
+
+
 def signal_of(similarity: float, coverage: float, variant: str) -> float:
     """The pre-classifier's signal for one item under the chosen variant."""
-    if variant == "coverage":
-        return coverage
-    if variant == "similarity":
-        return similarity
-    if variant == "combined":
-        return 0.5 * similarity + 0.5 * coverage
-    raise ValueError(f"Unknown ML_PRIOR_SIGNAL {variant!r} (use one of {', '.join(SIGNALS)})")
+    weights = signal_weights(variant)
+    return weights["similarity"] * similarity + weights["coverage"] * coverage
 
 
 # Words that appear in many rubric items but say nothing about the specific item.
@@ -94,6 +104,7 @@ def features(
                 "coverage": round(coverage, 4),
                 "signal": round(signal_of(similarity, coverage, settings.prior_signal), 4),
                 "variant": settings.prior_signal,
+                "weights": signal_weights(settings.prior_signal),
                 "best_chunk": best,
                 "best_marker": index.chunks[best].label() if best >= 0 else None,
                 "keywords_found": found[:8],
@@ -116,4 +127,5 @@ def classify(
     rows = features(items, index, encoder, settings)
     for row in rows:
         row["label"] = label_for(row["signal"], settings.prior_met_at, settings.prior_missing_below)
+        row["met_at"], row["missing_below"] = settings.prior_met_at, settings.prior_missing_below
     return rows

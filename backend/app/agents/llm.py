@@ -47,6 +47,11 @@ def llm_configured() -> bool:
     return _factory_override is not None or bool(get_settings().anthropic_api_key)
 
 
+def is_scripted(client: Any) -> bool:
+    """True for the LLM_FAKE scripted client: it calls no model, so its runs cost $0 and bill 0 tokens."""
+    return getattr(client, "scripted", False) is True
+
+
 def get_client() -> Any:
     """Return an ``anthropic.AsyncAnthropic`` (one per API key, reused) or the installed fake."""
     global _cached

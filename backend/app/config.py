@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -132,6 +132,17 @@ class Settings(BaseSettings):
     ml_prior_in_checklist: bool = Field(
         True, description="Show the prior to the reviewer agent (off: measure the LLM without the hint)"
     )
+
+    @model_validator(mode="after")
+    def _refuse_test_encoder_in_production(self) -> "Settings":
+        # A boot guard: the API (which reads the settings at import) refuses to start. The hashing encoder is
+        # a no-model lexical baseline for tests; in production every ML score must come from the real model.
+        if self.is_production and self.ml_encoder.strip().lower() == "hash":
+            raise ValueError(
+                "Refusing to start: ML_ENCODER=hash (the no-model test encoder) is not allowed when "
+                "ENVIRONMENT=production; use ML_ENCODER=fastembed"
+            )
+        return self
 
     @property
     def is_production(self) -> bool:
