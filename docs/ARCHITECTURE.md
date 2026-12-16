@@ -39,15 +39,28 @@ effort, tool list and step limit can be edited live from the Admin page; the nex
 
 ### Runtime (`backend/app/agents/runtime.py`)
 
-A manual tool-use loop over the Messages API (`client.messages.stream`), chosen over hosted Managed Agents so
-that every step can be traced in our own database, and so that side-effecting tools can wait for a human.
+A manual tool-use loop over the Messages API, chosen over hosted Managed Agents so that every step can be
+traced in our own database, and so that side-effecting tools can wait for a human. Every model call opens its
+stream through `llm.message_stream`: Opus 5.5 and Sonnet 5.5 requests go through `client.beta.messages.stream`
+with server-side refusal fallbacks (`betas=["server-side-fallback-2026-07-01"]`, `fallbacks="default"`), so a
+request the safety classifiers decline is re-run on the recommended fallback model in the same call; Haiku 5.5
+has no server-side fallback and uses `client.messages.stream`. If the API rejects the fallback parameter with
+a 400, the request is sent once more without it and a warning is logged.
 
 1. Build the request from the agent's config: system prompt (cached), tools (strict schemas), project context.
 2. Stream the response. Thinking summaries, text deltas and tool calls are emitted as SSE events and stored as
    `agent_step` rows.
 3. Run each tool call. Tools marked `requires_approval` (`propose_scope`, `propose_plan`) do not write final
    data: they create a **proposal** in `draft` state, which the student accepts, edits or rejects in the UI.
-4. Loop until `end_turn`, a refusal, or the step limit. Tokens and cost are summed on the `agent_run` row.
+4. Loop until `end_turn`, a refusal, or the step limit. Tokens and cost are summed on the `agent_run` row
+   (after a fallback, each attempt at its own model's price, from `usage.iterations`).
+5. A `fallback` content block marks where one model handed over to the next. It is sent back in the history
+   exactly where it appeared and never shown as text; the declining model's thinking and tool calls before it
+   are dropped and not run. Each hand-over is stored as a `fallback` step.
+
+At startup, runs and reviews still marked `running` (a restart cut them off) are marked `failed` with the
+error "Interrupted by a server restart". This assumes one API process; several replicas would need a
+heartbeat instead.
 
 ### SSE event contract (`GET /api/runs/{run_id}/events`, also streamed from `POST /api/projects/{id}/chat`)
 
@@ -63,6 +76,7 @@ Each event is `event: <type>` + `data: <json>`.
 | `delegate` | `{to_agent, task, child_run_id}` |
 | `proposal` | `{proposal_id, kind, title}` |
 | `usage` | `{input_tokens, output_tokens, cost_usd}` |
+| `fallback` | `{from_model, to_model, category, sticky}` (a refusal moved the turn to a fallback model; `sticky` when the API routed it there directly because an earlier turn fell back) |
 | `run_finished` | `{run_id, status, final_text}` |
 | `error` | `{message}` |
 
@@ -85,3 +99,4 @@ it reads new GitHub commits since the last check, compares them with upcoming mi
   `backend/app/seeds/checklists/`.
 - Semester calendar and weekly hours used by the scheduler: project settings.
 - Check-in frequency: `CHECKIN_CRON` env var.
+- Cost and abuse caps: `MAX_DAILY_COST_USD_PER_PROJECT`, `MAX_RUNS_PER_HOUR_PER_USER` env vars.
