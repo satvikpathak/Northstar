@@ -446,3 +446,99 @@ class MemberIn(BaseModel):
     @classmethod
     def _email(cls, value: str) -> str:
         return normalize_email(value)
+
+
+# ---------------------------------------------------------------- proposals
+
+
+class PlanMilestoneIn(BaseModel):
+    key: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$")
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=10_000)
+    deliverables: list[str] = Field(default_factory=list, max_length=50)
+    depends_on: list[str] = Field(default_factory=list, max_length=50)
+    effort_hours: int = Field(default=0, ge=0, le=5000)
+    start_date: date
+    due_date: date
+    on_critical_path: bool = False
+    slack_days: int = Field(default=0, ge=0)
+    checklist_item_ids: list[str] = Field(default_factory=list, max_length=100)
+
+    @model_validator(mode="after")
+    def _dates(self) -> PlanMilestoneIn:
+        if self.due_date < self.start_date:
+            raise ValueError(f"Milestone {self.key}: due_date is before start_date")
+        return self
+
+
+class PlanPayload(BaseModel):
+    """Payload of a `kind="plan"` proposal (see docs/API.md)."""
+
+    summary: str = Field(default="", max_length=10_000)
+    fits_deadline: bool = True
+    critical_path: list[str] = Field(default_factory=list)
+    milestones: list[PlanMilestoneIn] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> PlanPayload:
+        keys = [m.key for m in self.milestones]
+        duplicates = sorted({k for k in keys if keys.count(k) > 1})
+        if duplicates:
+            raise ValueError(f"Duplicate milestone keys: {', '.join(duplicates)}")
+        known = set(keys)
+        for m in self.milestones:
+            unknown = [d for d in m.depends_on if d not in known]
+            if unknown:
+                raise ValueError(f"Milestone {m.key} depends on unknown milestones: {', '.join(unknown)}")
+            if m.key in m.depends_on:
+                raise ValueError(f"Milestone {m.key} depends on itself")
+        unknown_cp = [k for k in self.critical_path if k not in known]
+        if unknown_cp:
+            raise ValueError(f"critical_path has unknown milestones: {', '.join(unknown_cp)}")
+        cycle = _find_cycle({m.key: m.depends_on for m in self.milestones})
+        if cycle:
+            raise ValueError(f"Milestone dependencies form a cycle: {' -> '.join(cycle)}")
+        return self
+
+
+def _find_cycle(graph: dict[str, list[str]]) -> list[str] | None:
+    """Return one dependency cycle as a list of keys, or None (iterative DFS, three colours)."""
+    state: dict[str, int] = {}  # 1 = on the current path, 2 = finished
+    for root in graph:
+        if state.get(root):
+            continue
+        path: list[str] = []
+        stack: list[tuple[str, int]] = [(root, 0)]
+        while stack:
+            node, idx = stack.pop()
+            if idx == 0:
+                state[node] = 1
+                path.append(node)
+            deps = graph.get(node, [])
+            if idx < len(deps):
+                stack.append((node, idx + 1))
+                nxt = deps[idx]
+                if state.get(nxt) == 1:
+                    return path[path.index(nxt) :] + [nxt]
+                if not state.get(nxt):
+                    stack.append((nxt, 0))
+            else:
+                state[node] = 2
+                path.pop()
+    return None
+
+
+class ScopePayload(ScopeIn):
+    """Payload of a `kind="scope"` proposal: the scope fields (see docs/API.md)."""
+
+
+class ProposalAccept(BaseModel):
+    """Optional body of the accept endpoint: an edited payload that replaces the agent's one."""
+
+    payload: dict[str, Any] | None = None
+
+
+class ProposalApplyResult(BaseModel):
+    proposal: ProposalOut
+    scope: ScopeOut | None = None
+    milestones: list[MilestoneOut] | None = None
