@@ -29,8 +29,9 @@ class Settings(BaseSettings):
     # Model spend across ALL projects and users per UTC day: protects the one API key once the site is public.
     max_daily_cost_usd_global: float = 3.0
     # Output cap of every agent model call. The spend ledger reserves each call's worst case before sending it
-    # (this many output tokens on the call and on a possible refusal fallback attempt: 16,000 x ($20 + $25)/M =
-    # $0.72 on Opus 5.5, before input), so a larger value leaves less of the daily caps usable.
+    # (this many output tokens on the call and on a possible refusal fallback attempt:
+    # 16,000 x ($20 + $25)/M = $0.72 on Opus 5.5, before input), so a larger value leaves less of the daily
+    # caps usable.
     # The largest real agent turn measured so far used ~7,300 output tokens; a turn that hits the cap stops
     # with a clear error (stop_reason max_tokens) instead of running a half-written tool call.
     agent_max_tokens: int = 16000

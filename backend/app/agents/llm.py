@@ -85,9 +85,14 @@ UNPROCESSED_STATUSES = frozenset({400, 401, 403, 404, 413, 422, 429})
 
 
 def rejected_unprocessed(exc: BaseException) -> bool:
-    """True only for a definite refusal of the request (a 4xx above). A network failure, a timeout or a 5xx
-    may come after the API processed the request, so those are never treated as free."""
-    return isinstance(exc, anthropic.APIStatusError) and exc.status_code in UNPROCESSED_STATUSES
+    """True only for a definite refusal (a 4xx above) on the SDK's first attempt.
+
+    A network failure, a timeout or a 5xx may come after the API processed the request, and the SDK retries
+    those by itself, so a 4xx on a retry (``x-stainless-retry-count`` above 0) may follow a billed attempt.
+    """
+    if not isinstance(exc, anthropic.APIStatusError) or exc.status_code not in UNPROCESSED_STATUSES:
+        return False
+    return exc.response.request.headers.get("x-stainless-retry-count") == "0"
 
 
 def _fallbacks_rejected(exc: Exception) -> bool:
