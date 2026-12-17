@@ -311,6 +311,16 @@ describe("api cache-control", () => {
     expect(res.headers.get("cache-control")).toBe("no-cache");
   });
 
+  it("the edge's own /api answers are no-store too (405, 413, waking_up)", async () => {
+    const o = origin(() => { throw new Error("connection refused"); });
+    expect((await handle(req("/api/x", { method: "PROPFIND" }), ENV, o.upstream)).headers.get("cache-control")).toBe("no-store");
+    const big = req("/api/x", { method: "POST", headers: { "content-length": String(26 * 1024 * 1024) } });
+    expect((await handle(big, ENV, o.upstream)).headers.get("cache-control")).toBe("no-store");
+    const waking = await handle(req("/api/projects"), ENV, o.upstream);
+    expect(waking.status).toBe(503);
+    expect(waking.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("does not touch pages or assets that came without Cache-Control", async () => {
     const o = origin(() => new Response("x", { headers: { "content-type": "image/png" } }));
     const res = await handle(req("/landing/a.png"), ENV, o.upstream);
