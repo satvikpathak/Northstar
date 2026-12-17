@@ -26,6 +26,7 @@ from app.agents.tools.registry import all_tools
 from app.config import get_settings
 from app.db import engine
 from app.models import AgentConfig, AgentRun, AgentStep, Checklist, Project, User
+from app.services.limit_boost import effective_limit
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -83,7 +84,7 @@ def public_stats() -> dict[str, Any]:
             "approval_tools": sum(1 for t in tools.values() if t.requires_approval),
             "checklist_items": sum(len(c.items or []) for c in checklists),
             "checklists": len(checklists),
-            "runs_per_hour": get_settings().max_runs_per_hour_per_user,
+            "runs_per_hour": effective_limit("max_runs_per_hour_per_user"),
         }
 
     return _cached("stats", build)
