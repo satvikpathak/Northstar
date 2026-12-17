@@ -27,8 +27,8 @@ from typing import Any
 from sqlalchemy import case, func, select
 from sqlmodel import Session, col
 
-from app.config import get_settings
 from app.models import ModelCallLedger
+from app.services.limit_boost import effective_limit
 
 log = logging.getLogger(__name__)
 
@@ -102,10 +102,10 @@ def _fits(spent: float, cap: float, next_call: float) -> bool:
 def global_budget_exceeded(
     session: Session, now: datetime | None = None, next_call: float = 0.0
 ) -> LimitExceeded | None:
-    cap = get_settings().max_daily_cost_usd_global
+    now = _aware(now or datetime.now(UTC))
+    cap = effective_limit("max_daily_cost_usd_global", now)
     if cap <= 0:
         return None
-    now = _aware(now or datetime.now(UTC))
     spent = global_cost_today(session, now)
     if _fits(spent, cap, next_call):
         return None
@@ -116,10 +116,10 @@ def global_budget_exceeded(
 def project_budget_exceeded(
     session: Session, project_id: int, now: datetime | None = None, next_call: float = 0.0
 ) -> LimitExceeded | None:
-    cap = get_settings().max_daily_cost_usd_per_project
+    now = _aware(now or datetime.now(UTC))
+    cap = effective_limit("max_daily_cost_usd_per_project", now)
     if cap <= 0:
         return None
-    now = _aware(now or datetime.now(UTC))
     spent = project_cost_today(session, project_id, now)
     if _fits(spent, cap, next_call):
         return None
@@ -141,10 +141,10 @@ def budget_exceeded(
 
 
 def user_rate_exceeded(session: Session, user_id: int, now: datetime | None = None) -> LimitExceeded | None:
-    limit = get_settings().max_runs_per_hour_per_user
+    now = _aware(now or datetime.now(UTC))
+    limit = effective_limit("max_runs_per_hour_per_user", now)
     if limit <= 0:
         return None
-    now = _aware(now or datetime.now(UTC))
     started = list(
         session.execute(
             select(ModelCallLedger.created_at)
