@@ -1,6 +1,8 @@
-# ProjectPilot
+# Northstar
 
-**An autonomous, multi-agent mentor for academic projects.** ProjectPilot helps a student team refine its
+(Working name in the code: ProjectPilot. Python package, folders, Docker images and env vars keep it.)
+
+**An autonomous, multi-agent mentor for academic projects.** Northstar helps a student team refine its
 project scope, find datasets and prior work, plan milestones against the real deadline, and review submitted
 progress against a checklist that faculty can customise. A scheduler checks in on every project by itself and
 flags teams that are falling behind.
@@ -12,7 +14,7 @@ and [docs/SECURITY.md](docs/SECURITY.md) for the security model.
 
 ## Models we trained
 
-Besides the agents, ProjectPilot runs two neural networks that we trained ourselves on large public datasets. Both
+Besides the agents, Northstar runs two neural networks that we trained ourselves on large public datasets. Both
 are *wide & deep* networks (`WideDeepClassifier` in `training/model.py`): an MLP on frozen BAAI/bge-small-en-v1.5
 sentence embeddings plus a linear layer on TF-IDF word features (200,000 words and word pairs learned from the
 training split), trained together in PyTorch on CPU. Settings were chosen on the validation split only. Every number
@@ -91,7 +93,7 @@ allowance. A database seeded by an older version (hand-typed review, scope and p
 
 ## AI/ML components
 
-ProjectPilot has two AI layers:
+Northstar has two AI layers:
 
 - **LLM agents** (Claude via the Anthropic API): mentor, scope refiner, dataset scout, milestone planner and
   progress reviewer. They plan, call tools and write. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

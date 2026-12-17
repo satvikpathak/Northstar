@@ -82,7 +82,7 @@ def global_cost_today(session: Session, now: datetime | None = None) -> float:
 def global_budget_message() -> str:
     # The amounts are platform-wide, so they go to the log, not into a message any student can read.
     return (
-        "ProjectPilot has used its total daily AI budget for all projects. "
+        "Northstar has used its total daily AI budget for all projects. "
         "Agent runs start again after 00:00 UTC."
     )
 

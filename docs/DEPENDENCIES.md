@@ -1,13 +1,13 @@
-# ProjectPilot - Dependencies, licences and hosting
+# Northstar - Dependencies, licences and hosting
 
-This document lists every model, external API, dataset source and key library ProjectPilot uses, with
+This document lists every model, external API, dataset source and key library Northstar uses, with
 licences and terms, and the hosting the system needs. Figures marked *measured* were measured on the
 development machine on 16 Dec 2026; figures marked *estimate* are calculations with the assumptions stated.
 Provider terms and limits were read from the providers' own pages on 16 Dec 2026 and can change.
 
 ## 1. Models
 
-| Model | Where it runs | What it does in ProjectPilot | Licence / terms | Link |
+| Model | Where it runs | What it does in Northstar | Licence / terms | Link |
 |---|---|---|---|---|
 | Claude Opus 5.5 (`claude-opus-5-5`) | Anthropic Messages API (hosted) | Default model for all five agents: mentor, scope, datasets, planner, reviewer | Commercial API, Anthropic usage policies and commercial terms | https://platform.claude.com/docs/en/about-claude/pricing |
 | Claude Sonnet 5.5 / Haiku 5.5 | Anthropic Messages API (hosted) | Optional per-agent choice on the Admin page (cheaper) | Same as above | same |
@@ -36,7 +36,7 @@ load error instead of downloading it, unless a developer sets `ML_ALLOW_MODEL_DO
 
 ## 2. External APIs
 
-| API | What ProjectPilot calls | Auth | Limits (provider docs, 16 Dec 2026) | Terms note |
+| API | What Northstar calls | Auth | Limits (provider docs, 16 Dec 2026) | Terms note |
 |---|---|---|---|---|
 | Anthropic Messages API | `messages.stream` with tools, for every agent run | `ANTHROPIC_API_KEY` (required for agents; without it runs fail fast, or use `LLM_FAKE=1` for tests) | Per usage tier, per model class: requests/min, input tokens/min, output tokens/min. Start tier example for Opus 5.5: 4,000 RPM, 2,000,000 ITPM, 400,000 OTPM. Cache reads do not count toward ITPM. | No free tier or free credits. Usage policies apply. |
 | Hugging Face Hub API | `GET /api/datasets?search=...&full=true` (dataset search), `GET /datasets/<id>/raw/main/README.md` (dataset cards); fastembed model download at image build | Optional `HF_TOKEN` | Per 5-minute window (API / resolvers / pages): anonymous 500 / 3,000 / 100 per IP; free account 1,000 / 5,000 / 200. HTTP 429 when exceeded. | Each dataset has its own licence, which the Dataset Scout records and flags |
@@ -49,7 +49,7 @@ The ML layer (section 1, bge-small) calls no external API at run time.
 
 ## 3. Dataset sources
 
-ProjectPilot trains nothing on student data. Its two trained models are trained on public metadata only
+Northstar trains nothing on student data. Its two trained models are trained on public metadata only
 (section 7). The evaluation gold sets of the ML layer are in `evals/gold/`:
 
 | File | Source | What is stored | Licence |

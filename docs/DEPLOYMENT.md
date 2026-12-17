@@ -4,7 +4,8 @@ Northstar runs in production for **$0 a month, with no payment card anywhere**, 
 Workers (the public site and the web app), Render (the API) and Neon (Postgres). This page explains the design,
 the limits with numbers, how a deploy and a rollback work, and the owner's one-time setup in order.
 
-(The code and folders still say ProjectPilot; only the hosted names are Northstar.)
+(The product is Northstar. Code identifiers, folders, Docker images and env vars keep the working name
+ProjectPilot.)
 
 ## 1. The picture
 
