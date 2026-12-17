@@ -92,7 +92,8 @@ def test_trained_threshold_override(tmp_path, monkeypatch):
     if not (REPO_ARTIFACTS / "research_area" / "head.json").exists():
         pytest.skip("trained weights not in this checkout")
     kept = TrainedModels(REPO_ARTIFACTS, encoder=lambda texts: None)
-    assert kept.heads["research_area"].threshold == pytest.approx(0.825)
+    # Model A (wide & deep, feat/better-models) picked 0.35 on validation; the MLP-only model had 0.825
+    assert kept.heads["research_area"].threshold == pytest.approx(0.35)
     settings = get_settings().model_copy(update={"trained_models_threshold_research_area": 0.5})
     changed = TrainedModels(REPO_ARTIFACTS, encoder=lambda texts: None, settings=settings)
     assert changed.heads["research_area"].threshold == 0.5

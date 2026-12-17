@@ -113,7 +113,11 @@ def main() -> None:
         }
     )
     write_json(run_dir / "metrics_test.json", rep)
+    val = full_report(y_va, p_va, thr, codes)
+    val["split"] = "val"
+    write_json(run_dir / "metrics_val.json", val)  # lets model choices be compared with the baseline on val
     np.save(run_dir / "test_probs.npy", p_te.astype(np.float16))  # for evaluate.py; not committed
+    np.save(run_dir / "val_probs.npy", p_va.astype(np.float16))
     with (run_dir / "train_log.jsonl").open("w") as fh:
         fh.write(
             json.dumps(

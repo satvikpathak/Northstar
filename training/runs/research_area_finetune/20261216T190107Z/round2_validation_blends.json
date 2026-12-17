@@ -1,0 +1,32 @@
+{
+    "shipped wide&deep (c)": {
+        "p_at_1": 0.7813,
+        "p_at_3": 0.4448,
+        "micro_f1": 0.66,
+        "threshold": 0.35
+    },
+    "fine-tuned bge-small": {
+        "p_at_1": 0.7359,
+        "p_at_3": 0.4283,
+        "micro_f1": 0.6248,
+        "threshold": 0.3
+    },
+    "blend (1-0.25) wide&deep + 0.25 fine-tuned": {
+        "p_at_1": 0.7829,
+        "p_at_3": 0.4468,
+        "micro_f1": 0.6636,
+        "threshold": 0.325
+    },
+    "blend (1-0.5) wide&deep + 0.5 fine-tuned": {
+        "p_at_1": 0.7767,
+        "p_at_3": 0.4448,
+        "micro_f1": 0.6598,
+        "threshold": 0.325
+    },
+    "blend (1-0.75) wide&deep + 0.75 fine-tuned": {
+        "p_at_1": 0.7582,
+        "p_at_3": 0.4391,
+        "micro_f1": 0.6456,
+        "threshold": 0.3
+    }
+}

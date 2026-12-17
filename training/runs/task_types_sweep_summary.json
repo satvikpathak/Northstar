@@ -1,9 +1,10 @@
 {
  "selection": "highest validation micro-F1; test metrics were not used",
- "chosen": "task_types_sweep_c (re-run as training/runs/task_types/20261216T135518Z with the same seed: identical validation micro-F1)",
+ "chosen": "training/runs/tt_wd_b/20261216T163640Z (re-run as training/runs/task_types/20261216T165345Z with the same settings; validation micro-F1 0.6614 -> 0.6614)",
  "runs": [
   {
    "run": "training/runs/task_types_sweep_base/20261216T135013Z",
+   "words": "no",
    "hidden_sizes": [
     512,
     256
@@ -12,13 +13,16 @@
    "weight_decay": 0.0001,
    "learning_rate": 0.002,
    "pos_weight_cap": 10.0,
+   "wide_learning_rate": null,
+   "seed": 13,
+   "role": "candidate",
    "val_micro_f1": 0.5849881828801173,
    "val_macro_f1": 0.41102057024317096,
-   "val_precision_at_1": 0.6833168354526765,
-   "best_epoch": 14
+   "val_precision_at_1": 0.6833168354526765
   },
   {
    "run": "training/runs/task_types_sweep_a/20261216T135056Z",
+   "words": "no",
    "hidden_sizes": [
     512,
     256
@@ -27,13 +31,16 @@
    "weight_decay": 0.01,
    "learning_rate": 0.002,
    "pos_weight_cap": 10.0,
+   "wide_learning_rate": null,
+   "seed": 13,
+   "role": "candidate",
    "val_micro_f1": 0.5830148175297136,
    "val_macro_f1": 0.38163152253471383,
-   "val_precision_at_1": 0.6898652250057108,
-   "best_epoch": 7
+   "val_precision_at_1": 0.6898652250057108
   },
   {
    "run": "training/runs/task_types_sweep_b/20261216T135013Z",
+   "words": "no",
    "hidden_sizes": [
     1024,
     512
@@ -42,13 +49,16 @@
    "weight_decay": 0.01,
    "learning_rate": 0.001,
    "pos_weight_cap": 10.0,
+   "wide_learning_rate": null,
+   "seed": 13,
+   "role": "candidate",
    "val_micro_f1": 0.5966465319725057,
    "val_macro_f1": 0.4236917385908852,
-   "val_precision_at_1": 0.6946623010736314,
-   "best_epoch": 14
+   "val_precision_at_1": 0.6946623010736314
   },
   {
    "run": "training/runs/task_types_sweep_c/20261216T135129Z",
+   "words": "no",
    "hidden_sizes": [
     512,
     256
@@ -57,13 +67,16 @@
    "weight_decay": 0.0001,
    "learning_rate": 0.002,
    "pos_weight_cap": 0,
+   "wide_learning_rate": null,
+   "seed": 13,
+   "role": "candidate",
    "val_micro_f1": 0.608382715047217,
    "val_macro_f1": 0.3799030417243551,
-   "val_precision_at_1": 0.704104165080332,
-   "best_epoch": 34
+   "val_precision_at_1": 0.704104165080332
   },
   {
    "run": "training/runs/task_types_sweep_d/20261216T135134Z",
+   "words": "no",
    "hidden_sizes": [
     2048
    ],
@@ -71,10 +84,246 @@
    "weight_decay": 0.05,
    "learning_rate": 0.002,
    "pos_weight_cap": 10.0,
+   "wide_learning_rate": null,
+   "seed": 13,
+   "role": "candidate",
    "val_micro_f1": 0.5993311383610298,
    "val_macro_f1": 0.41451566809739065,
-   "val_precision_at_1": 0.6936724282342192,
-   "best_epoch": 15
+   "val_precision_at_1": 0.6936724282342192
+  },
+  {
+   "run": "training/runs/tt_wd_a/20261216T163640Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.002,
+   "seed": 13,
+   "role": "candidate",
+   "val_micro_f1": 0.6578756546260239,
+   "val_macro_f1": 0.4299123454746128,
+   "val_precision_at_1": 0.7521510698241072
+  },
+  {
+   "run": "training/runs/tt_wd_b/20261216T163640Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.005,
+   "seed": 13,
+   "role": "candidate",
+   "val_micro_f1": 0.6613782310722572,
+   "val_macro_f1": 0.4242022656888422,
+   "val_precision_at_1": 0.7559582730526155
+  },
+  {
+   "run": "training/runs/tt_wd_c/20261216T163640Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.001,
+   "seed": 13,
+   "role": "candidate",
+   "val_micro_f1": 0.6441281138790036,
+   "val_macro_f1": 0.40632735789783553,
+   "val_precision_at_1": 0.7389781466534684
+  },
+  {
+   "run": "training/runs/tt_wd_d/20261216T163641Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    1024,
+    512
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.01,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.002,
+   "seed": 13,
+   "role": "candidate",
+   "val_micro_f1": 0.6551115216387295,
+   "val_macro_f1": 0.4431906087272148,
+   "val_precision_at_1": 0.7457549684002132
+  },
+  {
+   "run": "training/runs/tt_wd_e/20261216T163642Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10,
+   "wide_learning_rate": 0.002,
+   "seed": 13,
+   "role": "candidate",
+   "val_micro_f1": 0.6575260804769002,
+   "val_macro_f1": 0.45028718994134914,
+   "val_precision_at_1": 0.7515419173075458
+  },
+  {
+   "run": "training/runs/tt_wd_f/20261216T164308Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.01,
+   "seed": 13,
+   "role": "candidate",
+   "val_micro_f1": 0.6579501863958075,
+   "val_macro_f1": 0.4301823604128292,
+   "val_precision_at_1": 0.7533693748572299
+  },
+  {
+   "run": "training/runs/tt_wd_w32/20261216T165027Z",
+   "words": "TF-IDF wide part + learned word vectors fed to the MLP (tried, lost on validation, code removed), word_dim 32",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.005,
+   "seed": 13,
+   "role": "candidate",
+   "val_micro_f1": 0.6311311173935718,
+   "val_macro_f1": 0.3705265437037897,
+   "val_precision_at_1": 0.7299931470341887
+  },
+  {
+   "run": "training/runs/tt_wd_w64/20261216T165027Z",
+   "words": "TF-IDF wide part + learned word vectors fed to the MLP (tried, lost on validation, code removed), word_dim 64",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.005,
+   "seed": 13,
+   "role": "candidate",
+   "val_micro_f1": 0.6297006498348781,
+   "val_macro_f1": 0.3782070951031982,
+   "val_precision_at_1": 0.7154496307012869
+  },
+  {
+   "run": "training/runs/tt_wd_w128/20261216T165027Z",
+   "words": "TF-IDF wide part + learned word vectors fed to the MLP (tried, lost on validation, code removed), word_dim 128",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.005,
+   "seed": 13,
+   "role": "candidate",
+   "val_micro_f1": 0.63491130583458,
+   "val_macro_f1": 0.3663243744400095,
+   "val_precision_at_1": 0.7336480621335567
+  },
+  {
+   "run": "training/runs/tt_wd_b_seed14/20261216T164556Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.005,
+   "seed": 14,
+   "role": "seed check",
+   "val_micro_f1": 0.6613533115485773,
+   "val_macro_f1": 0.44343603586363217,
+   "val_precision_at_1": 0.7532932307926598
+  },
+  {
+   "run": "training/runs/tt_wd_b_seed15/20261216T164557Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.005,
+   "seed": 15,
+   "role": "seed check",
+   "val_micro_f1": 0.6640345929686031,
+   "val_macro_f1": 0.45404141481123317,
+   "val_precision_at_1": 0.7533693748572299
+  },
+  {
+   "run": "training/runs/tt_wd_b_seed16/20261216T164557Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.005,
+   "seed": 16,
+   "role": "seed check",
+   "val_micro_f1": 0.6598606120004357,
+   "val_macro_f1": 0.41752174525625113,
+   "val_precision_at_1": 0.7529125104698089
+  },
+  {
+   "run": "training/runs/tt_wd_b_seed17/20261216T164557Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    512,
+    256
+   ],
+   "dropout": 0.5,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.005,
+   "seed": 17,
+   "role": "seed check",
+   "val_micro_f1": 0.6641537881643422,
+   "val_macro_f1": 0.4410943685075409,
+   "val_precision_at_1": 0.7555014086651946
   }
  ]
 }

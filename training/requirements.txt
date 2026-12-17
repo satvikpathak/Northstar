@@ -14,3 +14,5 @@ tqdm==4.70.2
 onnx==1.23.2
 safetensors==0.8.0
 ruff==0.17.7
+anthropic==2.22.0
+transformers==5.27.1
