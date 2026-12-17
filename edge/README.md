@@ -12,6 +12,7 @@ Every public request passes through this Worker:
   on non-HTML; the page CSP with its nonce comes from the Next middleware and is kept as is) and strips origin banners.
 - Scanner paths (`/.env`, `/wp-admin`, `*.php`, ...) get a 404 here and never reach an origin. `http` gets a 301.
 - Pages and `/api` are passed through with `cache: "no-store"`. Only hashed build assets, fonts and images may be cached.
+  An `/api` answer without its own `Cache-Control` leaves with `no-store`, so signed-in JSON is never kept on disk.
   Server-sent events (agent runs) stream through untouched.
 - While the free Render service wakes up (about a minute after 15 idle minutes), an API connection error or Render's
   own non-JSON 502/503/504 becomes `503 {"code": "waking_up"}` with `Retry-After: 5`; the web app shows "waking up".
@@ -21,7 +22,7 @@ Cron Triggers (`[triggers]` in `wrangler.toml`, handled by `handleScheduled` in 
 
 | Schedule | What |
 |---|---|
-| `*/14 * * * *` | GET `/api/health` so Render never reaches its 15-minute idle sleep (744 h/month, inside the 750 free hours) |
+| `*/10 * * * *` | GET `/api/health` so Render never reaches its 15-minute idle sleep, with 5 minutes of margin (744 h/month, inside the 750 free hours) |
 | `0 9 * * MON` | POST `/api/cron/checkin` with `CRON_SECRET`, only when `WEEKLY_CHECKIN = "on"` (it spends Claude credit) |
 
 Build assets (`/_next/static/*`) and `public/` files are served by Workers Static Assets from `dist-assets/` (free,

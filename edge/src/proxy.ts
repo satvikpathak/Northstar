@@ -87,8 +87,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Cross-Origin-Opener-Policy": "same-origin",
 };
 
-/** Headers that only tell an attacker what runs behind us. */
-const BANNER_HEADERS = ["server", "x-powered-by", "via", "x-cloud-trace-context", "alt-svc"];
+/** Headers that only tell an attacker what runs behind us (rndr-id and x-render-origin-server come from Render). */
+const BANNER_HEADERS = ["server", "x-powered-by", "via", "x-cloud-trace-context", "alt-svc", "rndr-id", "x-render-origin-server"];
 
 /** An origin must be https (http only to this machine, for `wrangler dev`) and not the wrangler.toml placeholder. */
 function parseOrigin(value: string | undefined): URL | null {
@@ -121,7 +121,12 @@ function secure(res: Response, path: string, requestId: string): Response {
     const html = (h.get("content-type") ?? "").includes("text/html");
     h.set("Content-Security-Policy", html ? FALLBACK_HTML_CSP : API_CSP);
   }
-  if (isApiPath(path)) h.set("Cross-Origin-Resource-Policy", "same-origin");
+  if (isApiPath(path)) {
+    h.set("Cross-Origin-Resource-Policy", "same-origin");
+    // Most API answers (signed-in JSON: account, projects, reviews) come without any Cache-Control. Say no-store so
+    // a browser or proxy never keeps them on disk. An API that chose its own (the SSE no-cache) is left alone.
+    if (!h.has("cache-control")) h.set("Cache-Control", "no-store");
+  }
   h.set("x-request-id", requestId);
   return out;
 }
@@ -152,7 +157,7 @@ function wakingUp(requestId: string): Response {
 }
 
 /** Cron schedules, the same strings as wrangler.toml [triggers] crons (Cloudflare passes the matching one). */
-export const KEEP_WARM_CRON = "*/14 * * * *"; // inside Render's 15-minute idle window
+export const KEEP_WARM_CRON = "*/10 * * * *"; // every 10 minutes: 5 minutes inside Render's 15-minute idle window
 export const WEEKLY_CHECKIN_CRON = "0 9 * * MON";
 
 /**
