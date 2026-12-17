@@ -13,6 +13,9 @@
   // nodejs_compat: Next's server code needs Node APIs. global_fetch_strictly_public: OpenNext's documented setting.
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // keep_names off: wrangler's esbuild keepNames wraps functions in __name(), which breaks inline scripts
+  // (next-themes' no-flash script threw "__name is not defined"). OpenNext documents this setting.
+  "keep_names": false,
   "workers_dev": false,
   "preview_urls": false,
   "vars": {
