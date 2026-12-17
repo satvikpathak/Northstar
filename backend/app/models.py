@@ -267,7 +267,7 @@ class ModelCallLedger(SQLModel, table=True):
     real cost) and one ``run_start`` row per top-level run a user starts (the hourly run limit). No prompt,
     text or other content. The ids are plain integers without foreign keys on purpose: deleting a project or
     a run must not delete or reset the spend already incurred on the API key. Deleting an account must null
-    ``user_id`` (``services.spend_ledger.forget_user``).
+    ``user_id`` (``services.spend_ledger.unlink_user``).
     """
 
     __tablename__ = "model_call_ledger"

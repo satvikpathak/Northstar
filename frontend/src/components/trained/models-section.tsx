@@ -148,7 +148,7 @@ export function ModelsSection() {
           Models we trained
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Neural networks trained by the ProjectPilot team on public data, with their real training curves and held-out test results.
+          Neural networks trained by the Northstar team on public data, with their real training curves and held-out test results.
         </p>
       </div>
       {isLoading ? (

@@ -6,9 +6,13 @@
 # When you change an agent's prompt or tools in agents.yaml, add the old hash here (see default_hash()).
 reviewer:
   - 79616aebb94726188b5ceda0a46cd459a8fc164e8dfe539e415ec35543c40995  # main ed627a7, before find_evidence
+  - 450b8df52f7b52e4cedd22fd1b192bf21f24a180b5180ba44de16e2a839be9b6  # main 520501f, before the Northstar name
 scope:
   - 52268dde298aa59ac8cf551df963161acc81a328cbbde938f697b9944c51c7d0  # main 2d9a6aa, before classify_project
+  - de0f5f115ba95eb919608a0f8cf78a6764387f90dd2b8b55577bbeed8d6c7336  # main 520501f, before the Northstar name
 datasets:
   - 8dfc0f7946e949ebd9fd5e38f45a9dd9d6d1e8049bd54ae489e79020faa66434  # main 2d9a6aa, before classify_project
+  - ebeeaa9987dfe85592c264c69a3695dfe1c23881c6db3a6bc4af2e973fc0289e  # main 520501f, before the Northstar name
 mentor:
   - 80a364608aac9f1e0a321d5aa71c737fd4a1f23601425e6ae886b3b04de7385a  # main b8dfa6b, before "an academic project" wording
+  - 42a3f0f9dac9e57f32a643196bf93adb606ac2aa3ab0c11a33f95188be85af3b  # main 520501f, before the Northstar name

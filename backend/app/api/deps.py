@@ -6,8 +6,10 @@ from fastapi import Depends, HTTPException, status
 from sqlmodel import Session, SQLModel
 
 from app.auth import get_current_user, get_project_for_user, require_role
-from app.db import get_session
+from app.config import get_settings
+from app.db import engine, get_session
 from app.models import Project, Role, User
+from app.services.rate_limit import enforce
 
 SessionDep = Annotated[Session, Depends(get_session)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -21,6 +23,20 @@ def _project_for_request(project_id: int, session: SessionDep, user: CurrentUser
 
 # A project the current user may see (404 otherwise, so other teams' projects are never revealed).
 ProjectDep = Annotated[Project, Depends(_project_for_request)]
+
+
+def limit_ml_by_user(user: CurrentUser) -> None:
+    """Per-user budget for the endpoints that run the local models: local_model_rate_limit_user requests per
+    local_model_rate_window_s (app/config.py), then 429 with Retry-After. Counted in its own session, so the
+    endpoint's session is untouched."""
+    s = get_settings()
+    with Session(engine) as session:
+        limit, window = s.local_model_rate_limit_user, s.local_model_rate_window_s
+        enforce(session, [("ml-user", str(user.id), limit, window)])
+
+
+# Add to a route as dependencies=[MLRateLimit].
+MLRateLimit = Depends(limit_ml_by_user)
 
 
 def get_child_or_404[T: SQLModel](

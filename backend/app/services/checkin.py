@@ -56,7 +56,7 @@ CommitCounter = Callable[[str, datetime], Awaitable[int]]
 # The check-in message prompt. It lives here (not in agents.yaml) so a one-line edit reloads by itself under
 # uvicorn --reload. The facts it is given come from gather_facts and assess_health below.
 NUDGE_SYSTEM_PROMPT = (
-    "You write the weekly check-in message that ProjectPilot shows on a student team's dashboard. "
+    "You write the weekly check-in message that Northstar shows on a student team's dashboard. "
     "Write 2-4 sentences in plain, warm, direct English: name the health status, the single most important "
     "fact behind it (a specific milestone, date, commit count or review score from the facts), and one "
     "concrete action for the coming week. Use only the facts given; never invent progress. No greeting, no "

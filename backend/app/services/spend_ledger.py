@@ -51,7 +51,7 @@ from sqlmodel import Session, col, select
 from app.agents.llm import FALLBACK_MODELS
 from app.agents.pricing import FALLBACK_PRICES, PRICES, Price
 from app.config import get_settings
-from app.models import AgentRun, ModelCallLedger, utcnow
+from app.models import AgentRun, ModelCallLedger, User, utcnow
 from app.services.usage_limits import (
     LimitExceeded,
     global_budget_message,
@@ -194,6 +194,18 @@ class _locked:  # noqa: N801 - a context manager used like ``with _locked(engine
         return False
 
 
+def _live_user(conn: Any, user_id: int | None) -> int | None:
+    """The user id to record: None once the account is gone.
+
+    A run can still be streaming while its user deletes the account. Read under the ledger lock, which the
+    account deletion also takes (unlink_user), so a deletion either commits before this check (no account:
+    None) or runs its unlink after this row is committed (the unlink nulls it).
+    """
+    if user_id is None:
+        return None
+    return user_id if conn.execute(select(User.id).where(col(User.id) == user_id)).first() else None
+
+
 def reserve(
     engine: Engine,
     *,
@@ -229,7 +241,7 @@ def reserve(
             insert(ModelCallLedger).values(
                 created_at=now,
                 kind="call",
-                user_id=user_id,
+                user_id=_live_user(conn, user_id),
                 project_id=project_id,
                 run_id=run_id,
                 model=model,
@@ -273,7 +285,11 @@ def claim_run_slot(engine: Engine, *, user_id: int | None, project_id: int | Non
             return problem
         conn.execute(
             insert(ModelCallLedger).values(
-                created_at=now, kind="run_start", user_id=user_id, project_id=project_id, status="settled"
+                created_at=now,
+                kind="run_start",
+                user_id=_live_user(conn, user_id),
+                project_id=project_id,
+                status="settled",
             )
         )
         return None
@@ -337,9 +353,16 @@ def backfill_from_runs(engine: Engine) -> int:
         return len(rows)
 
 
-def forget_user(session: Session, user_id: int) -> None:
-    """Account erasure: keep the spend (non-personal accounting of the key), drop the link to the user."""
+def unlink_user(session: Session, user_id: int) -> None:
+    """Account erasure, inside the caller's transaction (DELETE /api/account commits it): keep the spend
+    (non-personal accounting of the API key) but drop the link to the user.
+
+    Takes the ledger lock first (Postgres: held until the caller commits), so a call that a still-streaming
+    run reserves at the same moment either lands before this update (and is nulled by it) or waits and then
+    finds the account gone (_live_user). On SQLite the database write lock gives the same order.
+    """
+    if session.get_bind().dialect.name == "postgresql":
+        session.exec(text("SELECT pg_advisory_xact_lock(:key)").bindparams(key=ADVISORY_LOCK_KEY))  # type: ignore[call-overload]
     session.exec(  # type: ignore[call-overload]
         update(ModelCallLedger).where(col(ModelCallLedger.user_id) == user_id).values(user_id=None)
     )
-    session.commit()

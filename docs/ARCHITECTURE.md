@@ -1,6 +1,6 @@
-# ProjectPilot - Architecture
+# Northstar - Architecture
 
-ProjectPilot is an autonomous, multi-agent mentor for student projects. It helps a team refine its project
+Northstar is an autonomous, multi-agent mentor for student projects. It helps a team refine its project
 scope, find datasets and prior work, plan milestones, and review submitted progress against a checklist that
 the faculty can customise.
 
