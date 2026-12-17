@@ -39,7 +39,8 @@ const unbounded = localFont({
 
 // Monospace face for ids, model names and numbers: Geist Mono (variable 100-900), SIL Open Font License 1.1
 // (src/fonts/OFL-GeistMono.txt), the same file and settings as the geist package's GeistMono export. NOT preloaded:
-// only signed-in pages use it, and a preload made every page (the landing included) fetch its 71 kB at high priority.
+// it is mostly used on signed-in pages (the landing has it only for the small code text on the cube's back face,
+// where a late swap is fine), and a preload made every page fetch its 71 kB at high priority during first load.
 const geistMono = localFont({
   src: "../fonts/GeistMono-Variable.woff2",
   weight: "100 900",

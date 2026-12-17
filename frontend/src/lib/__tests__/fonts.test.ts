@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 /**
  * The root layout's font declarations. A font with `preload: true` (next/font's default) is downloaded at high
  * priority on EVERY page, the landing page and the sign-in page included. Only the faces those first pages show may
- * be preloaded: the monospace face is used on signed-in pages only, so it must not be.
+ * be preloaded: the monospace face is mostly used on signed-in pages (on the landing only for the small code text on
+ * the cube's back face), so it must not be.
  */
 const layout = readFileSync(path.join(__dirname, "../../app/layout.tsx"), "utf8");
 
