@@ -207,3 +207,77 @@ def test_max_tokens_applies_to_the_run_only(billed):
     assert cli.demo_run(2.00, out=emit, max_tokens=4000) == cli.EXIT_OK
     assert "(4000 output tokens)" in out[0] or any("(4000 output tokens)" in line for line in out)
     assert get_settings().agent_max_tokens == configured
+
+
+def test_demo_run_fails_the_step_when_a_delegated_specialist_fails(billed, monkeypatch):
+    """The mentor finishes, but the Dataset Scout it delegated to was cut off (here: refused by a cap once it
+    had saved a dataset). The step must fail, not shortlist the partial result and report "done"."""
+    from app.services import spend_ledger
+    from app.services.usage_limits import LimitExceeded
+
+    original = spend_ledger.reserve
+
+    def refuse_the_scout_after_its_first_save(engine_, *, run_id=None, **kwargs):
+        with Session(engine) as db:
+            run = db.get(AgentRun, run_id) if run_id else None
+            saved = db.exec(select(func.count()).select_from(DatasetCandidate)).one()
+        if run is not None and run.agent == "datasets" and saved:
+            return None, LimitExceeded("test cap: the Dataset Scout is out of budget", 0)
+        return original(engine_, run_id=run_id, **kwargs)
+
+    monkeypatch.setattr(spend_ledger, "reserve", refuse_the_scout_after_its_first_save)
+    out, emit = _lines()
+    assert cli.demo_run(2.00, out=emit) == cli.EXIT_STEP_FAILED, "\n".join(out)
+    with Session(engine) as db:
+        scout = db.exec(select(AgentRun).where(AgentRun.agent == "datasets")).one()
+        assert scout.status == "failed"
+        assert db.exec(select(DatasetCandidate)).all()  # it did save something before it was cut off
+        assert not db.exec(select(DatasetCandidate).where(DatasetCandidate.status == "shortlisted")).all()
+        assert not db.exec(select(Milestone)).all()  # the command stopped at the failed step
+    failed = [line for line in out if line.startswith("datasets") and "failed" in line]
+    assert failed and f"run {scout.id}" in failed[0] and "test cap" in failed[0], "\n".join(out)
+
+    # Run again with budget: the cut-off Scout's partial candidates must not be shortlisted as they are; the
+    # step scouts again (saved URLs are de-duplicated) and only then shortlists.
+    monkeypatch.setattr(spend_ledger, "reserve", original)
+    out, emit = _lines()
+    assert cli.demo_run(2.00, out=emit) == cli.EXIT_OK, "\n".join(out)
+    with Session(engine) as db:
+        scouts = db.exec(select(AgentRun).where(AgentRun.agent == "datasets").order_by(AgentRun.id)).all()
+        assert [r.status for r in scouts] == ["failed", "done"]
+        assert db.exec(select(DatasetCandidate).where(DatasetCandidate.status == "shortlisted")).all()
+
+
+def test_demo_run_does_not_accept_a_draft_from_a_failed_planner_run(billed, monkeypatch):
+    """The planner saved its plan proposal, then was cut off. A later demo-run must not accept that draft
+    without a model call: it asks for a plan again and accepts the proposal of a run that finished."""
+    from app.models import Proposal
+    from app.services import spend_ledger
+    from app.services.usage_limits import LimitExceeded
+
+    original = spend_ledger.reserve
+
+    def refuse_the_planner_after_its_proposal(engine_, *, run_id=None, **kwargs):
+        with Session(engine) as db:
+            run = db.get(AgentRun, run_id) if run_id else None
+            proposed = db.exec(select(Proposal).where(Proposal.kind == "plan")).first()
+        if run is not None and run.agent == "planner" and proposed is not None:
+            return None, LimitExceeded("test cap: the planner is out of budget", 0)
+        return original(engine_, run_id=run_id, **kwargs)
+
+    monkeypatch.setattr(spend_ledger, "reserve", refuse_the_planner_after_its_proposal)
+    out, emit = _lines()
+    assert cli.demo_run(2.00, out=emit) == cli.EXIT_STEP_FAILED, "\n".join(out)
+    assert any(line.startswith("plan") and "failed" in line for line in out), "\n".join(out)
+    assert not _count(Milestone)
+
+    monkeypatch.setattr(spend_ledger, "reserve", original)
+    out, emit = _lines()
+    assert cli.demo_run(2.00, out=emit) == cli.EXIT_OK, "\n".join(out)
+    with Session(engine) as db:
+        planners = db.exec(select(AgentRun).where(AgentRun.agent == "planner").order_by(AgentRun.id)).all()
+        assert [r.status for r in planners] == ["failed", "done"]
+        accepted = db.exec(
+            select(Proposal).where(Proposal.kind == "plan", Proposal.status == "accepted")
+        ).one()
+        assert accepted.run_id == planners[-1].id

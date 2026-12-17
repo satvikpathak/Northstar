@@ -10,7 +10,7 @@ import { HealthBadge } from "@/components/health";
 import { Markdown } from "@/components/markdown";
 import { useProjectId } from "@/components/project/use-project-id";
 import { PriorChip } from "@/components/ml/prior-chip";
-import { ItemStatusChip, verdictVariant } from "@/components/reviews/review-bits";
+import { ItemStatusChip, reviewOutcome } from "@/components/reviews/review-bits";
 import type { ChecklistPrior } from "@/lib/ml";
 import { ScoreRing, scoreColor } from "@/components/score-ring";
 import { EmptyState, ErrorState } from "@/components/states";
@@ -102,6 +102,7 @@ export default function ReviewReportPage() {
   const r = review.data;
   const checklist = checklists.data?.find((c) => c.id === r.checklist_id);
   const items = [...r.items].sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9));
+  const outcome = reviewOutcome(r);
   const counts = r.items.reduce<Record<string, number>>((acc, i) => ({ ...acc, [i.status]: (acc[i.status] ?? 0) + 1 }), {});
 
   if (r.status === "running") {
@@ -136,11 +137,11 @@ export default function ReviewReportPage() {
       )}
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-6 p-5 sm:flex-row sm:items-center sm:p-6">
-          <ScoreRing value={r.overall_score} size={128} stroke={10} label="Overall" />
+          <ScoreRing value={outcome.score} size={128} stroke={10} label="Overall" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={verdictVariant(r.overall_score)} className="px-2.5 py-1 text-xs">
-                {r.verdict || "Reviewed"}
+              <Badge variant={outcome.variant} className="px-2.5 py-1 text-xs">
+                {outcome.label}
               </Badge>
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 Schedule <HealthBadge health={r.schedule_status} />
@@ -181,7 +182,7 @@ export default function ReviewReportPage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-[13px] text-muted-foreground">No strengths recorded.</p>
+              <p className="text-[13px] text-muted-foreground">{outcome.noStrengths}</p>
             )}
           </CardContent>
         </Card>
@@ -202,7 +203,7 @@ export default function ReviewReportPage() {
                 ))}
               </ol>
             ) : (
-              <p className="text-[13px] text-muted-foreground">Nothing to do. Nice work.</p>
+              <p className="text-[13px] text-muted-foreground">{outcome.noNextActions}</p>
             )}
           </CardContent>
         </Card>

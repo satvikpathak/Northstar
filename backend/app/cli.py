@@ -25,9 +25,11 @@ through the normal agent runtime and spend ledger. Guarantees:
 
 - a hard USD cap: a model call is refused once this command's ledger charges (reservations of calls in flight
   included) plus the call's worst-case reservation would pass ``--max-usd``;
-- no retries: the client has SDK retries off, and a failed step stops the command;
-- idempotent: a step whose output already exists is skipped (a waiting proposal is accepted without a model
-  call), so running it again only does what is missing;
+- no retries: the client has SDK retries off, and a failed step stops the command (a step whose delegated
+  specialist run failed counts as failed, even when the mentor itself finished);
+- idempotent: a step whose output already exists is skipped (a waiting proposal from a finished run is
+  accepted without a model call), so running it again only does what is missing; outputs of a specialist run
+  that did not finish are not reused (the datasets step scouts again, a cut-off run's draft is not accepted);
 - it refuses the scripted fake model (LLM_FAKE): the demo outputs must come from the real model;
 - it refuses a project holding outputs no agent produced (a database seeded by the old hand-typed seed), since
   skipping those steps would keep the typed rows and present them as real.
@@ -216,6 +218,21 @@ class DemoRun:
         if finished.get("status") != "done":
             reason = finished.get("error") or finished.get("status") or "no run finished"
             raise StepFailed(f"{what}: run {top} did not finish ({reason})")
+        # A delegated specialist that failed (a cap, an API error, its step limit) can leave partial outputs
+        # while the mentor itself still finishes; keeping them would present a cut-off run as the demo result.
+        # Deliberately strict: a failed child fails the step even if the mentor re-delegated successfully,
+        # because the failed run's partial rows (saved datasets, papers) stay in the database either way.
+        unfinished = [
+            d
+            for name, d in events
+            if name == "run_finished" and d.get("run_id") != top and d.get("status") != "done"
+        ]
+        if unfinished:
+            reasons = "; ".join(
+                f"run {d.get('run_id')} {d.get('status')} ({d.get('error') or 'no error recorded'})"
+                for d in unfinished
+            )
+            raise StepFailed(f"{what}: a delegated run did not finish: {reasons}")
         return started, finished
 
     def _mentor(self, message: str, what: str) -> list[int]:
@@ -223,9 +240,16 @@ class DemoRun:
         return runs
 
     def _draft(self, db: Session, kind: str) -> Proposal | None:
+        """The newest waiting proposal of this kind whose agent run finished (never a cut-off run's draft)."""
         return db.exec(
             select(Proposal)
-            .where(Proposal.project_id == self.pid, Proposal.kind == kind, Proposal.status == "draft")
+            .join(AgentRun, col(AgentRun.id) == col(Proposal.run_id))
+            .where(
+                Proposal.project_id == self.pid,
+                Proposal.kind == kind,
+                Proposal.status == "draft",
+                AgentRun.status == "done",
+            )
             .order_by(col(Proposal.id).desc())
         ).first()
 
@@ -259,8 +283,14 @@ class DemoRun:
             listed = db.exec(select(DatasetCandidate).where(DatasetCandidate.project_id == self.pid)).all()
         if any(d.status == "shortlisted" for d in listed):
             return StepResult("datasets", "skipped", "a dataset is already shortlisted")
+        with Session(engine) as db:
+            scouted = db.exec(
+                select(AgentRun.id).where(
+                    AgentRun.project_id == self.pid, AgentRun.agent == "datasets", AgentRun.status == "done"
+                )
+            ).first()
         runs: list[int] = []
-        if not listed:
+        if not listed or scouted is None:  # a cut-off Scout's partial list is not the demo's result
             runs = self._mentor(DATASETS_ASK, "datasets")
         ranked = self._ok(self._call("get", "/datasets"), "datasets").json()
         if not ranked:
