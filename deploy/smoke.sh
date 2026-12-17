@@ -5,7 +5,7 @@
 #
 #   EDGE_SECRET=... deploy/smoke.sh <public-url> <api-origin-url> [expected-api-commit]
 #     public-url          https://northstar-edge.<account>.workers.dev (or the custom domain)
-#     api-origin-url      https://northstar-api.onrender.com
+#     api-origin-url      https://northstar-api-62wr.onrender.com
 #     expected-api-commit optional: the git commit Render should be serving (/api/health "revision", 12 chars)
 #   WEB_WORKERS_DEV_URL=https://northstar-web.<account>.workers.dev (optional) checks that it serves nothing.
 #   SMOKE_SCOPE=web skips every check that needs the API (deploy.yml gates on this part: Render deploys the API only

@@ -9,7 +9,7 @@
 # after 30 days).
 services:
   - type: web
-    name: northstar-api            # URL: https://northstar-api.onrender.com
+    name: northstar-api            # URL: https://northstar-api-62wr.onrender.com
     runtime: docker
     plan: free
     region: singapore          # same region as the Neon database (aws-ap-southeast-1): several queries per request
