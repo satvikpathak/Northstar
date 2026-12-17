@@ -2,7 +2,7 @@
 
 Every public request passes through this Worker:
 
-- `/api` and `/api/*` go to the API on Render (`API_ORIGIN`, https://northstar-api.onrender.com). Everything else goes
+- `/api` and `/api/*` go to the API on Render (`API_ORIGIN`, https://northstar-api-62wr.onrender.com). Everything else goes
   to the Next.js Worker `northstar-web` through the `WEB` service binding (it has no public URL). One origin for the
   browser, so no CORS.
 - It adds the `x-pp-edge-secret` header the API and the web Worker require, so the public onrender.com URL refuses
@@ -46,7 +46,7 @@ For local testing use `npx wrangler dev --local-protocol https`, otherwise every
 
 | Name | Kind | Value |
 |---|---|---|
-| `API_ORIGIN` | var | `https://northstar-api.onrender.com` (in `wrangler.toml`) |
+| `API_ORIGIN` | var | `https://northstar-api-62wr.onrender.com` (in `wrangler.toml`) |
 | `WEB` | service binding | the `northstar-web` Worker |
 | `WEB_ORIGIN` | var, local only | a web app URL when there is no `WEB` binding (`wrangler dev`) |
 | `WEEKLY_CHECKIN` | var | `off` (default) or `on` |

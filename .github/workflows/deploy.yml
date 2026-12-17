@@ -10,7 +10,7 @@
 # Repository variables (Settings -> Secrets and variables -> Actions -> Variables; none is secret):
 #   DEPLOY_ENABLED   "true" to deploy
 #   PUBLIC_URL       https://northstar-edge.<account>.workers.dev (no trailing slash)
-#   API_ORIGIN_URL   https://northstar-api.onrender.com
+#   API_ORIGIN_URL   https://northstar-api-62wr.onrender.com
 # Repository secrets (Settings -> Secrets and variables -> Actions -> Secrets):
 #   CLOUDFLARE_API_TOKEN   template "Edit Cloudflare Workers", scoped to this account only (docs/DEPLOYMENT.md)
 #   CLOUDFLARE_ACCOUNT_ID
