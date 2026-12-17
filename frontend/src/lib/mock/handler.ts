@@ -278,6 +278,29 @@ route("DELETE", "/projects/:id", (m) => {
   if (p.owner_id !== user.id && user.role !== "admin") fail(403, "Only the project owner or an admin can delete it");
   db.projects = db.projects.filter((x) => x.id !== p.id);
 });
+route("POST", "/projects/:id/duplicate", (m) => {
+  const src = getProject(Number(m[1]));
+  const user = currentUser();
+  const suffix = " (copy)";
+  const copy: Project = {
+    ...clone(src),
+    id: nextId(),
+    owner_id: user.id,
+    title: src.title.slice(0, 200 - suffix.length).trimEnd() + suffix,
+    health: "unknown",
+    last_checkin_at: null,
+    created_at: now(),
+    updated_at: now(),
+  };
+  db.projects.push(copy);
+  const scopes = db.scopes.filter((v) => v.project_id === src.id);
+  const scope = scopes.sort((a, b) => Number(b.accepted) - Number(a.accepted) || b.version - a.version)[0];
+  if (scope) db.scopes.push({ ...clone(scope), id: nextId(), project_id: copy.id, version: 1 });
+  for (const ms of db.milestones.filter((x) => x.project_id === src.id)) db.milestones.push({ ...clone(ms), id: nextId(), project_id: copy.id });
+  for (const ds of db.datasets.filter((x) => x.project_id === src.id)) db.datasets.push({ ...clone(ds), id: nextId(), project_id: copy.id });
+  for (const pp of db.papers.filter((x) => x.project_id === src.id)) db.papers.push({ ...clone(pp), id: nextId(), project_id: copy.id });
+  return copy;
+});
 /* ---------- your account: export and deletion (GET/DELETE /api/account) ---------- */
 route("GET", "/account/export", () => {
   const user = currentUser();

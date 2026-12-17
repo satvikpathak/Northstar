@@ -368,3 +368,128 @@ def test_delete_project_erases_every_row_and_upload(
     assert session.get(AgentRun, other_run.id) is not None
     (kept,) = session.exec(select(ChatMessage).where(ChatMessage.project_id == other.id)).all()
     assert kept.content == "kept" and kept.run_id is None
+
+
+# ---------------------------------------------------------------- duplicate
+
+
+def test_duplicate_copies_plan_and_research_but_nothing_private(
+    client, session, student, other_student, add_member, project
+):
+    from datetime import UTC, datetime
+
+    from app.models import ChatMessage, DatasetCandidate, Paper, Proposal
+
+    add_member(project, other_student)
+    project.github_url = "https://github.com/team-x/crops"
+    project.course = "CS499"
+    project.domain = "cv"
+    project.team_size = 3
+    project.weekly_hours = 6
+    project.status = "planned"
+    project.health = "at_risk"
+    project.last_checkin_at = datetime(2026, 2, 1, tzinfo=UTC)
+    session.add(project)
+    run = AgentRun(project_id=project.id, agent="mentor")
+    milestone = _milestone(
+        project.id, "M1", status="done", deliverables=["report"], depends_on=[], checklist_item_ids=["c1"]
+    )
+    session.add_all([run, milestone])
+    session.commit()
+    sub = Submission(project_id=project.id, kind="text", text="draft", milestone_id=milestone.id)
+    session.add(sub)
+    session.commit()
+    session.add_all(
+        [
+            ScopeVersion(
+                project_id=project.id, version=1, problem_statement="v1", accepted=True, objectives=["a"]
+            ),
+            ScopeVersion(project_id=project.id, version=2, problem_statement="v2 draft", accepted=False),
+            _milestone(project.id, "M2", due=(2026, 3, 1), depends_on=["M1"]),
+            DatasetCandidate(
+                project_id=project.id,
+                source="kaggle",
+                name="PlantVillage",
+                url="https://example.org/pv",
+                fit_score=80,
+            ),
+            Paper(project_id=project.id, title="Leaf CNN", url="https://example.org/p", year=2020),
+            Review(project_id=project.id, submission_id=sub.id, checklist_id=1, run_id=run.id),
+            Proposal(project_id=project.id, kind="scope", title="Draft"),
+            ChatMessage(project_id=project.id, role="user", content="private"),
+            Nudge(project_id=project.id, title="n"),
+            AgentStep(run_id=run.id, idx=0, type="text"),
+        ]
+    )
+    session.commit()
+
+    res = client.post(f"/api/projects/{project.id}/duplicate", headers=student.headers)
+    assert res.status_code == 201, res.text
+    body = res.json()
+    new_id = body["id"]
+    assert new_id != project.id
+    assert body["owner_id"] == student.id
+    assert body["title"] == "Crop Disease Detection (copy)"
+    for field in (
+        "idea",
+        "course",
+        "domain",
+        "team_size",
+        "weekly_hours",
+        "github_url",
+        "checklist_id",
+        "status",
+    ):
+        assert body[field] == getattr(project, field), field
+    assert body["start_date"] == "2026-01-05" and body["deadline"] == "2026-05-01"
+    assert body["health"] == "unknown"
+    assert body["last_checkin_at"] is None
+
+    detail = client.get(f"/api/projects/{new_id}", headers=student.headers).json()
+    assert detail["scope"]["problem_statement"] == "v1"  # the current (accepted) scope only
+    assert detail["scope"]["version"] == 1 and detail["scope"]["accepted"] is True
+    assert detail["scope"]["objectives"] == ["a"]
+    assert [(m["key"], m["status"]) for m in detail["milestones"]] == [("M1", "done"), ("M2", "todo")]
+    assert detail["milestones"][0]["deliverables"] == ["report"]
+    assert detail["milestones"][1]["depends_on"] == ["M1"]
+    assert [d["name"] for d in detail["datasets"]] == ["PlantVillage"]
+    assert [p["title"] for p in detail["papers"]] == ["Leaf CNN"]
+    assert detail["members"] == []
+    assert detail["nudges"] == [] and detail["pending_proposals"] == [] and detail["latest_review"] is None
+
+    session.expire_all()
+    assert len(session.exec(select(ScopeVersion).where(ScopeVersion.project_id == new_id)).all()) == 1
+    for model in (Review, Submission, Proposal, ChatMessage, Nudge, ProjectMember, AgentRun):
+        assert session.exec(select(model).where(model.project_id == new_id)).all() == [], model.__name__
+    # The original keeps everything.
+    assert len(session.exec(select(ScopeVersion).where(ScopeVersion.project_id == project.id)).all()) == 2
+    assert len(session.exec(select(Milestone).where(Milestone.project_id == project.id)).all()) == 2
+    assert session.get(Project, project.id).title == "Crop Disease Detection"
+    # The member of the original does not see the copy.
+    assert client.get(f"/api/projects/{new_id}", headers=other_student.headers).status_code == 404
+
+
+def test_duplicate_title_is_truncated_to_fit(client, student, make_project):
+    original = make_project(student, "x" * 200)
+    res = client.post(f"/api/projects/{original.id}/duplicate", headers=student.headers)
+    assert res.status_code == 201, res.text
+    title = res.json()["title"]
+    assert len(title) == 200
+    assert title == "x" * 193 + " (copy)"
+
+
+def test_duplicate_access_control(client, student, other_student, faculty, add_member, project):
+    url = f"/api/projects/{project.id}/duplicate"
+    assert client.post(url).status_code == 401
+    assert client.post(url, headers=other_student.headers).status_code == 404  # cannot see it
+    # A member may duplicate; the copy is theirs.
+    add_member(project, other_student)
+    res = client.post(url, headers=other_student.headers)
+    assert res.status_code == 201
+    assert res.json()["owner_id"] == other_student.id
+    # Faculty see every project and own their copy of a student's project.
+    res = client.post(url, headers=faculty.headers)
+    assert res.status_code == 201
+    copy_id = res.json()["id"]
+    assert res.json()["owner_id"] == faculty.id
+    assert client.get(f"/api/projects/{copy_id}", headers=student.headers).status_code == 404

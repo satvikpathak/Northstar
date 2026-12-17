@@ -285,6 +285,8 @@ export const api = {
     get: (id: number | string) => request<ProjectDetail>("GET", p(id)),
     update: (id: number | string, patch: Partial<ProjectInput>) => request<Project>("PATCH", p(id), { body: patch }),
     remove: (id: number | string) => request<void>("DELETE", p(id)),
+    /** A copy you own: fields, current scope, milestones, datasets and papers (not members, chat, runs or reviews). */
+    duplicate: (id: number | string) => request<Project>("POST", `${p(id)}/duplicate`),
     addMember: (id: number | string, email: string) => request<unknown>("POST", `${p(id)}/members`, { body: { email } }),
   },
   scope: {
