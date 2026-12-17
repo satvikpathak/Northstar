@@ -262,7 +262,9 @@ def main() -> None:
             groups = [ls[0] if len(ls) else "none" for ls in te["labels"]]
         pca_plot(x, groups, plots, title)
     if args.compare:
-        entries = [("Neural MLP head (ours)", metrics)]
+        wide = bool(json.loads((args.run_dir / "config.json").read_text()).get("tfidf_dir"))
+        ours = "Wide & deep network (ours)" if wide else "Neural MLP head (ours)"
+        entries = [(ours, metrics)]
         for item in args.compare:
             name, path = item.split("=", 1)
             entries.append((name, json.loads((Path(path) / "metrics_test.json").read_text())))

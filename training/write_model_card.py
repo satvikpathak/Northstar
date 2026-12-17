@@ -1,5 +1,6 @@
 """Write MODEL_CARD.md for a run. Every number comes from the run's own files (config.json, metrics_test.json,
-data_manifest.json, comparison.json, head.json), so the card cannot drift from what was measured.
+data_manifest.json, comparison.json, comparison_ci.json, head.json), so the card cannot drift from what was
+measured.
 
 Example:
     python training/write_model_card.py --run-dir training/runs/research_area/<ts> --kind research_area
@@ -70,13 +71,33 @@ def main() -> None:
     lines += [
         f"- Input encoder (frozen, not trained by us): `{cfg['embedding_model']}` (MIT licence), "
         f"{cfg['embedding_dim']}-d L2-normalised sentence embeddings via fastembed ONNX.",
-        f"- Trained head (ours): MLP {cfg['embedding_dim']} -> "
+        f"- Deep part (ours): MLP {cfg['embedding_dim']} -> "
         + " -> ".join(str(h) for h in cfg["hidden_sizes"])
-        + f" -> {cfg['num_labels']} (Linear, LayerNorm, GELU, dropout {cfg['dropout']}), "
-        f"{cfg['num_parameters']:,} parameters (`training/model.py`).",
-        f"- Loss: {cfg['loss']} (pos_weight = sqrt(neg/pos), range {cfg['pos_weight_range']}). "
-        f"Optimiser: AdamW, lr {cfg['learning_rate']}, weight decay {cfg['weight_decay']}, batch "
-        f"{cfg['batch_size']}, {cfg['schedule']}, early stopping (patience {cfg['patience']}) on "
+        + f" -> {cfg['num_labels']} (Linear, LayerNorm, GELU, dropout {cfg['dropout']}) "
+        "(`training/model.py`).",
+    ]
+    if "wide" in head:
+        st = head["wide"]["settings"]
+        lines += [
+            f"- Wide part (ours): one linear layer on the TF-IDF vector of the same text (word 1-2 grams, "
+            f"{head['wide']['vocabulary_size']:,} terms, vocabulary and IDF fitted on the training split "
+            f"only, sublinear tf, l2 norm, min_df {st['min_df']}; `training/tfidf_features.py`). "
+            "Its logits are added to the MLP's and both parts are trained together (`WideDeepClassifier`). "
+            f"Word weights use SparseAdam, lr {cfg['wide_learning_rate']}.",
+            f"- Served copy: the word weights are stored as int8 with one scale per term (largest rounding "
+            f"error {head['wide']['int8_max_abs_error']:.2g}); see `export_check.json` for the served "
+            "model's test scores.",
+        ]
+    lines += [
+        f"- {cfg['num_parameters']:,} trained parameters in total.",
+        f"- Loss: {cfg['loss']}"
+        + (
+            f" (pos_weight = sqrt(neg/pos), range {cfg['pos_weight_range']}). "
+            if cfg["pos_weight_range"]
+            else " (no class weighting). "
+        )
+        + f"Optimiser: {cfg['optimiser']}, lr {cfg['learning_rate']}, weight decay {cfg['weight_decay']}, "
+        f"batch {cfg['batch_size']}, {cfg['schedule']}, early stopping (patience {cfg['patience']}) on "
         "validation micro-F1.",
         f"- Best epoch {m['best_epoch']} of {m['epochs_run']} run; training wall time "
         f"{m['train_wall_seconds'] / 60:.1f} min on {hw.get('cpu_model', hw['machine'])} "
@@ -124,17 +145,36 @@ def main() -> None:
                     f"Note: the baseline '{row['model']}' scores higher than our model on {n} "
                     f"({row[k]:.4f} vs {ours[k]:.4f}).",
                 ]
+    ci_path = run / "comparison_ci.json"
+    if ci_path.exists():
+        ci = json.loads(ci_path.read_text())
+        lines += [
+            "",
+            f"Paired bootstrap over the test samples ({ci['draws']} draws): our model minus each baseline, "
+            "with the 95% confidence interval (`comparison_ci.json`, `training/compare.py`).",
+            "",
+            "| baseline | micro-F1 | macro-F1 | precision@1 | precision@3 |",
+            "|---|---|---|---|---|",
+        ]
+        for b in ci["baselines"]:
+            cells = []
+            for k in ("micro_f1", "macro_f1", "precision_at_1", "precision_at_3"):
+                d = b["difference"][k]
+                cells.append(f"{d['ours_minus_baseline']:+.4f} [{d['ci95'][0]:+.4f}, {d['ci95'][1]:+.4f}]")
+            lines.append(f"| {b['name']} | " + " | ".join(cells) + " |")
     if args.sweep:
         sweep = json.loads(args.sweep.read_text())
         lines += ["", f"Hyperparameters were chosen by a small sweep ({sweep['selection']}):", ""]
         lines += [
-            "| run | hidden | dropout | weight decay | lr | pos_weight cap | val micro-F1 |",
-            "|---|---|---|---|---|---|---|",
+            "| run | word features | hidden | dropout | weight decay | lr | word lr | pos_weight cap | "
+            "val micro-F1 | val P@1 |",
+            "|---|---|---|---|---|---|---|---|---|---|",
         ]
         for r in sweep["runs"]:
             lines.append(
-                f"| `{r['run']}` | {r['hidden_sizes']} | {r['dropout']} | {r['weight_decay']} | "
-                f"{r['learning_rate']} | {r['pos_weight_cap']} | {r['val_micro_f1']:.4f} |"
+                f"| `{r['run']}` | {r.get('words', 'no')} | {r['hidden_sizes']} | {r['dropout']} | "
+                f"{r['weight_decay']} | {r['learning_rate']} | {r.get('wide_learning_rate') or '-'} | "
+                f"{r['pos_weight_cap']} | {r['val_micro_f1']:.4f} | {r['val_precision_at_1']:.4f} |"
             )
     lines += [
         "",
@@ -148,14 +188,17 @@ def main() -> None:
         "",
     ]
     lines += [f"- {x}" for x in t["limits"]]
-    lines += ["", "## Weights", ""]
+    lines += ["", "## Weights", "", f"Served files (`{args.artifacts.as_posix()}`):", ""]
+    for name, w in head.get("artifact_files", {}).items():
+        lines.append(f"- `{name}`: {w['bytes']:,} bytes, sha256 `{w['sha256']}`")
+    lines += ["", "Full-precision files in the run folder (not committed):", ""]
     for name, w in head["weights"].items():
         lines.append(f"- `{name}`: {w['bytes']:,} bytes, sha256 `{w['sha256']}`")
     lines += [
         "",
         "## Licence",
         "",
-        "Our trained head weights are part of this repository and follow its terms. The input encoder "
+        "Our trained weights are part of this repository and follow its terms. The input encoder "
         "BAAI/bge-small-en-v1.5 is MIT-licensed. Training data licences are listed above.",
         "",
     ]

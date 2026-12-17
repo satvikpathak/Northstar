@@ -30,6 +30,8 @@ class TrainConfig:
     seed: int = 13
     threads: int = 32  # CPU threads for PyTorch
     primary_column: str = "primary"  # column with each sample's primary label ("" if none)
+    tfidf_dir: str = ""  # TF-IDF features from tfidf_features.py -> wide & deep model; "" = MLP only
+    wide_learning_rate: float = 0.002  # peak learning rate of the wide (TF-IDF) weights
 
     @classmethod
     def load(cls, path: Path, overrides: list[str] | None = None) -> TrainConfig:

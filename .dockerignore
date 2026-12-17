@@ -6,5 +6,12 @@
 !training/artifacts/*/head.json
 !training/artifacts/*/model.safetensors
 !training/artifacts/*/summary.json
+# wide & deep models: int8 word weights + scales, TF-IDF settings and idf, hashed vocabulary
+!training/artifacts/*/wide_int8.npy
+!training/artifacts/*/wide_scale.npy
+!training/artifacts/*/idf.npy
+!training/artifacts/*/settings.json
+!training/artifacts/*/vocabulary_hash.npy
+!training/artifacts/*/vocabulary_ids.npy
 **/__pycache__/
 **/*.pyc

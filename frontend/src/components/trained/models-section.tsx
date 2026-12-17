@@ -66,8 +66,13 @@ function ModelCard({ s }: { s: TrainedSummary }) {
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           {s.rows.train.toLocaleString()} training / {s.rows.val.toLocaleString()} validation / {s.rows.test.toLocaleString()} test
-          examples, {s.num_labels} labels. Data: {s.data_source} ({s.data_licence.split(" (")[0]}). MLP head{" "}
-          {[384, ...s.architecture.hidden_sizes, s.num_labels].join(" → ")} on {s.architecture.encoder} embeddings,{" "}
+          examples, {s.num_labels} labels. Data: {s.data_source} ({s.data_licence.split(" (")[0]}).{" "}
+          {s.architecture.word_features ? "Wide & deep network: MLP" : "MLP head"}{" "}
+          {[384, ...s.architecture.hidden_sizes, s.num_labels].join(" → ")} on {s.architecture.encoder} embeddings
+          {s.architecture.word_features
+            ? ` plus a linear layer on ${s.architecture.word_features.toLocaleString()} TF-IDF word features, trained together`
+            : ""}
+          ,{" "}
           {s.architecture.num_parameters.toLocaleString()} parameters, trained in {(s.train_wall_seconds / 60).toFixed(1)} min on CPU (
           {s.hardware}).
         </p>
@@ -115,10 +120,17 @@ function ModelCard({ s }: { s: TrainedSummary }) {
             </div>
           ))}
         </div>
+        {/* break-all: the run-file paths have no spaces and would push a phone screen sideways */}
         <p className="text-xs text-muted-foreground">
           Calibration error (ECE) {fmt(s.test.ece_raw, 4)} raw, {fmt(s.test.ece_temperature_scaled, 4)} after temperature scaling.
-          Every number here is read from the committed run files: <code>{s.run_dir}</code>; model card <code>{s.model_card}</code>;
-          notebook <code>{s.notebook}</code>.
+          Every number here is read from the committed run files: <code className="break-all">{s.run_dir}</code>; model
+          card <code className="break-all">{s.model_card}</code>
+          {s.notebook ? (
+            <>
+              ; notebook <code className="break-all">{s.notebook}</code>
+            </>
+          ) : null}
+          .
         </p>
       </CardContent>
     </Card>
