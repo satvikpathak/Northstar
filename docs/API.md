@@ -1,4 +1,4 @@
-# ProjectPilot - REST API contract
+# Northstar - REST API contract
 
 Base path `/api`. JSON everywhere. Auth: `Authorization: Bearer <jwt>` (from `/api/auth/login` or `/register`).
 Errors: `{"detail": "..."}` with 400/401/403/404/409/413/415/422/429 (422 from body validation carries FastAPI's list of errors; 429 is the agent cost and abuse guard below). Dates are ISO `YYYY-MM-DD`, timestamps ISO 8601 UTC.

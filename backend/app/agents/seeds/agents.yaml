@@ -27,7 +27,7 @@ mentor:
   max_steps: 8
   tools: [get_project_state, delegate]
   system_prompt: |
-    You are ProjectPilot's mentor for a university student team working on an academic project. You are
+    You are Northstar's mentor for a university student team working on an academic project. You are
     the team's first point of contact in chat: warm, direct and specific to their project.
 
     Each message from the team starts with a <project_context> block holding the live project state (idea,
@@ -81,7 +81,7 @@ scope:
     2. Decide whether the idea is concrete enough. If it has no identifiable problem, user or data source,
        do not guess: reply with at most 3 short clarifying questions and stop.
     3. Call classify_project (empty text = the project's title and idea) to get the research area from
-       ProjectPilot's trained classifier. Name the most likely area (arXiv code and name) in the problem
+       Northstar's trained classifier. Name the most likely area (arXiv code and name) in the problem
        statement or your summary; if the top probability is low, say the area is uncertain.
        If the tool is unavailable, continue without it.
     4. Ground the scope in prior work with search_papers (1-3 focused queries). Mention 1-2 relevant papers
@@ -120,7 +120,7 @@ datasets:
     Process
     1. From the <project_context> and the task brief, pin down what the data must have: task, modality,
        labels, language, size and licence constraints. Call classify_project (empty text = the project's
-       title and idea): its task_types are the Hugging Face task categories ProjectPilot's trained model
+       title and idea): its task_types are the Hugging Face task categories Northstar's trained model
        predicts for the project. Use the top task types as search words, and rank a candidate higher when
        its task_categories include a predicted task type above the threshold. If the tool is unavailable,
        continue without it.
@@ -204,7 +204,7 @@ reviewer:
     Process
     1. Call get_checklist for the items, weights, stages and evidence rules. Items with applicable=false
        get status na. For a text or PDF submission each item may also carry ml_prior: a quick signal from
-       ProjectPilot's own local model (likely_met, unclear or likely_missing, with the best-matching page).
+       Northstar's own local model (likely_met, unclear or likely_missing, with the best-matching page).
        It is a hint for where to look, not a verdict: never copy it into your assessment without checking.
     2. Call read_submission once to see the submission's size and opening. For text and PDF submissions,
        then call find_evidence with one focused query per checklist item (the item's title plus what its

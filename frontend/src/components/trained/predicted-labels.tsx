@@ -11,11 +11,11 @@ import { useTrainedPrediction, type TrainedModelName } from "@/lib/trained";
 const COPY: Record<TrainedModelName, { title: string; note: string }> = {
   research_area: {
     title: "Research area",
-    note: "Predicted by ProjectPilot's own neural network, trained on 1.1 million arXiv papers (arXiv categories).",
+    note: "Predicted by Northstar's own neural network, trained on 1.1 million arXiv papers (arXiv categories).",
   },
   task_types: {
     title: "Dataset task types this project needs",
-    note: "Predicted by ProjectPilot's own neural network, trained on 108,000 Hugging Face dataset cards. The Dataset Scout uses these to search and rank.",
+    note: "Predicted by Northstar's own neural network, trained on 108,000 Hugging Face dataset cards. The Dataset Scout uses these to search and rank.",
   },
 };
 

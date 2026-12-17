@@ -31,7 +31,7 @@ def test_dot_segments_and_invalid_owners_are_refused(url):
 @pytest.mark.parametrize(
     ("url", "expected"),
     [
-        ("https://github.com/satvikpathak/ProjectPilot", ("satvikpathak", "ProjectPilot")),
+        ("https://github.com/satvikpathak/Northstar", ("satvikpathak", "Northstar")),
         ("https://github.com/a-b/c.d_e.git", ("a-b", "c.d_e")),
         ("github.com/owner/repo/tree/main", ("owner", "repo")),
         ("https://github.com/owner/.dotfiles", ("owner", ".dotfiles")),

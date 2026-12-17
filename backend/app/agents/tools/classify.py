@@ -20,7 +20,7 @@ def project_text(title: str | None, idea: str | None) -> str:
 
 @tool(
     "classify_project",
-    "Classify the project with ProjectPilot's own trained neural networks. Returns (1) the most likely "
+    "Classify the project with Northstar's own trained neural networks. Returns (1) the most likely "
     "research areas as arXiv categories and (2) the Hugging Face dataset task types the project needs "
     "(e.g. image-classification), each with a calibrated probability and whether it passes the model's "
     "decision threshold. Use the task types as search terms and filters when looking for datasets.",
