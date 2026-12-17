@@ -152,3 +152,17 @@ def test_ledger_reservation_uses_the_boosted_caps(boost, tmp_path, monkeypatch):
         _spent(s, INSIDE.replace(day=17) - timedelta(hours=1), 6.0)
     entry, problem = spend_ledger.reserve(engine, model="m", amount=1.0, project_id=None, user_id=None)
     assert entry is None and problem is not None
+
+
+def test_blank_boost_env_vars_mean_unset_and_iso_times_parse(monkeypatch):
+    from app.config import Settings
+
+    monkeypatch.setenv("LIMIT_BOOST_START", "2026-12-18T00:00:00Z")
+    monkeypatch.setenv("LIMIT_BOOST_END", "")
+    monkeypatch.setenv("BOOST_MAX_DAILY_COST_USD_GLOBAL", "  ")
+    monkeypatch.setenv("BOOST_MAX_RUNS_PER_HOUR_PER_USER", "60")
+    s = Settings()
+    assert s.limit_boost_start == START
+    assert s.limit_boost_end is None
+    assert s.boost_max_daily_cost_usd_global is None
+    assert s.boost_max_runs_per_hour_per_user == 60

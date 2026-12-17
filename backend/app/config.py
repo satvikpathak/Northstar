@@ -24,7 +24,7 @@ from datetime import datetime
 from functools import lru_cache
 from urllib.parse import parse_qs, urlparse
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -68,6 +68,21 @@ class Settings(BaseSettings):
     boost_max_daily_cost_usd_per_project: float | None = None
     boost_max_runs_per_hour_per_user: int | None = None
     boost_agent_run_rate_limit_ip: int | None = None
+
+    @field_validator(
+        "limit_boost_start",
+        "limit_boost_end",
+        "boost_max_daily_cost_usd_global",
+        "boost_max_daily_cost_usd_per_project",
+        "boost_max_runs_per_hour_per_user",
+        "boost_agent_run_rate_limit_ip",
+        mode="before",
+    )
+    @classmethod
+    def _blank_boost_is_unset(cls, value: object) -> object:
+        """An empty env var (a key left blank on the host) means "not set", not a parse error at startup."""
+        return None if isinstance(value, str) and not value.strip() else value
+
     # Output cap of every agent model call. The spend ledger reserves each call's worst case before sending it
     # (this many output tokens on the call and on a possible refusal fallback attempt:
     # 16,000 x ($20 + $25)/M = $0.72 on Opus 5.5, before input), so a larger value leaves less of the daily
