@@ -124,6 +124,9 @@ def limit_agent_runs_by_ip(request: Request) -> None:
     if request.method != "POST" or getattr(request.scope.get("route"), "path", "") not in AGENT_RUN_ROUTES:
         return
     from app.db import engine
+    from app.services.limit_boost import effective_limit
 
     with Session(engine) as session:
-        enforce(session, [("agent-run-ip", client_ip(request), get_settings().agent_run_rate_limit_ip, HOUR)])
+        enforce(
+            session, [("agent-run-ip", client_ip(request), effective_limit("agent_run_rate_limit_ip"), HOUR)]
+        )

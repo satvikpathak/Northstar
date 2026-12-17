@@ -50,8 +50,8 @@ from sqlmodel import Session, col, select
 
 from app.agents.llm import FALLBACK_MODELS
 from app.agents.pricing import FALLBACK_PRICES, PRICES, Price
-from app.config import get_settings
 from app.models import AgentRun, ModelCallLedger, User, utcnow
+from app.services.limit_boost import effective_limit
 from app.services.usage_limits import (
     LimitExceeded,
     global_budget_message,
@@ -216,11 +216,10 @@ def reserve(
     run_id: int | None = None,
 ) -> tuple[int | None, LimitExceeded | None]:
     """Reserve ``amount`` for one call: ``(entry_id, None)``, or ``(None, problem)`` if a cap would pass."""
-    settings = get_settings()
     with _locked(engine) as conn:
         now = clock()  # after the lock: a call that waited across midnight counts on the new day
         start = start_of_utc_day(now)
-        global_cap = settings.max_daily_cost_usd_global
+        global_cap = effective_limit("max_daily_cost_usd_global", now)
         if global_cap > 0:
             spent = spent_since(conn, start)
             if spent + amount > global_cap:
@@ -231,7 +230,7 @@ def reserve(
                     global_cap,
                 )
                 return None, LimitExceeded(global_budget_message(), until_utc_midnight(now))
-        project_cap = settings.max_daily_cost_usd_per_project
+        project_cap = effective_limit("max_daily_cost_usd_per_project", now)
         if project_id is not None and project_cap > 0:
             spent = spent_since(conn, start, project_id)
             if spent + amount > project_cap:
