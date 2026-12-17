@@ -12,7 +12,7 @@ import { homeFor, useAuth } from "@/lib/auth";
 import type { ParticleEngine } from "@/features/particles/engine";
 import type Lenis from "lenis";
 import { INTRO_END, bgProgress, uiProgress } from "@/features/particles/timeline";
-import { canHoldForIntro, introStillWanted } from "@/features/particles/intro-gate";
+import { INTRO_HOLD_MAX_MS, canHoldForIntro, introStillWanted } from "@/features/particles/intro-gate";
 import styles from "./landing.module.css";
 
 export interface HeroNavItem {
@@ -120,6 +120,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
     let docked = false;
     let scrollLocked = false;
     let fadeMarked = false;
+    let holdTimer: number | undefined;
     const html = document.documentElement;
     // The spacer under the hero collapses when the wordmark docks, so the first section rises into view behind the
     // ribbons. Scroll anchoring would cancel that rise by scrolling along with it.
@@ -260,6 +261,13 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         root.dataset.mode = "hold";
         setNavInert(true);
         setVar("--ui", "0");
+        // The budget is enforced on its own clock: if the font or the engine never arrive, reveal the page anyway.
+        holdTimer = window.setTimeout(() => {
+          if (cancelled || root.dataset.mode !== "hold") return;
+          root.dataset.mode = "static";
+          showFinal();
+          onScroll();
+        }, INTRO_HOLD_MAX_MS);
       }
       (async () => {
         // Load only the display face: the generated "Fallback" faces point at local() fonts that may not exist
@@ -288,6 +296,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         if (cancelled) return;
         // Play the intro only if the curtain was held and the engine arrived within the hold budget; else start settled.
         const intro = held && introStillWanted(heldAt, performance.now());
+        window.clearTimeout(holdTimer);
         root.dataset.mode = "engine";
         if (intro) {
           setNavInert(true);
@@ -341,6 +350,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(holdTimer);
       engine?.destroy();
       engine = null;
       inkRef.current = null;
