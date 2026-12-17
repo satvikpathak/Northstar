@@ -219,6 +219,8 @@ class DemoRun:
             raise StepFailed(f"{what}: run {top} did not finish ({reason})")
         # A delegated specialist that failed (a cap, an API error, its step limit) can leave partial outputs
         # while the mentor itself still finishes; keeping them would present a cut-off run as the demo result.
+        # Deliberately strict: a failed child fails the step even if the mentor re-delegated successfully,
+        # because the failed run's partial rows (saved datasets, papers) stay in the database either way.
         unfinished = [
             d
             for name, d in events
