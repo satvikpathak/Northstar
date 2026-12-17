@@ -40,8 +40,8 @@ services:
       - { key: DB_POOL_SIZE, value: "5" }
       - { key: DB_MAX_OVERFLOW, value: "10" }
       # Spend guards for the one Claude API key (MAX_DAILY_COST_USD_GLOBAL caps all projects together).
-      - { key: MAX_DAILY_COST_USD_GLOBAL, value: "3.0" }
-      - { key: MAX_DAILY_COST_USD_PER_PROJECT, value: "1.0" }
+      - { key: MAX_DAILY_COST_USD_GLOBAL, value: "5.0" }
+      - { key: MAX_DAILY_COST_USD_PER_PROJECT, value: "2.5" }
       - { key: MAX_RUNS_PER_HOUR_PER_USER, value: "10" }
       - { key: AGENT_RUN_RATE_LIMIT_IP, value: "10" }
       # Secrets: Render asks for each value once, when the Blueprint is created (sync: false). Never commit them.
