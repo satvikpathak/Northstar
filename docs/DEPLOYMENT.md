@@ -138,15 +138,15 @@ A refused start fails the Render deploy, and the previous version keeps serving.
    `render.yaml` and proposes the service `northstar-api` (free, Singapore). Paste the six secret values it asks for
    (`DATABASE_URL`, `JWT_SECRET`, `EDGE_SECRET`, `CRON_SECRET`, `ANTHROPIC_API_KEY`, `FACULTY_INVITE_CODE`) and apply.
    When the deploy is live, check:
-   - `https://northstar-api.onrender.com/api/health` answers `{"status":"ok",...,"edge":false}`
-   - `https://northstar-api.onrender.com/api/projects` answers 403 (the edge gate works)
+   - `https://northstar-api-62wr.onrender.com/api/health` answers `{"status":"ok",...,"edge":false}`
+   - `https://northstar-api-62wr.onrender.com/api/projects` answers 403 (the edge gate works)
 5. **Cloudflare** (free account): Workers & Pages: note your `workers.dev` subdomain. Then My Profile > API Tokens >
    Create Token > template **Edit Cloudflare Workers**, scoped to your account only (no zones needed for
    workers.dev) > create, and copy the token. Copy your Account ID (Cloudflare docs: "Find account and zone IDs").
 6. **GitHub** (repository Settings > Secrets and variables > Actions):
    - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `EDGE_SECRET`
    - Variables: `PUBLIC_URL` = `https://northstar-edge.<subdomain>.workers.dev`,
-     `API_ORIGIN_URL` = `https://northstar-api.onrender.com`, `DEPLOY_ENABLED` = `true`
+     `API_ORIGIN_URL` = `https://northstar-api-62wr.onrender.com`, `DEPLOY_ENABLED` = `true`
 7. **First Worker deploy:** Actions > Deploy > Run workflow. It deploys `northstar-web`, then `northstar-edge`.
    This first smoke test fails with "Edge is not configured" because the Workers have no secrets yet, and the
    rollback step after it fails too (there is no earlier version to go back to); both are expected.
