@@ -66,6 +66,7 @@ export interface TrainedSummary {
     num_parameters: number;
     loss: string;
     optimiser: string;
+    word_features?: number | null;
   };
   hardware: string;
   train_wall_seconds: number;

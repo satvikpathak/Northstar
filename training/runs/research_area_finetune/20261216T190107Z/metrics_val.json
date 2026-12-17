@@ -1,0 +1,8 @@
+{
+ "precision_at_1": 0.7359289728761098,
+ "precision_at_3": 0.4282750943498683,
+ "micro_f1": 0.6247713576745835,
+ "threshold": 0.3,
+ "best_step": 12000,
+ "train_wall_seconds": 7399.0
+}

@@ -1,51 +1,120 @@
 {
-  "selection": "highest validation micro-F1; test metrics were not used",
-  "chosen": "training/runs/research_area/20261216T130918Z (the configs/research_area.json settings)",
-  "runs": [
-    {
-      "run": "training/runs/research_area/20261216T130918Z",
-      "hidden_sizes": [
-        1024,
-        512
-      ],
-      "dropout": 0.3,
-      "weight_decay": 0.0001,
-      "learning_rate": 0.002,
-      "pos_weight_cap": 10.0,
-      "val_micro_f1": 0.6342474852913267,
-      "val_macro_f1": 0.6109824653722493,
-      "val_precision_at_1": 0.7484890445548587,
-      "best_epoch": 24
-    },
-    {
-      "run": "training/runs/research_area_sweep_a/20261216T132602Z",
-      "hidden_sizes": [
-        1024,
-        512
-      ],
-      "dropout": 0.1,
-      "weight_decay": 0.0001,
-      "learning_rate": 0.001,
-      "pos_weight_cap": 10.0,
-      "val_micro_f1": 0.6272286488756539,
-      "val_macro_f1": 0.602456620050112,
-      "val_precision_at_1": 0.7390730634519834,
-      "best_epoch": 8
-    },
-    {
-      "run": "training/runs/research_area_sweep_b/20261216T132602Z",
-      "hidden_sizes": [
-        2048,
-        1024
-      ],
-      "dropout": 0.1,
-      "weight_decay": 0.0001,
-      "learning_rate": 0.002,
-      "pos_weight_cap": 10.0,
-      "val_micro_f1": 0.6278408559510671,
-      "val_macro_f1": 0.6031560995797401,
-      "val_precision_at_1": 0.7436670196302028,
-      "best_epoch": 8
-    }
-  ]
+ "selection": "highest validation micro-F1; test metrics were not used",
+ "chosen": "training/runs/ra_wd_c/20261216T170114Z (re-run as training/runs/research_area/20261216T173124Z with the same settings; validation micro-F1 0.6600 -> 0.6600)",
+ "runs": [
+  {
+   "run": "training/runs/research_area/20261216T130918Z",
+   "words": "no",
+   "hidden_sizes": [
+    1024,
+    512
+   ],
+   "dropout": 0.3,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "wide_learning_rate": null,
+   "seed": 13,
+   "role": "candidate",
+   "epochs_logged": 28,
+   "val_micro_f1": 0.6342474852913267,
+   "val_macro_f1": 0.6109824653722493,
+   "val_precision_at_1": 0.7484890445548587
+  },
+  {
+   "run": "training/runs/research_area_sweep_a/20261216T132602Z",
+   "words": "no",
+   "hidden_sizes": [
+    1024,
+    512
+   ],
+   "dropout": 0.1,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.001,
+   "pos_weight_cap": 10.0,
+   "wide_learning_rate": null,
+   "seed": 13,
+   "role": "candidate",
+   "epochs_logged": 12,
+   "val_micro_f1": 0.6272286488756539,
+   "val_macro_f1": 0.602456620050112,
+   "val_precision_at_1": 0.7390730634519834
+  },
+  {
+   "run": "training/runs/research_area_sweep_b/20261216T132602Z",
+   "words": "no",
+   "hidden_sizes": [
+    2048,
+    1024
+   ],
+   "dropout": 0.1,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "wide_learning_rate": null,
+   "seed": 13,
+   "role": "candidate",
+   "epochs_logged": 12,
+   "val_micro_f1": 0.6278408559510671,
+   "val_macro_f1": 0.6031560995797401,
+   "val_precision_at_1": 0.7436670196302028
+  },
+  {
+   "run": "training/runs/ra_wd_a/20261216T163630Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    1024,
+    512
+   ],
+   "dropout": 0.3,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "wide_learning_rate": 0.002,
+   "seed": 13,
+   "role": "stopped early by hand",
+   "epochs_logged": 12,
+   "val_micro_f1": 0.6574221282931866,
+   "val_macro_f1": 0.6312173783156658,
+   "val_precision_at_1": 0.7768347316119573
+  },
+  {
+   "run": "training/runs/ra_wd_b/20261216T165345Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    1024,
+    512
+   ],
+   "dropout": 0.3,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 10.0,
+   "wide_learning_rate": 0.005,
+   "seed": 13,
+   "role": "candidate",
+   "epochs_logged": 13,
+   "val_micro_f1": 0.6552711538928996,
+   "val_macro_f1": 0.6271362066015751,
+   "val_precision_at_1": 0.7778773315956667
+  },
+  {
+   "run": "training/runs/ra_wd_c/20261216T170114Z",
+   "words": "TF-IDF wide part",
+   "hidden_sizes": [
+    1024,
+    512
+   ],
+   "dropout": 0.3,
+   "weight_decay": 0.0001,
+   "learning_rate": 0.002,
+   "pos_weight_cap": 0,
+   "wide_learning_rate": 0.005,
+   "seed": 13,
+   "role": "candidate",
+   "epochs_logged": 12,
+   "val_micro_f1": 0.6600441177189867,
+   "val_macro_f1": 0.6310742935752444,
+   "val_precision_at_1": 0.7813472346664495
+  }
+ ]
 }

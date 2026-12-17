@@ -52,8 +52,11 @@ WORKDIR /app
 # Code is owned by root and read-only for the app user; only ./data (local uploads, SQLite in development) is writable.
 COPY backend/app ./app
 # ProjectPilot's own trained models (research-area classifier, dataset task-type predictor): head.json,
-# model.safetensors and summary.json per model, about 5.4 MB together (the ONNX copies are left out by .dockerignore).
+# model.safetensors and summary.json per model, plus the wide & deep word files (int8 weights, idf, settings, hashed
+# vocabulary), about 52 MB together (.dockerignore leaves out the rest).
 COPY training/artifacts/ /opt/trained/
+# readable by the unprivileged runtime user whatever the file modes in the build checkout
+RUN chmod -R a+rX /opt/trained
 RUN mkdir -p /app/data && chown app:app /app/data
 USER app
 EXPOSE 8080

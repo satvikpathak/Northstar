@@ -1,0 +1,190 @@
+{
+ "ours": "training/runs/research_area/20261216T173124Z",
+ "draws": 1000,
+ "seed": 0,
+ "n_test": 61438,
+ "ours_metrics": {
+  "micro_f1": 0.664388954228672,
+  "macro_f1": 0.6390270523315636,
+  "precision_at_1": 0.7877209544581529,
+  "precision_at_3": 0.44937443710190217
+ },
+ "baselines": [
+  {
+   "name": "TF-IDF + linear, full train (no NN)",
+   "run": "training/runs/research_area_tfidf_full/20261216T162451Z",
+   "metrics": {
+    "micro_f1": 0.628114706545139,
+    "macro_f1": 0.5845242144369255,
+    "precision_at_1": 0.7549887691656629,
+    "precision_at_3": 0.4361795631368208
+   },
+   "difference": {
+    "micro_f1": {
+     "ours_minus_baseline": 0.036274247683532934,
+     "ci95": [
+      0.034478530242848845,
+      0.03803039588067329
+     ],
+     "ci_excludes_zero": true
+    },
+    "macro_f1": {
+     "ours_minus_baseline": 0.05450283789463817,
+     "ci95": [
+      0.05163261803909641,
+      0.057713595467448135
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_1": {
+     "ours_minus_baseline": 0.03273218529249,
+     "ci95": [
+      0.03015967316644424,
+      0.03525505387545169
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_3": {
+     "ours_minus_baseline": 0.013194873965081344,
+     "ci95": [
+      0.012283385960914602,
+      0.014144476274184243
+     ],
+     "ci_excludes_zero": true
+    }
+   }
+  },
+  {
+   "name": "TF-IDF + linear, 300k subset (no NN)",
+   "run": "training/runs/research_area_tfidf/20261216T163829Z",
+   "metrics": {
+    "micro_f1": 0.6185550074167846,
+    "macro_f1": 0.5741834169026742,
+    "precision_at_1": 0.7411374068166281,
+    "precision_at_3": 0.43039052920559473
+   },
+   "difference": {
+    "micro_f1": {
+     "ours_minus_baseline": 0.04583394681188735,
+     "ci95": [
+      0.04398233090564046,
+      0.04772890343140144
+     ],
+     "ci_excludes_zero": true
+    },
+    "macro_f1": {
+     "ours_minus_baseline": 0.06484363542888949,
+     "ci95": [
+      0.06162551463842777,
+      0.06796726532037271
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_1": {
+     "ours_minus_baseline": 0.046583547641524836,
+     "ci95": [
+      0.04381653048601841,
+      0.04946490771183962
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_3": {
+     "ours_minus_baseline": 0.01898390789630744,
+     "ci95": [
+      0.01800704232993701,
+      0.019982475558015064
+     ],
+     "ci_excludes_zero": true
+    }
+   }
+  },
+  {
+   "name": "Logistic regression (same embeddings)",
+   "run": "training/runs/research_area_linear/20261216T132345Z",
+   "metrics": {
+    "micro_f1": 0.5849123820527633,
+    "macro_f1": 0.5576890912305027,
+    "precision_at_1": 0.7063869266577688,
+    "precision_at_3": 0.41581214666276023
+   },
+   "difference": {
+    "micro_f1": {
+     "ours_minus_baseline": 0.07947657217590864,
+     "ci95": [
+      0.0772442565142351,
+      0.08156856801998472
+     ],
+     "ci_excludes_zero": true
+    },
+    "macro_f1": {
+     "ours_minus_baseline": 0.08133796110106095,
+     "ci95": [
+      0.07810575324982164,
+      0.0843813347590633
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_1": {
+     "ours_minus_baseline": 0.08133402780038412,
+     "ci95": [
+      0.07830617858654257,
+      0.08428090107099845
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_3": {
+     "ours_minus_baseline": 0.03356229043914194,
+     "ci95": [
+      0.03241750491009909,
+      0.034609552177262685
+     ],
+     "ci_excludes_zero": true
+    }
+   }
+  },
+  {
+   "name": "MLP only, no word features (previous model)",
+   "run": "training/runs/research_area/20261216T130918Z",
+   "metrics": {
+    "micro_f1": 0.6371246527728651,
+    "macro_f1": 0.6139445880939132,
+    "precision_at_1": 0.7531983463003353,
+    "precision_at_3": 0.4370856256171533
+   },
+   "difference": {
+    "micro_f1": {
+     "ours_minus_baseline": 0.027264301455806828,
+     "ci95": [
+      0.025265305950363675,
+      0.029145011492631795
+     ],
+     "ci_excludes_zero": true
+    },
+    "macro_f1": {
+     "ours_minus_baseline": 0.02508246423765048,
+     "ci95": [
+      0.022079389035756285,
+      0.02782868646324495
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_1": {
+     "ours_minus_baseline": 0.0345226081578176,
+     "ci95": [
+      0.031967186431849925,
+      0.03733886194212052
+     ],
+     "ci_excludes_zero": true
+    },
+    "precision_at_3": {
+     "ours_minus_baseline": 0.012288811484748863,
+     "ci95": [
+      0.011322661327951148,
+      0.013347059908634202
+     ],
+     "ci_excludes_zero": true
+    }
+   }
+  }
+ ]
+}
