@@ -4,7 +4,6 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { Suspense } from "react";
-import { GeistMono } from "geist/font/mono";
 import { Providers } from "@/components/providers";
 import { RouteProgress } from "@/components/route-progress";
 import { WakingBanner } from "@/components/waking-banner";
@@ -38,6 +37,18 @@ const unbounded = localFont({
   preload: true,
 });
 
+// Monospace face for ids, model names and numbers: Geist Mono (variable 100-900), SIL Open Font License 1.1
+// (src/fonts/OFL-GeistMono.txt), the same file and settings as the geist package's GeistMono export. NOT preloaded:
+// only signed-in pages use it, and a preload made every page (the landing included) fetch its 71 kB at high priority.
+const geistMono = localFont({
+  src: "../fonts/GeistMono-Variable.woff2",
+  weight: "100 900",
+  variable: "--font-geist-mono",
+  adjustFontFallback: false,
+  fallback: ["ui-monospace", "SFMono-Regular", "Roboto Mono", "Menlo", "Monaco", "Liberation Mono", "DejaVu Sans Mono", "Courier New", "monospace"],
+  preload: false,
+});
+
 export const metadata: Metadata = {
   title: { default: "Northstar - autonomous academic project mentor", template: "%s · Northstar" },
   description: "Refines your scope, finds datasets, plans milestones and reviews your progress against a checklist.",
@@ -55,7 +66,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en" suppressHydrationWarning className={`${funnel.variable} ${GeistMono.variable} ${unbounded.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${funnel.variable} ${geistMono.variable} ${unbounded.variable}`}>
       <body className="min-h-dvh font-sans">
         <Suspense fallback={null}>
           <RouteProgress />
