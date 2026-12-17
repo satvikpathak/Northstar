@@ -39,3 +39,4 @@ def test_the_demo_flag_is_cached_between_health_pings(monkeypatch):
     main.demo_available()
     main.demo_available()
     assert len(opened) == 3
+    main.clear_demo_cache()  # leave no cached answer for later tests

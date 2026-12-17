@@ -56,6 +56,8 @@ export function SiteNav({ links, active, logo, cta, signIn, right, transparentAt
   // the menu's own (Settings in the account menu), which has no onClick here to close it.
   const pathname = usePathname();
   const [openOn, setOpenOn] = React.useState<string | null>(null);
+  // Forget a menu left open on another page, or going back to that page would show it again.
+  if (openOn !== null && openOn !== pathname) setOpenOn(null);
   const open = openOn !== null && openOn === pathname;
   const setOpen = React.useCallback((next: boolean) => setOpenOn(next ? pathname : null), [pathname]);
 

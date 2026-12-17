@@ -75,13 +75,15 @@ function ExportSection() {
 function DeleteProjectDialog({ project, onOpenChange }: { project: ProjectSummary | null; onOpenChange: (open: boolean) => void }) {
   const [typed, setTyped] = React.useState("");
   const qc = useQueryClient();
+  // The last project shown, so the text does not go blank while the dialog animates closed.
+  const shown = React.useRef<ProjectSummary | null>(null);
+  if (project) shown.current = project;
   const remove = useMutation({
     mutationFn: (id: number) => api.projects.remove(id),
     onSuccess: (_data, id) => {
       qc.removeQueries({ queryKey: qk.project(id) });
       qc.invalidateQueries({ queryKey: qk.projects });
       toast.success("Project deleted");
-      onOpenChange(false);
     },
   });
   const { reset } = remove;
@@ -95,7 +97,8 @@ function DeleteProjectDialog({ project, onOpenChange }: { project: ProjectSummar
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (project && matches) remove.mutate(project.id);
+    // Closing goes with this call only: a delete that finishes after Cancel cannot close a dialog opened since.
+    if (project && matches) remove.mutate(project.id, { onSuccess: () => onOpenChange(false) });
   }
 
   return (
@@ -104,7 +107,7 @@ function DeleteProjectDialog({ project, onOpenChange }: { project: ProjectSummar
         <DialogHeader>
           <DialogTitle>Delete this project?</DialogTitle>
           <DialogDescription>
-            This deletes <strong className="font-medium text-foreground">{project?.title}</strong> for the whole team: its
+            This deletes <strong className="font-medium text-foreground">{shown.current?.title}</strong> for the whole team: its
             scope, datasets, plan, submissions, reviews, chat and agent runs. It cannot be undone.
           </DialogDescription>
         </DialogHeader>
