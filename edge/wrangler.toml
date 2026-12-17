@@ -35,7 +35,7 @@ service = "northstar-web"
 
 [vars]
 # The API on Render (render.yaml). Not a secret: it refuses every request without EDGE_SECRET except /api/health.
-API_ORIGIN = "https://northstar-api.onrender.com"
+API_ORIGIN = "https://northstar-api-62wr.onrender.com"
 # "on" runs the weekly agent check-in for every project (it spends Claude API credit). Off by default.
 WEEKLY_CHECKIN = "off"
 
