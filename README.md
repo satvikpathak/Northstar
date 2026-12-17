@@ -130,8 +130,7 @@ read when the ML code runs, and listed with its current value on the `/evals` pa
 
 ## Credits
 
-- Landing animation inspired by Rinkit Adhana's [landing-page animation](https://www.linkedin.com/posts/rinkitadhana_worked-on-this-landing-page-animation-activity-7537563024732151808-XBEr). The
-  particle engine in `frontend/src/features/particles/` is our own WebGL2 implementation.
+- The landing particle engine in `frontend/src/features/particles/` is our own WebGL2 implementation.
 - The direction-aware cube cards in the How it works section follow Noel Delgado's "Direction Aware 3D Cube Animation"
   technique (CodePen, MIT), written from scratch for React in `frontend/src/components/landing/sections/cube-card.tsx`.
 - The screenshot ring in the See it work section follows the GSAP 3D carousel pattern (drag with inertia,
