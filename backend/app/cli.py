@@ -27,8 +27,9 @@ through the normal agent runtime and spend ledger. Guarantees:
   included) plus the call's worst-case reservation would pass ``--max-usd``;
 - no retries: the client has SDK retries off, and a failed step stops the command (a step whose delegated
   specialist run failed counts as failed, even when the mentor itself finished);
-- idempotent: a step whose output already exists is skipped (a waiting proposal is accepted without a model
-  call), so running it again only does what is missing;
+- idempotent: a step whose output already exists is skipped (a waiting proposal from a finished run is
+  accepted without a model call), so running it again only does what is missing; outputs of a specialist run
+  that did not finish are not reused (the datasets step scouts again, a cut-off run's draft is not accepted);
 - it refuses the scripted fake model (LLM_FAKE): the demo outputs must come from the real model;
 - it refuses a project holding outputs no agent produced (a database seeded by the old hand-typed seed), since
   skipping those steps would keep the typed rows and present them as real.
@@ -239,9 +240,16 @@ class DemoRun:
         return runs
 
     def _draft(self, db: Session, kind: str) -> Proposal | None:
+        """The newest waiting proposal of this kind whose agent run finished (never a cut-off run's draft)."""
         return db.exec(
             select(Proposal)
-            .where(Proposal.project_id == self.pid, Proposal.kind == kind, Proposal.status == "draft")
+            .join(AgentRun, col(AgentRun.id) == col(Proposal.run_id))
+            .where(
+                Proposal.project_id == self.pid,
+                Proposal.kind == kind,
+                Proposal.status == "draft",
+                AgentRun.status == "done",
+            )
             .order_by(col(Proposal.id).desc())
         ).first()
 
@@ -275,8 +283,14 @@ class DemoRun:
             listed = db.exec(select(DatasetCandidate).where(DatasetCandidate.project_id == self.pid)).all()
         if any(d.status == "shortlisted" for d in listed):
             return StepResult("datasets", "skipped", "a dataset is already shortlisted")
+        with Session(engine) as db:
+            scouted = db.exec(
+                select(AgentRun.id).where(
+                    AgentRun.project_id == self.pid, AgentRun.agent == "datasets", AgentRun.status == "done"
+                )
+            ).first()
         runs: list[int] = []
-        if not listed:
+        if not listed or scouted is None:  # a cut-off Scout's partial list is not the demo's result
             runs = self._mentor(DATASETS_ASK, "datasets")
         ranked = self._ok(self._call("get", "/datasets"), "datasets").json()
         if not ranked:
