@@ -1,23 +1,47 @@
 "use client";
 
-/** Project layout: loads the project (useProject) and shows its title, badges and ProjectTabs above each tab. */
+/**
+ * Project layout: loads the project (useProject) and shows its title, badges, deadline, the Duplicate and Delete
+ * actions and ProjectTabs above each tab. Delete shows only for the owner or an admin (the server's rule).
+ */
 
+import * as React from "react";
 import Link from "next/link";
-import { CalendarClock, ChevronRight, FolderX, GitBranch } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CalendarClock, ChevronRight, Copy, FolderX, GitBranch, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { HealthBadge, StatusBadge } from "@/components/health";
+import { DeleteProjectDialog } from "@/components/project/delete-project-dialog";
 import { ProjectTabs } from "@/components/project/project-tabs";
 import { useProjectId } from "@/components/project/use-project-id";
 import { EmptyState, ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isApiError } from "@/lib/api";
-import { useProject } from "@/lib/queries";
+import { api, isApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { qk, useProject } from "@/lib/queries";
 import { cn, countdown, daysUntil, formatDate } from "@/lib/utils";
 
 export default function ProjectLayout({ children }: { children: React.ReactNode }) {
   const id = useProjectId();
   const project = useProject(id);
   const p = project.data;
+  const { user } = useAuth();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [deleting, setDeleting] = React.useState<{ id: number; title: string } | null>(null);
+  const duplicate = useMutation({
+    mutationFn: (projectId: number) => api.projects.duplicate(projectId),
+    onSuccess: (created) => {
+      qc.invalidateQueries({ queryKey: qk.projects });
+      toast.success("Project duplicated");
+      router.push(`/projects/${created.id}`);
+    },
+    onError: (err) => toast.error("Could not duplicate the project", { description: err instanceof Error ? err.message : undefined }),
+  });
+  // Same rule as DELETE /api/projects/{id}: the owner or an admin.
+  const canDelete = !!p && !!user && (p.owner_id === user.id || user.role === "admin");
 
   if (project.isError) {
     return (
@@ -77,13 +101,25 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
                   )}
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2 border-l pl-4 text-xs">
-                <CalendarClock className="size-4 text-muted-foreground" />
-                <div>
-                  <div className="text-muted-foreground">Deadline {formatDate(p.deadline)}</div>
-                  <div className={cn("font-semibold tabular-nums", days < 0 ? "text-red-500" : days <= 14 ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
-                    {countdown(p.deadline)}
+              <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="flex items-center gap-2 border-l pl-4 text-xs">
+                  <CalendarClock className="size-4 text-muted-foreground" />
+                  <div>
+                    <div className="text-muted-foreground">Deadline {formatDate(p.deadline)}</div>
+                    <div className={cn("font-semibold tabular-nums", days < 0 ? "text-red-500" : days <= 14 ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
+                      {countdown(p.deadline)}
+                    </div>
                   </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => duplicate.mutate(p.id)} loading={duplicate.isPending} aria-label={`Duplicate project ${p.title}`}>
+                    <Copy /> Duplicate
+                  </Button>
+                  {canDelete && (
+                    <Button variant="outline" size="sm" onClick={() => setDeleting({ id: p.id, title: p.title })} aria-label={`Delete project ${p.title}`}>
+                      <Trash2 /> Delete
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>
@@ -96,6 +132,7 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
           <ProjectTabs projectId={id} badges={badges} />
         </div>
       </div>
+      <DeleteProjectDialog project={deleting} onOpenChange={(open) => !open && setDeleting(null)} onDeleted={() => router.replace("/dashboard")} />
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">{children}</div>
     </div>
   );
