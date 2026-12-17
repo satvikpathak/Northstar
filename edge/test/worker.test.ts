@@ -296,6 +296,28 @@ describe("caching", () => {
   });
 });
 
+describe("api cache-control", () => {
+  it("adds no-store to an /api answer that came without any Cache-Control (signed-in JSON must not be stored)", async () => {
+    const o = origin(() => new Response('{"email":"a@b.c"}', { headers: { "content-type": "application/json" } }));
+    for (const path of ["/api/auth/me", "/api/projects/3", "/api"]) {
+      const res = await handle(req(path, { headers: { authorization: "Bearer t" } }), ENV, o.upstream);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
+  it("keeps a Cache-Control the API chose itself (the SSE no-cache, an export no-store)", async () => {
+    const o = origin(() => new Response("x", { headers: { "content-type": "text/event-stream", "cache-control": "no-cache" } }));
+    const res = await handle(req("/api/agents/runs/1/events"), ENV, o.upstream);
+    expect(res.headers.get("cache-control")).toBe("no-cache");
+  });
+
+  it("does not touch pages or assets that came without Cache-Control", async () => {
+    const o = origin(() => new Response("x", { headers: { "content-type": "image/png" } }));
+    const res = await handle(req("/landing/a.png"), ENV, o.upstream);
+    expect(res.headers.get("cache-control")).toBeNull();
+  });
+});
+
 describe("server-sent events", () => {
   it("streams text/event-stream chunk by chunk, without waiting for the whole body", async () => {
     let release!: () => void;
