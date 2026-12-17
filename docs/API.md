@@ -112,8 +112,10 @@ A value of 0 or less turns a cap off. All three read the spend ledger (`model_ca
   reached a cap, so a cap can be passed by at most that one call's overrun.
 - Spend is dated when each call is sent, so a run that crosses 00:00 UTC pays into the new day.
 - Ledger rows hold no content (time, kind, model, amounts, and plain user, project and run ids without
-  foreign keys), so deleting a project or run never resets the caps. Account deletion must null their
-  `user_id` (`services/spend_ledger.py: forget_user`); the rest is non-personal accounting of the API key.
+  foreign keys), so deleting a project or run never resets the caps. Account deletion nulls their `user_id`
+  (`services/spend_ledger.py: unlink_user`, under the ledger lock; a call reserved for an account that no
+  longer exists is recorded without the id, so a run still streaming cannot write it back); the rest is
+  non-personal accounting of the API key.
 
 Because a reservation is the worst case, a cap admits a new call only while spend + that call's worst case
 fits. The 429 check before a run uses the least its first call can reserve (`max_tokens` output at the agent

@@ -99,11 +99,6 @@ def _names(items: list[str]) -> str:
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
-def _project_phrase(project: Project | None) -> str:
-    # Never the project's own title: anyone signed in to the demo can type it, and this text is public.
-    return ""
-
-
 def _example(session: Session, run: AgentRun) -> str | None:
     """One plain sentence for a visitor about what this run did, from its tool calls and results."""
     steps = session.exec(
@@ -112,8 +107,8 @@ def _example(session: Session, run: AgentRun) -> str | None:
     calls = [s for s in steps if s.type == "tool_call"]
     results = {s.payload.get("call_step_id"): s for s in steps if s.type == "tool_result"}
     ok = [c for c in calls if (results.get(c.id) and results[c.id].payload.get("ok"))]
-    project = session.get(Project, run.project_id) if run.project_id else None
-    where = _project_phrase(project)
+    # Never the project's title or any other text a user typed: anyone signed in to the demo can type it, and
+    # this sentence is public. Only counts, dataset names and scores the tools returned.
 
     def inputs(tool: str) -> list[dict[str, Any]]:
         return [c.payload.get("input") or {} for c in ok if c.tool == tool]
@@ -124,21 +119,17 @@ def _example(session: Session, run: AgentRun) -> str | None:
             names = _names([str(s.get("name", "")).strip()[:60] for s in saved])
             scores = _names([str(s["fit_score"]) for s in saved if isinstance(s.get("fit_score"), int)])
             fit = f" and scored their fit {scores} out of 100" if scores else ""
-            return f"Recent example: found {names}{where}{fit}."
+            return f"Recent example: found {names}{fit}."
     elif run.agent == "scope":
         for s in inputs("propose_scope")[-1:]:
             n = len(s.get("objectives") or [])
             score = s.get("feasibility_score")
             feas = f", feasibility {score} out of 100" if isinstance(score, int) else ""
-            return (
-                f"Recent example: proposed a scope with {n} objectives{where}{feas}, for the team to approve."
-            )
+            return f"Recent example: proposed a scope with {n} objectives{feas}, for the team to approve."
     elif run.agent == "planner":
         for s in inputs("propose_plan")[-1:]:
             n = len(s.get("milestones") or [])
-            return (
-                f"Recent example: planned {n} milestones{where}, dated by the scheduler to fit the deadline."
-            )
+            return f"Recent example: planned {n} milestones, dated by the scheduler to fit the deadline."
     elif run.agent == "reviewer":
         final = [results[c.id] for c in ok if c.tool == "finalize_review"]
         assessed = len(inputs("assess_item"))
@@ -147,7 +138,7 @@ def _example(session: Session, run: AgentRun) -> str | None:
             score = out.get("overall_score")
             if isinstance(score, (int, float)):
                 return (
-                    f"Recent example: checked {assessed} checklist items in a submission{where}"
+                    f"Recent example: checked {assessed} checklist items in a submission"
                     f" and scored it {score:g} out of 100."
                 )
     elif run.agent == "mentor":
@@ -155,7 +146,7 @@ def _example(session: Session, run: AgentRun) -> str | None:
         delegated = list(dict.fromkeys(d for d in delegated if d))
         if delegated:
             names = _names(delegated)
-            return f"Recent example: passed a team's request to the {names} and explained the result{where}."
+            return f"Recent example: passed a team's request to the {names} and explained the result."
     return None
 
 

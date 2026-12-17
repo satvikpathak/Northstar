@@ -119,20 +119,45 @@ def ping_database() -> None:
         session.exec(text("SELECT 1"))
 
 
+_demo_cache: tuple[float, bool] | None = None  # (when it was checked, the answer)
+
+
+def clear_demo_cache() -> None:
+    global _demo_cache
+    _demo_cache = None
+
+
 def demo_available() -> bool:
     """One-click demo sign-in is offered only outside production, with SEED_DEMO on, while every seeded demo
     account exists (a database that already had users is never seeded). Passwords are not checked here: bcrypt
-    on a public, unauthenticated endpoint would be a cheap way to load the server."""
+    on a public, unauthenticated endpoint would be a cheap way to load the server.
+
+    The answer is kept for health_demo_cache_s (30 s) so every keep-warm ping does not query the database; a
+    demo account deleted in that time still shows the button until the cache runs out (sign-in then fails).
+    """
+    global _demo_cache
     s = get_settings()
     if not s.seed_demo or s.is_production:
         return False
+    now = time.monotonic()
+    if _demo_cache is not None and now - _demo_cache[0] < s.health_demo_cache_s:
+        return _demo_cache[1]
+    available = _demo_accounts_exist()
+    if available is None:  # a database hiccup: answer no, and ask again on the next ping
+        return False
+    _demo_cache = (now, available)
+    return available
+
+
+def _demo_accounts_exist() -> bool | None:
+    """True or False, or None when the database could not be asked."""
     emails = [email for email, _, _ in DEMO_USERS]
     try:
         with Session(engine) as session:
             found = session.exec(select(User.id).where(col(User.email).in_(emails))).all()
     except Exception:  # liveness must not fail on a database hiccup; the flag only hides the demo button
         log.warning("Could not check the demo accounts", exc_info=True)
-        return False
+        return None
     return len(found) == len(emails)
 
 
@@ -188,7 +213,8 @@ def create_app() -> FastAPI:
     @app.get("/api/health")
     def health(request: Request) -> dict:
         """Liveness: no model, and no database in production (the demo flag is off there before any
-        query), so keep-warm pings never wake Neon. Exempt from the edge gate."""
+        query), so keep-warm pings never wake Neon; elsewhere the demo flag is cached (demo_available).
+        Exempt from the edge gate."""
         return {
             "status": "ok",
             "app": settings.app_name,

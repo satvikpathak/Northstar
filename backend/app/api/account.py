@@ -38,6 +38,7 @@ from app.models import (
     User,
 )
 from app.schemas import StrictModel
+from app.services import spend_ledger
 from app.services.rate_limit import client_ip, enforce
 
 router = APIRouter(prefix="/api/account", tags=["account"])
@@ -139,7 +140,7 @@ def export_my_data(user: CurrentUser, session: SessionDep) -> Response:
     return JSONResponse(
         build_export(session, user),
         headers={
-            "Content-Disposition": 'attachment; filename="projectpilot-export.json"',
+            "Content-Disposition": 'attachment; filename="northstar-export.json"',
             "Cache-Control": "no-store",
         },
     )
@@ -177,8 +178,9 @@ def delete_my_account(
     session.exec(update(AgentRun).where(col(AgentRun.user_id) == uid).values(user_id=None))
     session.exec(update(Submission).where(col(Submission.created_by) == uid).values(created_by=None))
     session.exec(update(Proposal).where(col(Proposal.decided_by) == uid).values(decided_by=None))
-    # The spend ledger keeps what the API key was charged (the daily caps need it) but loses the link to you.
-    session.exec(update(ModelCallLedger).where(col(ModelCallLedger.user_id) == uid).values(user_id=None))
+    # The spend ledger keeps what the API key was charged (the daily caps need it) but loses the link to you,
+    # under the ledger lock so a run still streaming cannot write your id back (spend_ledger.unlink_user).
+    spend_ledger.unlink_user(session, uid)
     session.delete(user)
     session.commit()
     for project_id, files in removed:  # files only after the rows are gone for good
