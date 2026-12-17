@@ -1,7 +1,7 @@
 # Northstar - Security
 
 What we protect, from whom, how, and how each control was tested. Hosting is described in
-[DEPLOYMENT.md](DEPLOYMENT.md). (Code and folders still say ProjectPilot; the hosted product is Northstar.)
+[DEPLOYMENT.md](DEPLOYMENT.md). (Code identifiers and folders keep the working name ProjectPilot.)
 
 ## 1. Threat model
 
@@ -22,7 +22,7 @@ the Claude model's own behaviour beyond what the tools allow.
 | 1 | Skipping Cloudflare by calling the Render URL | The edge Worker adds a 32+ character secret header; the API refuses every request without it (403) except the exact `GET /api/health`. Constant-time compare. The web Worker has no public URL at all (service binding only) and checks the same secret. | `backend/app/edge.py`, `edge/src/proxy.ts`, `frontend/src/middleware.ts` |
 | 2 | Spoofed client IP (to dodge rate limits) | The API trusts `x-pp-client-ip` only when the edge secret matched; the edge overwrites it from `cf-connecting-ip`. | `backend/app/edge.py` |
 | 3 | Unsafe production config | The API refuses to start with a default/short JWT secret, short edge secret, demo seed, fake model, SQLite, a database URL without `sslmode`, or on Render without `ENVIRONMENT=production`. | `backend/app/config.py` `production_problems` |
-| 4 | Password guessing, account farming, draining the Claude key | Database-backed limits shared by every instance: login 30 per IP, 10 per account from one IP and 50 per account from all IPs per 10 min (checked before the password, so a correct password also waits; one IP cannot lock the owner out); an IPv6 /64 counts as one IP; 5 new accounts per IP per hour and 20 per day; 10 agent runs per IP per hour across accounts; per-user and per-project caps. Plus the Anthropic Console monthly limit. | `backend/app/services/rate_limit.py`, `backend/app/api/auth.py` |
+| 4 | Password guessing, account farming, draining the Claude key | Database-backed limits shared by every instance: login 30 per IP, 10 per account from one IP and 50 per account from all IPs per 10 min (checked before the password, so a correct password also waits; one IP cannot lock the owner out); an IPv6 /64 counts as one IP; 5 new accounts per IP per hour and 20 per day; 10 agent runs per IP per hour across accounts (production setting); per-user and per-project caps; 120 requests per user per 10 min to the endpoints that run the local models (classify, insights, similar projects). Plus the Anthropic Console monthly limit. | `backend/app/services/rate_limit.py`, `backend/app/api/auth.py`, `backend/app/api/deps.py` |
 | 5 | Mass assignment | Every request body rejects unknown keys (422): `owner_id`, `role`, `id`, `password_hash`, `model` cannot be smuggled in. | `backend/app/schemas.py` `StrictModel` |
 | 6 | IDOR across projects | Every project route loads the project through one access check; other teams' projects answer 404 (not 403, so their existence is not revealed). | `backend/app/auth.py` |
 | 7 | Privilege escalation | Admins cannot self-register (CLI only); faculty registration needs the invite code, and production refuses the public demo code. Staff pages need faculty/admin; agent reset needs admin. | `backend/app/api/auth.py`, `backend/app/cli.py` |
@@ -35,7 +35,7 @@ the Claude model's own behaviour beyond what the tools allow.
 | 14 | Information leaks | `/docs`, `/redoc` and `/openapi.json` are off in production; no server banner; errors never name an origin; JSON logs carry a request id but no IP, user agent, query string or body. | `backend/app/main.py`, `backend/app/logging_setup.py` |
 | 15 | Security headers | HSTS (2 years, preload), X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, COOP, CORP on the API, strict CSP on non-HTML; set by the edge and again by Next. | `edge/src/proxy.ts`, `frontend/next.config.ts` |
 | 16 | Container | Non-root (uid 10001 API, `node` web), no setuid/setgid binaries in the API image, code not writable by the app user, no secrets in layers, the model baked in (no downloads at run time). | `backend/Dockerfile`, `frontend/Dockerfile` |
-| 17 | Your data | `GET /api/account/export` (everything about you, no password hash) and `DELETE /api/account` (password required; deletes your projects and memberships, keeps other teams' data intact). | `backend/app/api/account.py` |
+| 17 | Your data | The Settings page (account menu > Settings) offers both: `GET /api/account/export` (everything about you, no password hash) and `DELETE /api/account` (password and a typed confirmation required; deletes your projects and memberships, keeps other teams' data intact, unlinks the spend ledger). Project owners can also delete a project there (typed project name). | `backend/app/api/account.py`, `frontend/src/app/(app)/settings/page.tsx` |
 | 18 | Startup races | Two API copies starting together (a zero-downtime deploy) create the schema and seed data one at a time (Postgres advisory lock), and a new copy never fails the old copy's live agent runs. | `backend/app/db.py`, `backend/app/agents/runtime.py` |
 
 **Browser storage:** `localStorage` holds `pp_token` (the sign-in token) and `theme` (light/dark). The app sets

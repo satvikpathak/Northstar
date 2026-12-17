@@ -1,4 +1,4 @@
-# ProjectPilot - Testing
+# Northstar - Testing
 
 ## Backend unit and API tests
 

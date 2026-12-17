@@ -274,6 +274,11 @@ export const api = {
     register: (input: RegisterInput) => request<AuthResponse>("POST", "/auth/register", { body: input }),
     me: () => request<User>("GET", "/auth/me"),
   },
+  /** Your own data (GDPR): everything about you as JSON, and account deletion (password required). */
+  account: {
+    exportData: () => request<unknown>("GET", "/account/export"),
+    remove: (password: string) => request<void>("DELETE", "/account", { body: { password } }),
+  },
   projects: {
     list: () => request<ProjectSummary[]>("GET", "/projects"),
     create: (input: ProjectInput) => request<Project>("POST", "/projects", { body: input }),
