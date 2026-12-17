@@ -5,7 +5,8 @@ The GET endpoints here never write to the database. Vectors that are missing or 
 for the response and stored by a background task afterwards.
 
 Called by: the frontend (lib/ml.ts: novelty card, similar projects, Evaluation page) through app.main.
-Calls: app.ml (novelty, similar, service, refresh, settings, warmup).
+Calls: app.ml (novelty, similar, service, refresh, settings, warmup). The model-running endpoints are
+limited per user (api.deps.MLRateLimit).
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from sqlmodel import col, select
 
-from app.api.deps import CurrentUser, ProjectDep, SessionDep, StaffUser
+from app.api.deps import CurrentUser, MLRateLimit, ProjectDep, SessionDep, StaffUser
 from app.ml.encoder import get_encoder
 from app.ml.novelty import project_novelty
 from app.ml.refresh import refresh_project_ml
@@ -54,7 +55,7 @@ def _unavailable() -> HTTPException:
     return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, UNAVAILABLE)
 
 
-@router.get("/projects/{project_id}/insights")
+@router.get("/projects/{project_id}/insights", dependencies=[MLRateLimit])
 def project_insights(
     project: ProjectDep, session: SessionDep, user: CurrentUser, background: BackgroundTasks
 ) -> dict[str, Any]:
@@ -123,7 +124,7 @@ def project_scores(project: ProjectDep, session: SessionDep, background: Backgro
     }
 
 
-@router.get("/faculty/similar-projects")
+@router.get("/faculty/similar-projects", dependencies=[MLRateLimit])
 def faculty_similar_projects(
     session: SessionDep,
     _: StaffUser,

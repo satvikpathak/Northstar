@@ -14,7 +14,7 @@ from app.agents import llm
 from app.agents.runtime import AgentRuntime
 from app.config import get_settings
 from app.main import app
-from app.models import ModelCallLedger
+from app.models import ModelCallLedger, User
 from app.services import spend_ledger
 from app.services.usage_limits import global_cost_today, project_cost_today
 
@@ -232,16 +232,21 @@ class _NoLock:
         return False
 
 
-def test_forget_user_keeps_the_spend_but_drops_the_person(session):
-    session.add(
-        ModelCallLedger(kind="call", user_id=7, status="settled", model="m", reserved_usd=1, actual_usd=1)
-    )
-    session.add(ModelCallLedger(kind="run_start", user_id=7, model="m"))
+def test_a_call_for_a_deleted_account_is_recorded_without_the_user(session):
+    """A run still streaming while its user deletes the account must not write the old user id back."""
+    alive = User(email="alive@uni.edu", name="Alive", password_hash="x")
+    session.add(alive)
     session.commit()
-    spend_ledger.forget_user(session, 7)
-    rows = session.exec(select(ModelCallLedger)).all()
-    assert all(r.user_id is None for r in rows)
-    assert global_cost_today(session, now=datetime.now(UTC) + timedelta(seconds=1)) == pytest.approx(1.0)
+    engine = session.get_bind()
+    gone_id = alive.id + 100  # no such account
+    kept, _ = spend_ledger.reserve(engine, model="m", amount=0.01, project_id=None, user_id=alive.id)
+    dropped, _ = spend_ledger.reserve(engine, model="m", amount=0.01, project_id=None, user_id=gone_id)
+    assert spend_ledger.claim_run_slot(engine, user_id=gone_id, project_id=None) is None
+    session.expire_all()
+    assert session.get(ModelCallLedger, kept).user_id == alive.id
+    assert session.get(ModelCallLedger, dropped).user_id is None
+    starts = session.exec(select(ModelCallLedger).where(ModelCallLedger.kind == "run_start")).all()
+    assert [r.user_id for r in starts] == [None]
 
 
 # ---------------------------------------------------------------- round 3
@@ -475,6 +480,9 @@ def test_a_call_settling_above_its_reservation_is_logged_and_blocks_the_day(tmp_
 def test_hourly_slots_are_claimed_atomically(tmp_path, monkeypatch):
     engine = _file_engine(tmp_path)
     monkeypatch.setattr(get_settings(), "max_runs_per_hour_per_user", 1)
+    with Session(engine) as s:
+        s.add(User(id=1, email="one@uni.edu", name="One", password_hash="x"))  # the runs' user exists
+        s.commit()
     results = []
     barrier = threading.Barrier(4)
 

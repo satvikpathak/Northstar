@@ -105,6 +105,12 @@ class Settings(BaseSettings):
     register_rate_limit_ip: int = 5  # accounts created per client IP per hour
     register_rate_limit_ip_day: int = 20  # ... and per UTC day
     agent_run_rate_limit_ip: int = 20  # agent runs started per client IP per hour, across all accounts
+    # Local-model endpoints (trained classifiers, novelty insights, similar projects): CPU work per request.
+    local_model_rate_limit_user: int = 120  # requests per user per window, all of them together
+    local_model_rate_window_s: int = 600
+    # GET /api/health on a demo stack: how long the "demo accounts exist" answer is kept (0 = ask every time),
+    # so keep-warm pings do not each query the database.
+    health_demo_cache_s: int = 30
 
     # ---- Weekly check-in (app/services/checkin.py: assess_health). Health: behind / at risk / on track ----
     checkin_cron: str = "0 9 * * MON"  # weekly autonomous check-in
