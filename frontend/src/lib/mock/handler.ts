@@ -50,6 +50,9 @@ const db = {
   agents: clone(fx.agentConfigs),
 };
 
+/** Hourly agent runs per user shown on the mock landing page; the real value is backend `max_runs_per_hour_per_user`. */
+const MOCK_RUNS_PER_HOUR = 30;
+
 let seq = 5000;
 const nextId = () => ++seq;
 const now = () => new Date().toISOString();
@@ -196,10 +199,28 @@ const route = (method: string, pattern: string, handler: Handler) =>
 /* ---------- auth ---------- */
 route("GET", "/health", () => ({ status: "ok", demo: true }));
 
+/* ---------- public landing facts (GET /api/public/*), counted from the mock data ---------- */
+route("GET", "/public/stats", () => ({
+  tests: null, // no build-time test count in mock mode: the landing page shows its placeholder
+  tests_counted_at: null,
+  tools: fx.tools.length,
+  approval_tools: fx.tools.filter((t) => t.requires_approval).length,
+  checklist_items: db.checklists.reduce((s, c) => s + c.items.length, 0),
+  checklists: db.checklists.length,
+  runs_per_hour: MOCK_RUNS_PER_HOUR,
+}));
+route("GET", "/public/agents", () => {
+  const approval = new Set(fx.tools.filter((t) => t.requires_approval).map((t) => t.name));
+  const agents = db.agents
+    .filter((a) => a.enabled)
+    .map((a) => ({ key: a.key, name: a.name, tagline: a.description, does: a.description, approval: a.tools.some((t) => approval.has(t)), example: null }));
+  return { count: agents.length, agents };
+});
+
 route("POST", "/auth/login", (_m, { body }) => {
   const { email, password } = body as { email: string; password: string };
   const user = db.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-  if (!user || user.password !== password) fail(401, "Incorrect email or password");
+  if (!user || user.password !== password) fail(401, "Invalid email or password");
   const { password: _pw, ...rest } = user;
   return { token: `mock:${user.email}`, user: rest };
 });
@@ -253,7 +274,23 @@ route("PATCH", "/projects/:id", (m, { body }) => {
 });
 route("DELETE", "/projects/:id", (m) => {
   const p = getProject(Number(m[1]));
+  const user = currentUser();
+  if (p.owner_id !== user.id && user.role !== "admin") fail(403, "Only the project owner or an admin can delete it");
   db.projects = db.projects.filter((x) => x.id !== p.id);
+});
+/* ---------- your account: export and deletion (GET/DELETE /api/account) ---------- */
+route("GET", "/account/export", () => {
+  const user = currentUser();
+  const owned = db.projects.filter((p) => p.owner_id === user.id);
+  return { format: "projectpilot-export/1", user, projects: owned.map((project) => ({ project })) };
+});
+route("DELETE", "/account", (_m, { body }) => {
+  const user = currentUser();
+  const stored = db.users.find((u) => u.id === user.id);
+  if (!stored || stored.password !== (body as { password?: string })?.password) fail(403, "Password is incorrect");
+  if (user.role === "admin" && db.users.filter((u) => u.role === "admin").length <= 1) fail(409, "The last admin account cannot be deleted");
+  db.projects = db.projects.filter((p) => p.owner_id !== user.id);
+  db.users = db.users.filter((u) => u.id !== user.id);
 });
 route("POST", "/projects/:id/members", (m, { body }) => {
   const p = getProject(Number(m[1]));

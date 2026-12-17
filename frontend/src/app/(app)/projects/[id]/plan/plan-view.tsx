@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { qk, useProject } from "@/lib/queries";
 import type { Milestone, MilestoneStatus, PlanProposal } from "@/lib/types";
+import { saveFile } from "@/lib/utils";
 
 function slug(s: string) {
   return (
@@ -67,14 +68,7 @@ export function PlanView() {
     try {
       const text = await api.milestones.ics(id);
       const blob = new Blob([text], { type: "text/calendar;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${slug(project.data?.title.split(":")[0] ?? "project")}-plan.ics`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      saveFile(blob, `${slug(project.data?.title.split(":")[0] ?? "project")}-plan.ics`);
       toast.success("Calendar downloaded", { description: "Import the .ics file into Google Calendar or Outlook." });
     } catch (e) {
       toast.error("Could not download calendar", { description: e instanceof Error ? e.message : undefined });
