@@ -87,8 +87,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Cross-Origin-Opener-Policy": "same-origin",
 };
 
-/** Headers that only tell an attacker what runs behind us. */
-const BANNER_HEADERS = ["server", "x-powered-by", "via", "x-cloud-trace-context", "alt-svc"];
+/** Headers that only tell an attacker what runs behind us (rndr-id and x-render-origin-server come from Render). */
+const BANNER_HEADERS = ["server", "x-powered-by", "via", "x-cloud-trace-context", "alt-svc", "rndr-id", "x-render-origin-server"];
 
 /** An origin must be https (http only to this machine, for `wrangler dev`) and not the wrangler.toml placeholder. */
 function parseOrigin(value: string | undefined): URL | null {

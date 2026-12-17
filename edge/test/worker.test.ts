@@ -230,6 +230,18 @@ describe("response headers", () => {
     }
   });
 
+  it("strips the Render origin banners (rndr-id, x-render-origin-server)", async () => {
+    const o = origin(
+      () =>
+        new Response("{}", {
+          headers: { "content-type": "application/json", "rndr-id": "5418a20a-ea15-448d", "x-render-origin-server": "Render" },
+        }),
+    );
+    const res = await handle(req("/api/health"), ENV, o.upstream);
+    expect(res.headers.get("rndr-id")).toBeNull();
+    expect(res.headers.get("x-render-origin-server")).toBeNull();
+  });
+
   it("keeps the nonce CSP the Next middleware put on an HTML page", async () => {
     const csp = "default-src self; script-src self nonce-abc strict-dynamic";
     const o = origin(() => new Response("<html></html>", { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": csp } }));
