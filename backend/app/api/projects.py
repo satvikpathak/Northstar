@@ -1,5 +1,6 @@
-"""Projects: list, create, detail, edit, delete, team members and nudges."""
+"""Projects: list, create, detail, edit, duplicate, delete, team members and nudges."""
 
+import copy
 import logging
 import shutil
 from pathlib import Path
@@ -275,6 +276,52 @@ def create_project(
     session.refresh(project)
     background.add_task(refresh_project_ml, project.id)  # its embedding, for similar-project detection
     return project
+
+
+COPY_SUFFIX = " (copy)"
+TITLE_MAX = 200  # ProjectCreate.title max_length
+
+
+def _copy_title(title: str) -> str:
+    """The original title plus " (copy)", the title cut so the whole fits TITLE_MAX characters."""
+    return title[: TITLE_MAX - len(COPY_SUFFIX)].rstrip() + COPY_SUFFIX
+
+
+def _clone_fields(row, *exclude: str) -> dict:
+    """A deep copy of a row's column values without its id, its project_id and any field named in exclude."""
+    skip = {"id", "project_id", *exclude}
+    return {name: copy.deepcopy(getattr(row, name)) for name in type(row).model_fields if name not in skip}
+
+
+@router.post("/{project_id}/duplicate", response_model=ProjectOut, status_code=status.HTTP_201_CREATED)
+def duplicate_project(
+    project: ProjectDep, session: SessionDep, user: CurrentUser, background: BackgroundTasks
+) -> Project:
+    """Copy a project the caller can see into a new one the caller owns.
+
+    Copies the project fields, its current scope (as version 1), milestones, datasets and papers. Members,
+    chat, agent runs, reviews, submissions, uploads, nudges, proposals and ML rows stay with the original.
+    """
+    source_id = project.id
+    dup = Project(
+        **_clone_fields(
+            project, "owner_id", "title", "health", "last_checkin_at", "created_at", "updated_at"
+        ),
+        owner_id=user.id,
+        title=_copy_title(project.title),
+    )
+    session.add(dup)
+    session.flush()  # the new id, inside the same transaction
+    scope = current_scope(session, source_id)
+    if scope is not None:
+        session.add(ScopeVersion(**_clone_fields(scope, "version"), project_id=dup.id, version=1))
+    for model in (Milestone, DatasetCandidate, Paper):
+        rows = session.exec(select(model).where(model.project_id == source_id).order_by(model.id)).all()
+        session.add_all([model(**_clone_fields(row), project_id=dup.id) for row in rows])
+    session.commit()  # one transaction: the copy appears with all its rows or not at all
+    session.refresh(dup)
+    background.add_task(refresh_project_ml, dup.id)  # its embedding, for similar-project detection
+    return dup
 
 
 @router.get("/{project_id}", response_model=ProjectDetail)

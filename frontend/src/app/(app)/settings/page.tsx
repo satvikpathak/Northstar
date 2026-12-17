@@ -7,9 +7,10 @@
  */
 
 import * as React from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Download, FolderX, UserX } from "lucide-react";
 import { toast } from "sonner";
+import { DeleteProjectDialog } from "@/components/project/delete-project-dialog";
 import { ErrorState, PageHeader } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +22,7 @@ import { downloadMyData, typedConfirmMatches } from "@/lib/account";
 import { api, isApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { DELETE_ACCOUNT_PHRASE, PASSWORD_MAX_CHARS } from "@/lib/limits";
-import { qk, useProjects } from "@/lib/queries";
+import { useProjects } from "@/lib/queries";
 import type { ProjectSummary } from "@/lib/types";
 
 function errorText(err: unknown): string {
@@ -71,68 +72,6 @@ function ExportSection() {
 }
 
 /* ---------- Delete a project you own ---------- */
-
-function DeleteProjectDialog({ project, onOpenChange }: { project: ProjectSummary | null; onOpenChange: (open: boolean) => void }) {
-  const [typed, setTyped] = React.useState("");
-  const qc = useQueryClient();
-  // The last project shown, so the text does not go blank while the dialog animates closed.
-  const shown = React.useRef<ProjectSummary | null>(null);
-  if (project) shown.current = project;
-  const remove = useMutation({
-    mutationFn: (id: number) => api.projects.remove(id),
-    onSuccess: (_data, id) => {
-      qc.removeQueries({ queryKey: qk.project(id) });
-      qc.invalidateQueries({ queryKey: qk.projects });
-      toast.success("Project deleted");
-    },
-  });
-  const { reset } = remove;
-
-  React.useEffect(() => {
-    setTyped("");
-    reset();
-  }, [project, reset]);
-
-  const matches = !!project && typedConfirmMatches(typed, project.title);
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    // Closing goes with this call only: a delete that finishes after Cancel cannot close a dialog opened since.
-    if (project && matches) remove.mutate(project.id, { onSuccess: () => onOpenChange(false) });
-  }
-
-  return (
-    <Dialog open={!!project} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Delete this project?</DialogTitle>
-          <DialogDescription>
-            This deletes <strong className="font-medium text-foreground">{shown.current?.title}</strong> for the whole team: its
-            scope, datasets, plan, submissions, reviews, chat and agent runs. It cannot be undone.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4" noValidate>
-          <Field label="Type the project name to confirm" htmlFor="delete-project-name">
-            <Input id="delete-project-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
-          </Field>
-          {remove.isError && (
-            <p role="alert" className="text-xs text-destructive">
-              Could not delete the project: {errorText(remove.error)}
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="destructive" disabled={!matches} loading={remove.isPending}>
-              Delete project
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function ProjectsSection({ userId }: { userId: number }) {
   const projects = useProjects();
