@@ -230,6 +230,18 @@ describe("response headers", () => {
     }
   });
 
+  it("strips the Render origin banners (rndr-id, x-render-origin-server)", async () => {
+    const o = origin(
+      () =>
+        new Response("{}", {
+          headers: { "content-type": "application/json", "rndr-id": "5418a20a-ea15-448d", "x-render-origin-server": "Render" },
+        }),
+    );
+    const res = await handle(req("/api/health"), ENV, o.upstream);
+    expect(res.headers.get("rndr-id")).toBeNull();
+    expect(res.headers.get("x-render-origin-server")).toBeNull();
+  });
+
   it("keeps the nonce CSP the Next middleware put on an HTML page", async () => {
     const csp = "default-src self; script-src self nonce-abc strict-dynamic";
     const o = origin(() => new Response("<html></html>", { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": csp } }));
@@ -281,6 +293,38 @@ describe("caching", () => {
     const o = origin(() => new Response("x", { headers: { "cache-control": "private, no-store", "content-type": "image/png" } }));
     const res = await handle(req("/avatar.png"), ENV, o.upstream);
     expect(res.headers.get("cache-control")).toBe("private, no-store");
+  });
+});
+
+describe("api cache-control", () => {
+  it("adds no-store to an /api answer that came without any Cache-Control (signed-in JSON must not be stored)", async () => {
+    const o = origin(() => new Response('{"email":"a@b.c"}', { headers: { "content-type": "application/json" } }));
+    for (const path of ["/api/auth/me", "/api/projects/3", "/api"]) {
+      const res = await handle(req(path, { headers: { authorization: "Bearer t" } }), ENV, o.upstream);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
+  it("keeps a Cache-Control the API chose itself (the SSE no-cache, an export no-store)", async () => {
+    const o = origin(() => new Response("x", { headers: { "content-type": "text/event-stream", "cache-control": "no-cache" } }));
+    const res = await handle(req("/api/agents/runs/1/events"), ENV, o.upstream);
+    expect(res.headers.get("cache-control")).toBe("no-cache");
+  });
+
+  it("the edge's own /api answers are no-store too (405, 413, waking_up)", async () => {
+    const o = origin(() => { throw new Error("connection refused"); });
+    expect((await handle(req("/api/x", { method: "PROPFIND" }), ENV, o.upstream)).headers.get("cache-control")).toBe("no-store");
+    const big = req("/api/x", { method: "POST", headers: { "content-length": String(26 * 1024 * 1024) } });
+    expect((await handle(big, ENV, o.upstream)).headers.get("cache-control")).toBe("no-store");
+    const waking = await handle(req("/api/projects"), ENV, o.upstream);
+    expect(waking.status).toBe(503);
+    expect(waking.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("does not touch pages or assets that came without Cache-Control", async () => {
+    const o = origin(() => new Response("x", { headers: { "content-type": "image/png" } }));
+    const res = await handle(req("/landing/a.png"), ENV, o.upstream);
+    expect(res.headers.get("cache-control")).toBeNull();
   });
 });
 

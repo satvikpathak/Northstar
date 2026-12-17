@@ -3,7 +3,7 @@
 #
 # Free web service: 0.1 CPU, 512 MB RAM (measured peak of the API with the embedding model: 378 MiB), sleeps
 # after 15 minutes without traffic, 750 free instance hours per workspace per month. The Cloudflare edge
-# Worker's cron calls /api/health every 14 minutes so it stays awake (one service all month = 744 hours).
+# Worker's cron calls /api/health every 10 minutes so it stays awake (one service all month = 744 hours).
 # Only the edge Worker talks to this service: every route except /api/health refuses requests without
 # EDGE_SECRET (backend/app/edge.py). The database is Neon, not Render Postgres (free Render Postgres expires
 # after 30 days).
