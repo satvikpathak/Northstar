@@ -29,7 +29,7 @@ ProjectPilot.)
    |-- everything else --(service binding)-->  Cloudflare Worker "northstar-web"  (frontend/, Next.js via OpenNext)
                                                no public URL; renders each page with a fresh CSP nonce
 
- Cron Triggers on northstar-edge:  */14 * * * *  GET /api/health (keeps Render awake)
+ Cron Triggers on northstar-edge:  */10 * * * *  GET /api/health (keeps Render awake)
                                    0 9 * * MON   POST /api/cron/checkin (only if WEEKLY_CHECKIN = "on")
 ```
 
@@ -52,11 +52,11 @@ it is a few milliseconds. After deploy, `GET /api/ready` reports `db_ms`, the me
 
 | Limit (source) | Value | Northstar |
 |---|---|---|
-| Workers Free requests ([limits](https://developers.cloudflare.com/workers/platform/limits/)) | 100,000/day, resets 00:00 UTC | One page view: 1 edge request for the HTML plus 1 per API call. Static files are not counted. The keep-warm cron adds 103/day. |
+| Workers Free requests ([limits](https://developers.cloudflare.com/workers/platform/limits/)) | 100,000/day, resets 00:00 UTC | One page view: 1 edge request for the HTML plus 1 per API call. Static files are not counted. The keep-warm cron adds 144/day. |
 | Workers Free CPU | 10 ms per request ("some built-in flexibility" for rare overruns; consistent overruns end with error 1102) | Measured 1.95-2.7 ms per page render (workerd, 200 requests per page). Waiting on the network does not count, so long SSE streams are fine. |
 | Workers size | 64 MiB uncompressed (no compressed limit) | web 6.9 MiB, edge 9.5 KiB |
 | Workers Cron Triggers | 5 per account | 2 |
-| Render free web service ([free](https://render.com/docs/free)) | 0.1 CPU, 512 MB; sleeps after 15 min without inbound traffic; wakes in about a minute; 750 instance hours per workspace per month | The keep-warm cron calls `/api/health` every 14 minutes, so it never sleeps: a full month is 744 hours, inside the 750. Do not add a second always-on free Render service in the same workspace. |
+| Render free web service ([free](https://render.com/docs/free)) | 0.1 CPU, 512 MB; sleeps after 15 min without inbound traffic; wakes in about a minute; 750 instance hours per workspace per month | The keep-warm cron calls `/api/health` every 10 minutes (5 minutes of margin), so it never sleeps: a full month is 744 hours, inside the 750. Do not add a second always-on free Render service in the same workspace. |
 | Render free features | no pre-deploy command, no shell, disk lost on restart | The schema is created at start-up under a Postgres advisory lock. Uploaded PDFs are not kept (`KEEP_UPLOAD_FILES=false`): only the extracted text, which is in the database. |
 | Neon Free compute ([plans](https://neon.com/docs/introduction/plans)) | 100 CU-hours/month per project; scales to zero after 5 idle minutes (fixed on Free) | The keep-warm never touches the database (`/api/health` has no query), so Neon sleeps whenever nobody uses the site and wakes on the next query ("within a few hundred milliseconds", Neon docs). |
 | Neon Free storage and transfer | 1 GB storage per project, 5 GB public network transfer per month | A class demo uses a few MB. |
@@ -191,7 +191,8 @@ A refused start fails the Render deploy, and the previous version keeps serving.
 ## 8. Sleeping, waking and the keep-warm
 
 - The free Render service sleeps after 15 minutes without inbound traffic. The edge Worker's cron calls
-  `/api/health` every 14 minutes (`*/14`: at :00, :14, :28, :42, :56), so in normal operation it never sleeps.
+  `/api/health` every 10 minutes (`*/10`), so in normal operation it never sleeps. (It was `*/14`: 14-minute gaps left
+  only 1 minute of margin for a late or failed ping.)
 - If it does sleep (for example right after Render restarts it), the first request takes about a minute. The edge
   turns Render's interim error into `503 {"code":"waking_up"}` with `Retry-After: 5`. The web app shows a "waking
   up" banner, retries reads by itself for up to 90 s, and never repeats a write.

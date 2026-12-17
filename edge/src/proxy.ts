@@ -157,7 +157,7 @@ function wakingUp(requestId: string): Response {
 }
 
 /** Cron schedules, the same strings as wrangler.toml [triggers] crons (Cloudflare passes the matching one). */
-export const KEEP_WARM_CRON = "*/14 * * * *"; // inside Render's 15-minute idle window
+export const KEEP_WARM_CRON = "*/10 * * * *"; // every 10 minutes: 5 minutes inside Render's 15-minute idle window
 export const WEEKLY_CHECKIN_CRON = "0 9 * * MON";
 
 /**

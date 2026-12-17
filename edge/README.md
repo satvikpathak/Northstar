@@ -22,7 +22,7 @@ Cron Triggers (`[triggers]` in `wrangler.toml`, handled by `handleScheduled` in 
 
 | Schedule | What |
 |---|---|
-| `*/14 * * * *` | GET `/api/health` so Render never reaches its 15-minute idle sleep (744 h/month, inside the 750 free hours) |
+| `*/10 * * * *` | GET `/api/health` so Render never reaches its 15-minute idle sleep, with 5 minutes of margin (744 h/month, inside the 750 free hours) |
 | `0 9 * * MON` | POST `/api/cron/checkin` with `CRON_SECRET`, only when `WEEKLY_CHECKIN = "on"` (it spends Claude credit) |
 
 Build assets (`/_next/static/*`) and `public/` files are served by Workers Static Assets from `dist-assets/` (free,
