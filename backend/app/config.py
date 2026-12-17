@@ -241,7 +241,7 @@ class Settings(BaseSettings):
     trained_models_embed_cache_dir: str | None = None  # fastembed cache, used only without the shared encoder
     trained_models_top_k: int = 5  # labels returned per model when the caller gives no top_k
     trained_models_max_chars: int = 8000  # text cut before encoding (the encoder reads 512 tokens anyway)
-    # Decision thresholds; empty = the value chosen on validation and saved in head.json (0.825 and 0.4 today)
+    # Decision thresholds; empty = the value chosen on validation and saved in head.json (0.35, 0.325)
     trained_models_threshold_research_area: float | None = None
     trained_models_threshold_task_types: float | None = None
 

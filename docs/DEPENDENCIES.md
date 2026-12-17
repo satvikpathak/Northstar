@@ -13,7 +13,7 @@ Provider terms and limits were read from the providers' own pages on 16 Dec 2026
 | Claude Sonnet 5.5 / Haiku 5.5 | Anthropic Messages API (hosted) | Optional per-agent choice on the Admin page (cheaper) | Same as above | same |
 | BAAI/bge-small-en-v1.5 (33M parameters, 384-dim) | Locally, on CPU, inside the API process (ONNX Runtime via fastembed) | Embeddings for the hybrid reranker, novelty score, similar-project detection, evidence retrieval and the checklist pre-classifier | MIT (model card tag `license:mit`) | https://huggingface.co/BAAI/bge-small-en-v1.5 |
 | Qdrant/bge-small-en-v1.5-onnx-Q | Same file set, downloaded by fastembed | ONNX export of the model above that fastembed loads | MIT (model card tag `license:mit`) | https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q |
-| Research-area classifier (ours) | Locally, numpy forward pass of an MLP head on bge-small embeddings | Predicts the arXiv research area of a project (`classify_project`, Scope page) | Our own work; trained on CC0 arXiv metadata (section 7) | `training/artifacts/research_area/` |
+| Research-area classifier (ours) | Locally, numpy forward pass of a wide & deep model (MLP on bge-small embeddings + linear layer on TF-IDF words) | Predicts the arXiv research area of a project (`classify_project`, Scope page) | Our own work; trained on CC0 arXiv metadata (section 7) | `training/artifacts/research_area/` |
 | Dataset task-type predictor (ours) | Same | Predicts Hugging Face task categories for a project (`classify_project`, Datasets page) | Our own work; trained on Hugging Face Hub listing metadata (section 7) | `training/artifacts/task_types/` |
 
 The licences above were checked through the Hugging Face model API (`/api/models/<id>`) on 16 Dec 2026.
@@ -242,11 +242,15 @@ run's `data_manifest.json`.
 | BAAI/bge-small-en-v1.5 (https://huggingface.co/BAAI/bge-small-en-v1.5) | frozen sentence encoder, 384-d | MIT |
 | Qdrant/bge-small-en-v1.5-onnx-Q (https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q) | the ONNX export fastembed downloads for that model | MIT |
 | fastembed 0.10.0, onnxruntime 1.32.0 | CPU embedding | Apache-2.0, MIT |
-| PyTorch 2.15.0 (CPU wheel) | training the MLP heads | BSD-3-Clause (package metadata also lists bundled Apache-2.0, MIT and other permissive licences) |
-| scikit-learn 1.10.0 | TF-IDF baseline | BSD-3-Clause |
+| PyTorch 2.15.0 (CPU wheel) | training the wide & deep networks | BSD-3-Clause (package metadata also lists bundled Apache-2.0, MIT and other permissive licences) |
+| scikit-learn 1.10.0 | TF-IDF baseline and the TF-IDF word features of the wide part (served by our own numpy code) | BSD-3-Clause |
+| anthropic 2.22.0 (Python SDK) | only the one-off head-to-head against Claude (`training/head_to_head.py`, notebook 05); the trained models do not use it | Apache-2.0 |
 
 ### Hosting and compute
 
 Training ran in `training/Dockerfile` (CPU only) on a 96-core AMD EPYC 9655 server with no GPU, capped at 32
-cores. Inference in the API is a numpy forward pass of the committed heads (a few MB) plus the bge-small
-encoder; no GPU and no extra API keys are needed.
+cores. Inference in the API is a numpy forward pass of the committed weights (MLP parts 1.4 MB and 4.0 MB; int8
+word weights 10 MB and 29 MB, memory-mapped) plus the bge-small encoder; no GPU and no extra API keys are needed.
+Measured API process memory with both models loaded: about 420 MiB after 100 predictions, 438 MiB in the worst
+case where every word-weight page has been read (`training/measure_memory.py`; 391 MiB with the earlier MLP-only
+models).
