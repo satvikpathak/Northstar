@@ -33,6 +33,7 @@ import { api, isApiError } from "@/lib/api";
 import { qk, useProject } from "@/lib/queries";
 import type { Milestone, Nudge, ProjectDetail } from "@/lib/types";
 import { cn, countdown, daysUntil, formatShortDate, timeAgo } from "@/lib/utils";
+import { reviewOutcome } from "@/components/reviews/review-bits";
 
 function computeProgress(p: ProjectDetail): number {
   if (typeof p.progress_pct === "number") return p.progress_pct;
@@ -148,6 +149,7 @@ export default function OverviewPage() {
   const next = nextMilestone(p.milestones);
   const done = p.milestones.filter((m) => m.status === "done").length;
   const review = p.latest_review;
+  const outcome = review ? reviewOutcome(review) : null;
   const unread = p.nudges.filter((n) => !n.read);
   const nudges = [...p.nudges].sort((a, b) => Number(a.read) - Number(b.read) || b.created_at.localeCompare(a.created_at));
 
@@ -181,10 +183,10 @@ export default function OverviewPage() {
             <p className="text-sm text-muted-foreground">{p.milestones.length ? "All milestones done" : "Plan your milestones"}</p>
           )}
         </Stat>
-        <Stat label="Latest review" href={review ? `/projects/${id}/reviews/${review.id}` : `/projects/${id}/reviews`} footer={review ? `${review.verdict} · ${timeAgo(review.created_at)}` : "Submit progress for a review"}>
+        <Stat label="Latest review" href={review ? `/projects/${id}/reviews/${review.id}` : `/projects/${id}/reviews`} footer={review && outcome ? `${outcome.label} · ${timeAgo(review.created_at)}` : "Submit progress for a review"}>
           <div className="flex items-center gap-3">
-            <ScoreRing value={review?.overall_score} size={56} stroke={6} label="Score" />
-            {review && <span className="text-xs text-muted-foreground">/ 100</span>}
+            <ScoreRing value={outcome?.score} size={56} stroke={6} label="Score" />
+            {outcome?.score != null && <span className="text-xs text-muted-foreground">/ 100</span>}
           </div>
         </Stat>
       </div>
