@@ -88,8 +88,15 @@ describe("cron triggers", () => {
     expect(api.calls.map((c) => [c.init.method ?? "GET", c.url])).toEqual([["GET", `${API}/api/health`]]);
   });
 
-  it("keep-warm runs every 14 minutes, inside Render's 15-minute idle window", () => {
-    expect(KEEP_WARM_CRON).toBe("*/14 * * * *");
+  it("keep-warm leaves at most 10 minutes between pings, 5 minutes inside Render's 15-minute idle sleep", () => {
+    // "*/N" fires at the minutes 0, N, 2N ... of every hour; the gap across the hour counts too. */14 fired at
+    // :00, :14, :28, :42, :56: 14-minute gaps, only 1 minute of margin for a late or failed ping.
+    const step = /^\*\/(\d+) \* \* \* \*$/.exec(KEEP_WARM_CRON);
+    expect(step).not.toBeNull();
+    const n = Number(step![1]);
+    const minutes = Array.from({ length: Math.ceil(60 / n) }, (_, i) => i * n);
+    const gaps = minutes.map((m, i) => (i + 1 < minutes.length ? minutes[i + 1] : 60 + minutes[0]) - m);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(10);
   });
 
   it("the weekly check-in is off unless WEEKLY_CHECKIN=on (each check-in spends Claude API credit)", async () => {

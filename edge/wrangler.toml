@@ -40,10 +40,11 @@ API_ORIGIN = "https://northstar-api-62wr.onrender.com"
 WEEKLY_CHECKIN = "off"
 
 # Cron Triggers (free plan: 5 per account). The strings must match KEEP_WARM_CRON / WEEKLY_CHECKIN_CRON in src/proxy.ts.
-#   */14 * * * *  keep-warm: GET /api/health so the free Render service never reaches its 15-minute idle sleep
+#   */10 * * * *  keep-warm: GET /api/health so the free Render service never reaches its 15-minute idle sleep
+#                 (every 10 minutes leaves 5 minutes of margin for a late or failed ping; */14 left only 1)
 #   0 9 * * MON   weekly check-in at 09:00 UTC Monday (does nothing unless WEEKLY_CHECKIN = "on")
 [triggers]
-crons = ["*/14 * * * *", "0 9 * * MON"]
+crons = ["*/10 * * * *", "0 9 * * MON"]
 
 [observability]
 enabled = true
