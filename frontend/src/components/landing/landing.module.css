@@ -3,8 +3,9 @@
  * viewport fractions: 22 px edge margin (1.77vw), 11 px UI type (0.886vw), right column at 76vw, 220 px wide.
  *
  * Modes (data-mode on .root):
- *   boot    - server HTML before the engine loads. A CSS-only fallback intro (curtain fade) runs after 1.6 s, so
+ *   boot    - server HTML before the script runs. A CSS-only fallback intro (curtain fade) runs after 2.5 s, so
  *             the page still reveals itself if JavaScript or WebGL never arrives.
+ *   hold    - the script runs and holds the black while the font and the engine load (at most 4 s).
  *   engine  - the particle engine owns the wordmark; JS drives --curtain, --ui and the ink colour per frame.
  *   static  - reduced motion or no WebGL2: final state with a simple fade.
  */
@@ -30,7 +31,7 @@
   z-index: 2;
   background: #000;
   pointer-events: none;
-  animation: curtain-out 0.9s cubic-bezier(0.45, 0, 0.2, 1) 1.6s both;
+  animation: curtain-out 0.9s cubic-bezier(0.45, 0, 0.2, 1) 2.5s both;
 }
 @keyframes curtain-out {
   from {
@@ -40,6 +41,11 @@
     opacity: 0;
     visibility: hidden;
   }
+}
+.root[data-mode="hold"] .curtain {
+  /* the script holds the black while the font and the engine load (features/particles/intro-gate.ts) */
+  animation: none;
+  opacity: 1;
 }
 .root[data-mode="engine"] .curtain {
   animation: none;
@@ -250,7 +256,7 @@
   opacity: var(--ui);
 }
 .root[data-mode="boot"] .ui {
-  animation: ui-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 2.5s both;
+  animation: ui-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 3.4s both;
 }
 @keyframes ui-in {
   from {
