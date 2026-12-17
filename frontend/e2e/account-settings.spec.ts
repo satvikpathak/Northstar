@@ -69,6 +69,12 @@ test("settings: download my data, delete a project, delete my account", async ({
 
   await test.step("open Settings from the account menu", async () => {
     await openSettings(page, phone);
+    // Back to the project page: the phone menu opened there must not come back.
+    await page.goBack();
+    await page.waitForURL(/\/projects\/\d+$/);
+    await expect(page.getByRole("button", { name: "Close menu" })).toHaveCount(0);
+    await page.goForward();
+    await page.waitForURL(/\/settings$/);
     await expect(visible(page, email)).toBeVisible();
   });
 
