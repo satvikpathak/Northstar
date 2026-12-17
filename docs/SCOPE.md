@@ -1,15 +1,15 @@
-# ProjectPilot - Scope
+# Northstar - Scope
 
 ## Problem
 
 Final-year student teams lose weeks to the same problems: an idea that is too vague or too big, datasets
 found late or with unusable licences, plans that ignore the real deadline, and feedback that arrives only at
-the midterm. Supervisors cannot follow every team every week. ProjectPilot is an autonomous mentor that works
+the midterm. Supervisors cannot follow every team every week. Northstar is an autonomous mentor that works
 with a team for the whole project: it refines the scope, finds and ranks real datasets and papers, plans
 milestones against the deadline, reviews submitted work against the course checklist, and checks in on every
 project each week by itself.
 
-The course asks for a meaningful AI/ML capability, not a thin interface over an LLM. ProjectPilot therefore
+The course asks for a meaningful AI/ML capability, not a thin interface over an LLM. Northstar therefore
 has two layers: LLM agents (Claude) that plan, search and write, and its own ML layer (a local open-source
 embedding model with ranking, retrieval and classification on top) that scores, retrieves and checks, and is
 evaluated on gold sets.

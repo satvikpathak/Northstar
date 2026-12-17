@@ -4,6 +4,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
@@ -51,7 +52,14 @@ export interface SiteNavProps {
 export function SiteNav({ links, active, logo, cta, signIn, right, transparentAtTop = false, style, inert, menuExtra, hideOnScroll = true, className }: SiteNavProps) {
   const [scrolled, setScrolled] = React.useState(false);
   const [hidden, setHidden] = React.useState(false);
-  const [open, setOpen] = React.useState(false);
+  // The phone menu belongs to the page it was opened on, so any navigation closes it: also a link that is not one of
+  // the menu's own (Settings in the account menu), which has no onClick here to close it.
+  const pathname = usePathname();
+  const [openOn, setOpenOn] = React.useState<string | null>(null);
+  // Forget a menu left open on another page, or going back to that page would show it again.
+  if (openOn !== null && openOn !== pathname) setOpenOn(null);
+  const open = openOn !== null && openOn === pathname;
+  const setOpen = React.useCallback((next: boolean) => setOpenOn(next ? pathname : null), [pathname]);
 
   React.useEffect(() => {
     let lastY = window.scrollY;

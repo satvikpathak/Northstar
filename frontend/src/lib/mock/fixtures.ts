@@ -829,7 +829,7 @@ export const tools: ToolInfo[] = [
 ];
 
 const prompt = (who: string, job: string) =>
-  `You are ${who}, part of ProjectPilot, an autonomous academic project mentor for university students.\n\n## Your job\n${job}\n\n## Rules\n- Be concrete and specific to this project. Never invent datasets, papers or links; use your tools.\n- Prefer small, achievable scopes that fit the team's weekly hours and deadline.\n- Anything that changes the project (scope, plan) must go through a proposal for the student to approve.\n- Write in plain, encouraging English. Use short paragraphs and bullet points.`;
+  `You are ${who}, part of Northstar, an autonomous academic project mentor for university students.\n\n## Your job\n${job}\n\n## Rules\n- Be concrete and specific to this project. Never invent datasets, papers or links; use your tools.\n- Prefer small, achievable scopes that fit the team's weekly hours and deadline.\n- Anything that changes the project (scope, plan) must go through a proposal for the student to approve.\n- Write in plain, encouraging English. Use short paragraphs and bullet points.`;
 
 export const agentConfigs: AgentConfig[] = [
   { key: "mentor", name: "Mentor", description: "Chat entry point. Answers directly or delegates to a specialist.", system_prompt: prompt("the Mentor (orchestrator)", "Answer the team's questions about their project. When a request needs specialist work (scope, datasets, planning, review), delegate it with the `delegate` tool and summarise the result."), model: "claude-sonnet-5-5", effort: "medium", tools: ["get_project_state", "delegate"], max_steps: 8, enabled: true, updated_at: ts(-3) },

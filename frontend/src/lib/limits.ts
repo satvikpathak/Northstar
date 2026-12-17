@@ -22,5 +22,11 @@ export const TRAINED_TOP_K = 5;
 /** Text is cut to this many characters before it is sent to a trained model. Must match backend `trained_models_max_chars`. */
 export const TRAINED_MAX_CHARS = 8000;
 
+/** Longest password the API accepts when you confirm account deletion. Must match backend `DeleteAccountIn` (max_length 128). */
+export const PASSWORD_MAX_CHARS = 128;
+
+/** What you type on the Settings page to confirm deleting your account. Frontend only (the API needs the password). */
+export const DELETE_ACCOUNT_PHRASE = "delete my account";
+
 // The wake-up waits (WAKE_GIVE_UP_MS and friends) stay in src/lib/api.ts. They pair with the edge worker's
 // WAKE_RETRY_AFTER_S (edge/src/proxy.ts), which sets the Retry-After header while the API wakes up.

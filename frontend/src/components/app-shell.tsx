@@ -1,11 +1,12 @@
 "use client";
 
-/** Frame of every signed-in page: the shared SiteNav top bar with role-based links and the account menu. */
+/** Frame of every signed-in page: the shared SiteNav top bar with role-based links and the account menu (Settings,
+ *  log out). */
 
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FlaskConical, GraduationCap, LayoutGrid, LogOut, Settings2 } from "lucide-react";
+import { FlaskConical, GraduationCap, LayoutGrid, LogOut, Settings2, UserCog } from "lucide-react";
 import { SiteNav, type SiteNavLink } from "@/components/site-nav";
 import {
   DropdownMenu,
@@ -102,6 +103,17 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+/** Account menu entry for the Settings page (download my data, delete a project or the account). */
+function SettingsItem() {
+  return (
+    <DropdownMenuItem asChild>
+      <Link prefetch={false} href="/settings">
+        <UserCog /> Settings
+      </Link>
+    </DropdownMenuItem>
+  );
+}
+
 function UserMenu() {
   const { user, logout } = useAuth();
   if (!user) return null;
@@ -119,6 +131,7 @@ function UserMenu() {
       <DropdownMenuContent align="start" side="top" className="w-56">
         <DropdownMenuLabel className="truncate">{user.email}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <SettingsItem />
         <DropdownMenuItem onSelect={logout}>
           <LogOut /> Log out
         </DropdownMenuItem>
@@ -136,7 +149,7 @@ function MockBanner() {
   );
 }
 
-/** Compact account button for the top bar: avatar, then name, email and log out. */
+/** Compact account button for the top bar: avatar, then name, email, Settings and log out. */
 function AccountButton() {
   const { user, logout } = useAuth();
   if (!user) return null;
@@ -153,6 +166,7 @@ function AccountButton() {
           <span className="truncate text-xs font-normal text-muted-foreground">{user.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <SettingsItem />
         <DropdownMenuItem onSelect={logout}>
           <LogOut /> Log out
         </DropdownMenuItem>

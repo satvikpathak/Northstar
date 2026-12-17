@@ -151,3 +151,17 @@ def test_guessing_from_one_address_does_not_lock_the_owner_out(client, student, 
     for i, expected in enumerate([401, 429]):
         monkeypatch.setattr(auth_api, "client_ip", lambda request, i=i: f"192.0.2.{i + 1}")
         assert client.post("/api/auth/login", json=attacker).status_code == expected
+
+
+def test_ml_classify_and_insights_are_limited_per_user(client, student, other_student, project, monkeypatch):
+    """The local-model endpoints share one per-user budget (local_model_rate_limit_user per window)."""
+    monkeypatch.setattr(get_settings(), "local_model_rate_limit_user", 2)
+    body = {"text": "plant leaf disease photos"}
+    assert client.post("/api/ml/research-area", json=body, headers=student.headers).status_code != 429
+    assert client.get(f"/api/projects/{project.id}/insights", headers=student.headers).status_code != 429
+    over = client.post("/api/ml/task-types", json=body, headers=student.headers)
+    assert over.status_code == 429 and int(over.headers["Retry-After"]) > 0
+    assert client.get(f"/api/projects/{project.id}/insights", headers=student.headers).status_code == 429
+    assert client.get("/api/faculty/similar-projects", headers=student.headers).status_code == 429
+    # Another account has its own budget.
+    assert client.post("/api/ml/research-area", json=body, headers=other_student.headers).status_code != 429

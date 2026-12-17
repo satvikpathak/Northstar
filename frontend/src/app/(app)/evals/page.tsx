@@ -280,7 +280,7 @@ export default function EvalsPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-10">
       <PageHeader
         title="ML evaluation"
-        description="How well ProjectPilot's own models (a local bge-small embedding model plus BM25 and simple classifiers) do on hand-labelled gold sets."
+        description="How well Northstar's own models (a local bge-small embedding model plus BM25 and simple classifiers) do on hand-labelled gold sets."
         className="mb-8"
       />
       {body}

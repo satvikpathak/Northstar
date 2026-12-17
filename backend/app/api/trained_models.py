@@ -1,7 +1,7 @@
 """Endpoints for the models ProjectPilot trained itself: text -> research areas / dataset task types.
 
 Called by: the frontend (lib/trained.ts: models-section, predicted-labels) through app.main.
-Calls: app.trained_models.service (get_trained_models), app.config.
+Calls: app.trained_models.service (get_trained_models), app.config. Limited per user (api.deps.MLRateLimit).
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, status
 from pydantic import Field
 
-from app.api.deps import CurrentUser
+from app.api.deps import CurrentUser, MLRateLimit
 from app.config import get_settings
 from app.schemas import StrictModel
 from app.trained_models.service import get_trained_models
@@ -41,13 +41,13 @@ def _classify(name: str, body: ClassifyIn) -> dict:
         ) from exc
 
 
-@router.post("/research-area")
+@router.post("/research-area", dependencies=[MLRateLimit])
 def research_area(body: ClassifyIn, user: CurrentUser) -> dict:
     """Top-k arXiv categories (Model A) with calibrated probabilities."""
     return _classify("research_area", body)
 
 
-@router.post("/task-types")
+@router.post("/task-types", dependencies=[MLRateLimit])
 def task_types(body: ClassifyIn, user: CurrentUser) -> dict:
     """Top-k Hugging Face task categories (Model B) with calibrated probabilities."""
     return _classify("task_types", body)
