@@ -20,6 +20,7 @@ Calls: nothing in the app: reads environment variables and backend/.env.
 
 import os
 from collections.abc import Mapping
+from datetime import datetime
 from functools import lru_cache
 from urllib.parse import parse_qs, urlparse
 
@@ -58,6 +59,15 @@ class Settings(BaseSettings):
     max_runs_per_hour_per_user: int = 30  # agent runs a user may start in any rolling hour
     # Model spend across ALL projects and users per UTC day: protects the one API key once the site is public.
     max_daily_cost_usd_global: float = 3.0
+    # Limit boost window (e.g. a live demo day): from LIMIT_BOOST_START up to LIMIT_BOOST_END (ISO times
+    # with a zone) each BOOST_* value that is set replaces its normal limit; outside the window, or when a
+    # BOOST_* value is unset, the normal limit applies. Read via app.services.limit_boost.effective_limit.
+    limit_boost_start: datetime | None = None
+    limit_boost_end: datetime | None = None
+    boost_max_daily_cost_usd_global: float | None = None
+    boost_max_daily_cost_usd_per_project: float | None = None
+    boost_max_runs_per_hour_per_user: int | None = None
+    boost_agent_run_rate_limit_ip: int | None = None
     # Output cap of every agent model call. The spend ledger reserves each call's worst case before sending it
     # (this many output tokens on the call and on a possible refusal fallback attempt:
     # 16,000 x ($20 + $25)/M = $0.72 on Opus 5.5, before input), so a larger value leaves less of the daily
