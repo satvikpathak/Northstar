@@ -207,3 +207,32 @@ def test_max_tokens_applies_to_the_run_only(billed):
     assert cli.demo_run(2.00, out=emit, max_tokens=4000) == cli.EXIT_OK
     assert "(4000 output tokens)" in out[0] or any("(4000 output tokens)" in line for line in out)
     assert get_settings().agent_max_tokens == configured
+
+
+def test_demo_run_fails_the_step_when_a_delegated_specialist_fails(billed, monkeypatch):
+    """The mentor finishes, but the Dataset Scout it delegated to was cut off (here: refused by a cap once it
+    had saved a dataset). The step must fail, not shortlist the partial result and report "done"."""
+    from app.services import spend_ledger
+    from app.services.usage_limits import LimitExceeded
+
+    original = spend_ledger.reserve
+
+    def refuse_the_scout_after_its_first_save(engine_, *, run_id=None, **kwargs):
+        with Session(engine) as db:
+            run = db.get(AgentRun, run_id) if run_id else None
+            saved = db.exec(select(func.count()).select_from(DatasetCandidate)).one()
+        if run is not None and run.agent == "datasets" and saved:
+            return None, LimitExceeded("test cap: the Dataset Scout is out of budget", 0)
+        return original(engine_, run_id=run_id, **kwargs)
+
+    monkeypatch.setattr(spend_ledger, "reserve", refuse_the_scout_after_its_first_save)
+    out, emit = _lines()
+    assert cli.demo_run(2.00, out=emit) == cli.EXIT_STEP_FAILED, "\n".join(out)
+    with Session(engine) as db:
+        scout = db.exec(select(AgentRun).where(AgentRun.agent == "datasets")).one()
+        assert scout.status == "failed"
+        assert db.exec(select(DatasetCandidate)).all()  # it did save something before it was cut off
+        assert not db.exec(select(DatasetCandidate).where(DatasetCandidate.status == "shortlisted")).all()
+        assert not db.exec(select(Milestone)).all()  # the command stopped at the failed step
+    failed = [line for line in out if line.startswith("datasets") and "failed" in line]
+    assert failed and f"run {scout.id}" in failed[0] and "test cap" in failed[0], "\n".join(out)

@@ -25,7 +25,8 @@ through the normal agent runtime and spend ledger. Guarantees:
 
 - a hard USD cap: a model call is refused once this command's ledger charges (reservations of calls in flight
   included) plus the call's worst-case reservation would pass ``--max-usd``;
-- no retries: the client has SDK retries off, and a failed step stops the command;
+- no retries: the client has SDK retries off, and a failed step stops the command (a step whose delegated
+  specialist run failed counts as failed, even when the mentor itself finished);
 - idempotent: a step whose output already exists is skipped (a waiting proposal is accepted without a model
   call), so running it again only does what is missing;
 - it refuses the scripted fake model (LLM_FAKE): the demo outputs must come from the real model;
@@ -216,6 +217,19 @@ class DemoRun:
         if finished.get("status") != "done":
             reason = finished.get("error") or finished.get("status") or "no run finished"
             raise StepFailed(f"{what}: run {top} did not finish ({reason})")
+        # A delegated specialist that failed (a cap, an API error, its step limit) can leave partial outputs
+        # while the mentor itself still finishes; keeping them would present a cut-off run as the demo result.
+        unfinished = [
+            d
+            for name, d in events
+            if name == "run_finished" and d.get("run_id") != top and d.get("status") != "done"
+        ]
+        if unfinished:
+            reasons = "; ".join(
+                f"run {d.get('run_id')} {d.get('status')} ({d.get('error') or 'no error recorded'})"
+                for d in unfinished
+            )
+            raise StepFailed(f"{what}: a delegated run did not finish: {reasons}")
         return started, finished
 
     def _mentor(self, message: str, what: str) -> list[int]:
