@@ -121,7 +121,12 @@ function secure(res: Response, path: string, requestId: string): Response {
     const html = (h.get("content-type") ?? "").includes("text/html");
     h.set("Content-Security-Policy", html ? FALLBACK_HTML_CSP : API_CSP);
   }
-  if (isApiPath(path)) h.set("Cross-Origin-Resource-Policy", "same-origin");
+  if (isApiPath(path)) {
+    h.set("Cross-Origin-Resource-Policy", "same-origin");
+    // Most API answers (signed-in JSON: account, projects, reviews) come without any Cache-Control. Say no-store so
+    // a browser or proxy never keeps them on disk. An API that chose its own (the SSE no-cache) is left alone.
+    if (!h.has("cache-control")) h.set("Cache-Control", "no-store");
+  }
   h.set("x-request-id", requestId);
   return out;
 }
