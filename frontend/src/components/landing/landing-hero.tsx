@@ -12,6 +12,7 @@ import { homeFor, useAuth } from "@/lib/auth";
 import type { ParticleEngine } from "@/features/particles/engine";
 import type Lenis from "lenis";
 import { INTRO_END, bgProgress, uiProgress } from "@/features/particles/timeline";
+import { canHoldForIntro, introStillWanted } from "@/features/particles/intro-gate";
 import styles from "./landing.module.css";
 
 export interface HeroNavItem {
@@ -246,6 +247,20 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
       onScroll(); // sync the scroll-linked state (a reload can land mid-page)
       if (window.location.hash) jumpTo(window.location.hash, false);
     } else {
+      // Hold the black curtain (stop the CSS fallback fade) while the font and the engine load, if it is still black.
+      const curtain = root.querySelector<HTMLElement>("[data-curtain]");
+      const heldAt = performance.now();
+      const held = canHoldForIntro({
+        curtainOpacity: curtain ? parseFloat(getComputedStyle(curtain).opacity) : 0,
+        hash: window.location.hash,
+        reducedMotion: false,
+        webgl2: true,
+      });
+      if (held) {
+        root.dataset.mode = "hold";
+        setNavInert(true);
+        setVar("--ui", "0");
+      }
       (async () => {
         // Load only the display face: the generated "Fallback" faces point at local() fonts that may not exist
         // (e.g. Arial on Linux), and one failed face would reject the whole load.
@@ -271,9 +286,8 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         }
         const { createParticleEngine } = await import("@/features/particles/engine");
         if (cancelled) return;
-        // The CSS fallback intro starts at 1.6 s; if we are later than that (slow device), or the URL points at a
-        // section, start settled.
-        const intro = performance.now() < 1400 && !window.location.hash;
+        // Play the intro only if the curtain was held and the engine arrived within the hold budget; else start settled.
+        const intro = held && introStillWanted(heldAt, performance.now());
         root.dataset.mode = "engine";
         if (intro) {
           setNavInert(true);
@@ -347,7 +361,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
 
   return (
     <div ref={rootRef} className={styles.root} data-mode="boot" data-docked="false" data-logo="off">
-      <div className={styles.curtain} aria-hidden />
+      <div className={styles.curtain} data-curtain aria-hidden />
 
       <div className={styles.hero}>
         {/* A quiet dot grid under the page, and two registration marks at the edges (as in the reference's frame). */}
