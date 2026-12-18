@@ -12,6 +12,7 @@ from app.config import get_settings
 from app.models import (
     AgentRun,
     AgentStep,
+    Checklist,
     ModelCallLedger,
     Paper,
     Project,
@@ -238,3 +239,20 @@ def test_demo_similarity_never_looks_at_real_projects(demo_on, client, make_proj
     assert res.status_code == 200
     body = res.json()
     assert body["pairs"] == [] and body["compared"] <= 1 and body["pending"] == 0
+
+
+def test_a_customized_stock_checklist_stays_out_of_the_demo(monkeypatch, session, client, faculty):
+    monkeypatch.setattr(get_settings(), "public_demo", True)
+    seed_checklists(session)
+    slug = public_demo.workspace()["checklist_slug"]
+    stock = session.exec(select(Checklist).where(Checklist.slug == slug)).one()
+    stock.customized = True
+    session.add(stock)
+    session.commit()
+    public_demo.ensure_public_demo(session)
+    headers, _ = _session(client, "student")
+    assert slug not in [c["slug"] for c in client.get("/api/checklists", headers=headers).json()]
+    assert client.get(f"/api/checklists/{stock.id}", headers=headers).status_code == 404
+    pid = client.get("/api/projects", headers=headers).json()[0]["id"]
+    assert session.get(Project, pid).checklist_id != stock.id
+    assert session.exec(select(Review).where(Review.project_id == pid)).all() == []

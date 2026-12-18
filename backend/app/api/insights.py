@@ -74,15 +74,16 @@ def project_insights(
         encoder = get_encoder()
         novelty = project_novelty(session, project, encoder)
         vector = novelty.pop("project_vector")
-        hits = similar_to(session, project, vector, settings.similar_threshold, encoder.name)
+        hits = (
+            []  # the demo project is the only demo project: no cohort to compare, real projects never read
+            if public_demo.is_demo_user(user)
+            else similar_to(session, project, vector, settings.similar_threshold, encoder.name)
+        )
     except Exception as exc:  # noqa: BLE001
         session.rollback()
         raise _unavailable() from exc
     if novelty.pop("needs_refresh"):
         background.add_task(refresh_project_ml, project.id)
-    if public_demo.is_demo_user(user):  # the demo compares itself with demo projects only
-        demo_projects = set(session.exec(select(Project.id).where(public_demo.demo_projects_clause())).all())
-        hits = [(pid, sim) for pid, sim in hits if pid in demo_projects]
     similar: dict[str, Any] = {"threshold": settings.similar_threshold, "count": len(hits)}
     if user.role in STAFF and hits and not public_demo.is_demo_user(user):
         sims = dict(hits[:STAFF_LIST_LIMIT])

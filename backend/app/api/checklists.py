@@ -12,11 +12,8 @@ router = APIRouter(prefix="/api/checklists", tags=["checklists"])
 
 
 def _demo_may_see(session: Session, user: User, checklist: Checklist) -> bool:
-    """Demo accounts see the stock checklists and the one their project uses, never staff-made rubrics."""
-    if not public_demo.is_demo_user(user) or not checklist.customized:
-        return True
-    used = select(Project.checklist_id).where(col(Project.owner_id).in_(public_demo.demo_owner_ids()))
-    return checklist.id in set(session.exec(used).all())
+    """Demo accounts see the stock checklists only, never ones staff made or customized."""
+    return not public_demo.is_demo_user(user) or not checklist.customized
 
 
 def _get_or_404(session: Session, checklist_id: int, user: User | None = None) -> Checklist:

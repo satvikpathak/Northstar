@@ -171,8 +171,13 @@ def _load(session: Session, users: dict[str, User], today: date) -> Project:
     tables = data["tables"]
     source = tables["project"][0]
     days = ((today - timedelta(days=1)) - date.fromisoformat(source["start_date"])).days
+    # Only a stock checklist: one staff have customized is theirs and stays out of the public demo.
     checklist = (
-        session.exec(select(Checklist).where(Checklist.slug == data.get("checklist_slug"))).first()
+        session.exec(
+            select(Checklist).where(
+                Checklist.slug == data.get("checklist_slug"), col(Checklist.customized).is_(False)
+            )
+        ).first()
         if data.get("checklist_slug")
         else None
     )
