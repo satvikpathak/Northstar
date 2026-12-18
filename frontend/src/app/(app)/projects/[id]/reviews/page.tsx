@@ -83,6 +83,7 @@ export default function ReviewsPage() {
     onDone: async (s) => {
       qc.invalidateQueries({ queryKey: qk.submissions(id) });
       if (s.status !== "done") return;
+      if (s.recorded) return; // demo mode: the recorded review is in the drawer; nothing was saved here
       try {
         const list = await qc.fetchQuery({ queryKey: qk.reviews(id), queryFn: () => api.reviews.list(id), staleTime: 0 });
         const runId = s.root?.runId;
