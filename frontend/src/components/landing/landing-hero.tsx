@@ -120,6 +120,9 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
     let docked = false;
     let scrollLocked = false;
     let fadeMarked = false;
+    // The hero copy, its button and the bar take clicks as soon as they are visibly in (half faded in), not only when
+    // the whole intro timeline ends about a second later: a visible button that ignores a click reads as broken.
+    let uiLive = false;
     let holdTimer: number | undefined;
     const html = document.documentElement;
     // The spacer under the hero collapses when the wordmark docks, so the first section rises into view behind the
@@ -319,7 +322,12 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
               performance.mark("tessa:bg-fade-start", { detail: { introTime: t } });
             }
             setVar("--curtain", String(1 - bg));
-            setVar("--ui", String(uiProgress(t)));
+            const ui = uiProgress(t);
+            setVar("--ui", String(ui));
+            if (!uiLive && ui >= 0.5) {
+              uiLive = true;
+              setNavInert(false);
+            }
             engine?.setColor(mix(INTRO_INK, finalInk(), bg));
             if (t >= INTRO_END) showFinal();
           },
