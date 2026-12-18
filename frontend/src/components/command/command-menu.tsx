@@ -75,11 +75,13 @@ export default function CommandMenu({
   onOpenChange,
   initialSearch,
   shortcuts,
+  returnFocus,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   initialSearch: string;
   shortcuts: Shortcut[];
+  returnFocus: React.RefObject<HTMLElement | null>;
 }) {
   const router = useRouter();
   const projects = useProjects();
@@ -95,6 +97,7 @@ export default function CommandMenu({
 
   const go = (href: string) => {
     onOpenChange(false);
+    if (window.location.pathname === href) return; // already there: no navigation, no progress bar
     startRouteProgress();
     router.push(href);
   };
@@ -105,6 +108,14 @@ export default function CommandMenu({
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
+          onCloseAutoFocus={(e) => {
+            // Back to the control that opened the menu, if it is still on the page (the phone menu may have closed).
+            const el = returnFocus.current;
+            if (el?.isConnected) {
+              e.preventDefault();
+              el.focus({ preventScroll: true });
+            }
+          }}
           className="fixed top-[12dvh] left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-[0_32px_80px_-24px_rgb(0_0_0/0.45)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
         >
           <DialogPrimitive.Title className="sr-only">Command menu</DialogPrimitive.Title>

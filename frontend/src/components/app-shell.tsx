@@ -109,7 +109,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-/** Opens the command menu: a wide "Search" field in the sidebar, an icon in the phone top bar, a pill on desktop. */
+/** Opens the command menu: a wide "Search" field in the sidebar (also in the phone menu), an icon in the tablet top bar. */
 function SearchButton({ wide, onNavigate }: { wide?: boolean; onNavigate?: () => void }) {
   const { open } = useCommandMenu();
   const [mac, setMac] = React.useState(true);
