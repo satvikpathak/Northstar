@@ -36,7 +36,7 @@ export function FrameGuard({ children }: { children: React.ReactNode }) {
           rel="noopener noreferrer"
           className="font-medium text-foreground underline underline-offset-2"
         >
-          Open it in a new tab
+          Open it in a new tab (you may need to sign in there)
         </a>
       </p>
     </div>

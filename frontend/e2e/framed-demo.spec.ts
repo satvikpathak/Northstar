@@ -29,6 +29,32 @@ test("the portfolio site can frame the app, and the one-click demo works inside 
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/framed-demo.png` });
 });
 
+test("the framed demo works when the browser blocks storage in the frame (Incognito default)", async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    const blocked = () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    };
+    Storage.prototype.getItem = blocked;
+    Storage.prototype.setItem = blocked;
+    Storage.prototype.removeItem = blocked;
+  });
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" && /SecurityError|Application error/.test(m.text())) errors.push(m.text());
+  });
+  await page.route(PORTFOLIO, (route) => route.fulfill({ contentType: "text/html", body: framePage(`${baseURL}/`) }));
+  await page.goto(PORTFOLIO);
+  const app = page.frameLocator("#app");
+  const cta = app.getByRole("button", { name: "Try the demo, no sign-up" }).locator("visible=true").first();
+  await expect(cta).toBeVisible();
+  await cta.click();
+  await expect(app.getByRole("region", { name: "Read-only demo" })).toBeVisible();
+  await expect(app.getByText("Pneumonia detection from chest X-rays").locator("visible=true").first()).toBeVisible();
+  await expect(app.getByText(/Application error/)).toHaveCount(0);
+  expect(errors).toEqual([]);
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/framed-demo-storage-blocked.png` });
+});
+
 test("any other site is refused", async ({ page, baseURL }) => {
   const refusals: string[] = [];
   page.on("console", (m) => {
