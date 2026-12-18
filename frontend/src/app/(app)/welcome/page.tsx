@@ -24,8 +24,8 @@ export default function WelcomePage() {
         title="Add your AI key (optional)"
         description="You can skip this. Northstar works without a key; a key only lets the agents write new answers for your own project."
       />
-      {/* Three short answers side by side (stacked on phones) instead of one dense paragraph block. */}
-      <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+      {/* Three short answers in a hairline row (stacked on phones), numbered like the landing's sections. */}
+      <ul className="mt-8 grid border-y sm:grid-cols-3 sm:divide-x max-sm:divide-y">
         {[
           {
             Icon: Sparkles,
@@ -43,10 +43,13 @@ export default function WelcomePage() {
             body: "We check it with one tiny call, store it encrypted and only ever show its last 4 characters. Your runs use only your key, and you pay your provider directly. Delete it any time in Settings.",
           },
         ].map(({ Icon, title, body }, i) => (
-          <li key={title} className="motion-enter rounded-xl border bg-card/60 p-4" style={{ "--i": i } as React.CSSProperties}>
-            <Icon className="size-4 text-muted-foreground" aria-hidden />
-            <p className="mt-2.5 text-sm font-medium">{title}</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
+          <li key={title} className="motion-enter py-5 sm:px-5 sm:first:pl-0 sm:last:pr-0" style={{ "--i": i } as React.CSSProperties}>
+            <p className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+              0{i + 1}
+              <Icon className="size-3.5" aria-hidden />
+            </p>
+            <p className="mt-3 text-[15px] font-semibold tracking-tight">{title}</p>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-pretty text-muted-foreground">{body}</p>
           </li>
         ))}
       </ul>

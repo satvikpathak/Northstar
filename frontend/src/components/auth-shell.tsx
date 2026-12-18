@@ -8,15 +8,15 @@ import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AGENTS } from "@/lib/agents";
 
-/** The Mentor's grey would vanish on the panel, so it takes the panel's own ink; the specialists keep their colours. */
-function Cursor({ color }: { color?: string }) {
+/** Monochrome, like the agents that build the landing: names carry who is who, not colours. */
+function Cursor() {
   return (
     <svg viewBox="0 0 18 20" aria-hidden className="mt-0.5 size-4 shrink-0">
       <path
         d="M2 1.5 L2 16.5 L6.2 12.6 L9.2 18.8 L11.9 17.5 L8.9 11.4 L14.6 11.2 Z"
-        fill={color ?? "color-mix(in srgb, var(--background) 75%, transparent)"}
+        fill="var(--background)"
         stroke="currentColor"
-        strokeOpacity="0.6"
+        strokeOpacity="0.35"
         strokeWidth="1.2"
         strokeLinejoin="round"
       />
@@ -46,7 +46,7 @@ function AgentsPanel() {
         <ul className="mt-8 grid gap-3 border-t border-background/15 pt-6">
           {agents.map((a, i) => (
             <li key={a.key} className="motion-enter flex items-start gap-3" style={{ "--i": i + 2 } as React.CSSProperties}>
-              <Cursor color={a.key === "mentor" ? undefined : a.hex} />
+              <Cursor />
               <span className="min-w-0 text-sm">
                 <span className="font-medium">{a.name}</span>
                 <span className="text-background/60"> · {a.role}</span>

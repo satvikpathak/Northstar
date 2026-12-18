@@ -33,10 +33,10 @@ export function workersOf(root: RunNode, streaming: boolean): Worker[] {
   return out;
 }
 
-export function Cursor({ color, className }: { color: string; className?: string }) {
+export function Cursor({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 18 20" aria-hidden className={cn("size-3.5 shrink-0", className)}>
-      <path d="M2 1.5 L2 16.5 L6.2 12.6 L9.2 18.8 L11.9 17.5 L8.9 11.4 L14.6 11.2 Z" fill={color} stroke="var(--background)" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M2 1.5 L2 16.5 L6.2 12.6 L9.2 18.8 L11.9 17.5 L8.9 11.4 L14.6 11.2 Z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="1.4" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -69,11 +69,10 @@ export function AgentsAtWork({ root, streaming, className }: { root: RunNode | n
             <span
               className={cn(
                 "inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium transition-colors duration-300",
-                w.state === "working" ? "border-current/30 bg-card shadow-sm" : "border-transparent bg-muted/70",
+                w.state === "working" ? "border-foreground/20 bg-card text-foreground shadow-sm" : "border-transparent bg-muted/70 text-muted-foreground",
               )}
-              style={{ color: m.hex }}
             >
-              <Cursor color={m.hex} className={cn(w.state === "working" && "agent-cursor-working")} />
+              <Cursor className={cn(w.state === "working" && "agent-cursor-working")} />
               <span className="text-foreground">{m.name}</span>
               {w.parent && <span className="sr-only">, from {agentMeta(w.parent).name}</span>}
               {w.state === "working" ? (

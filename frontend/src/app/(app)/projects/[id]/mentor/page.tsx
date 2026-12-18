@@ -7,7 +7,7 @@ import type { RecordedInfo } from "@/lib/types";
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarRange, Database, Lightbulb, ListTree, PanelRightClose, PanelRightOpen, Target, UserRound } from "lucide-react";
+import { ArrowUpRight, ListTree, PanelRightClose, PanelRightOpen, UserRound } from "lucide-react";
 import { AgentAvatar } from "@/components/agent-badge";
 import { RunStatusBadge } from "@/components/health";
 import { Markdown } from "@/components/markdown";
@@ -15,7 +15,8 @@ import { Composer } from "@/components/mentor/composer";
 import { useProjectId } from "@/components/project/use-project-id";
 import { ErrorState } from "@/components/states";
 import { Trace } from "@/components/trace/trace";
-import { AgentsAtWork } from "@/components/trace/agents-at-work";
+import { AgentsAtWork, Cursor as AgentCursor } from "@/components/trace/agents-at-work";
+import { AGENTS } from "@/lib/agents";
 import { UsageMeter } from "@/components/trace/usage-meter";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -38,10 +39,10 @@ interface Turn {
 }
 
 const SUGGESTIONS = [
-  { icon: Target, text: "Refine our scope into SMART objectives with a feasibility score" },
-  { icon: Database, text: "Find public datasets and key papers for our project" },
-  { icon: CalendarRange, text: "Plan our milestones so we hit the deadline" },
-  { icon: Lightbulb, text: "What should we focus on this week?" },
+  "Refine our scope into SMART objectives with a feasibility score",
+  "Find public datasets and key papers for our project",
+  "Plan our milestones so we hit the deadline",
+  "What should we focus on this week?",
 ];
 
 type Selected = { type: "turn"; id: string } | { type: "run"; runId: number } | null;
@@ -100,7 +101,25 @@ function HistoryRunTrace({ runId, projectId }: { runId: number; projectId: strin
 
 function TracePanel({ selected, turns, projectId, live }: { selected: Selected; turns: Turn[]; projectId: string; live: { root: RunNode | null; streaming: boolean; turnId: string | null } }) {
   if (!selected) {
-    return <p className="text-sm text-muted-foreground">Send a message to see each step the agents take: their reasoning, tool calls, delegations and proposals.</p>;
+    return (
+      <div className="grid gap-5">
+        <p className="text-sm text-pretty text-muted-foreground">Send a message to see each step the agents take: their reasoning, tool calls, delegations and proposals.</p>
+        <div>
+          <p className="label-muted">Who can appear here</p>
+          <ul className="mt-2 divide-y border-y">
+            {Object.values(AGENTS).map((a) => (
+              <li key={a.key} className="flex items-baseline gap-2.5 py-2 text-[13px]">
+                <AgentCursor className="translate-y-0.5 opacity-70" />
+                <span className="font-medium">{a.name}</span>
+                <span className="min-w-0 truncate text-muted-foreground" title={a.role}>
+                  {a.role}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
   }
   if (selected.type === "run") return <HistoryRunTrace runId={selected.runId} projectId={projectId} />;
   const turn = turns.find((t) => t.id === selected.id);
@@ -231,22 +250,36 @@ export default function MentorPage() {
           ) : history.isError ? (
             <ErrorState error={history.error} onRetry={() => history.refetch()} title="Couldn't load the conversation" />
           ) : empty ? (
-            <div className="mx-auto flex h-full max-w-lg flex-col items-center justify-center text-center">
-              <AgentAvatar agent="mentor" className="size-11 rounded-xl [&_svg]:size-5" />
-              <h3 className="mt-3 text-base font-semibold">How can I help with your project?</h3>
-              <p className="mt-1 text-sm text-muted-foreground">I can answer directly or bring in a specialist. Anything that changes your project comes back to you as a proposal.</p>
-              <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s.text}
-                    onClick={() => send(s.text)}
-                    className="flex items-start gap-2.5 rounded-lg border bg-card p-3 text-left text-[13px] transition-colors outline-none hover:border-primary/30 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <s.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                    {s.text}
-                  </button>
-                ))}
+            <div className="mx-auto flex h-full w-full max-w-xl flex-col justify-center py-4">
+              <div className="motion-enter flex items-center gap-2 text-xs text-muted-foreground">
+                <AgentAvatar agent="mentor" className="size-6 rounded-md [&_svg]:size-3.5" />
+                Mentor
               </div>
+              <h3 className="motion-enter mt-4 font-display-tight text-[clamp(1.75rem,3.2vw,2.5rem)] text-balance" style={{ "--i": 1 } as React.CSSProperties}>
+                How can I help with your project?
+              </h3>
+              <p className="motion-enter mt-3 max-w-md text-sm text-pretty text-muted-foreground" style={{ "--i": 2 } as React.CSSProperties}>
+                I can answer directly or bring in a specialist. Anything that changes your project comes back to you as a proposal.
+              </p>
+              <ol className="mt-7 divide-y border-y">
+                {SUGGESTIONS.map((text, i) => (
+                  <li key={text} className="motion-enter" style={{ "--i": i + 3 } as React.CSSProperties}>
+                    <button
+                      onClick={() => send(text)}
+                      className="group flex w-full items-baseline gap-4 py-3 text-left text-sm transition-colors outline-none hover:text-foreground focus-visible:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    >
+                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums" aria-hidden>
+                        0{i + 1}
+                      </span>
+                      <span className="flex-1">{text}</span>
+                      <ArrowUpRight
+                        className="size-4 shrink-0 translate-y-0.5 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0 group-hover:text-foreground motion-reduce:transition-none"
+                        aria-hidden
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ol>
             </div>
           ) : (
             <div className="mx-auto grid max-w-3xl gap-5">

@@ -3,7 +3,6 @@
 /** How it works cards: one flip card per agent, from GET /api/public/agents (usePublicAgents), built by the agents. */
 
 import * as React from "react";
-import { agentMeta } from "@/lib/agents";
 import { motionAllowed } from "@/lib/motion/config";
 import { usePublicAgents } from "@/lib/public";
 import { CubeCard } from "./cube-card";
@@ -78,7 +77,7 @@ function useAgentSwarm(list: React.RefObject<HTMLOListElement | null>, agents: {
         load.then(({ runAgentSwarm }) => {
           if (cancelled) return;
           try {
-            stop = runAgentSwarm(ol, agents.map((a) => ({ name: a.name, color: agentMeta(a.key).hex })));
+            stop = runAgentSwarm(ol, agents.map((a) => ({ name: a.name, color: "var(--foreground)" })));
           } catch {
             finish(); // never leave the cards faint
           }
