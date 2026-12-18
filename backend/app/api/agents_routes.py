@@ -110,13 +110,14 @@ def _replay(request: Request, run_id: int) -> EventSourceResponse:
     from app.services.rate_limit import client_ip
 
     ip = client_ip(request)
-    if not replay_slots.acquire(ip):
+    slot = replay_slots.acquire(ip)
+    if slot is None:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "The demo is busy right now. Please try again in a minute.",
             headers={"Retry-After": "30"},
         )
-    return _stream(replay_slots.guarded(ip, recorded.replay(run_id)))
+    return _stream(replay_slots.guarded(ip, slot, recorded.replay(run_id)))
 
 
 def _iso(value: datetime | None) -> str | None:

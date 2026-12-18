@@ -131,6 +131,8 @@ def build_detail(session: Session, project: Project, demo_view: bool = False) ->
         )
     )
     checklist = session.get(Checklist, project.checklist_id) if project.checklist_id else None
+    if demo_view and checklist is not None and checklist.customized:
+        checklist = None  # staff edited the stock checklist: theirs, not the public demo's
     datasets = session.exec(
         select(DatasetCandidate)
         .where(DatasetCandidate.project_id == pid)

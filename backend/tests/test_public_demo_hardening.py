@@ -55,13 +55,40 @@ def test_concurrent_replay_streams_are_capped_per_ip_and_overall(monkeypatch):
     replay_slots.reset()
     monkeypatch.setattr(get_settings(), "replay_streams_ip", 2)
     monkeypatch.setattr(get_settings(), "replay_streams_total", 3)
-    assert replay_slots.acquire("1.1.1.1") and replay_slots.acquire("1.1.1.1")
-    assert not replay_slots.acquire("1.1.1.1")  # per IP
+    first, second = replay_slots.acquire("1.1.1.1"), replay_slots.acquire("1.1.1.1")
+    assert first and second
+    assert replay_slots.acquire("1.1.1.1") is None  # per IP
     assert replay_slots.acquire("2.2.2.2")
-    assert not replay_slots.acquire("3.3.3.3")  # overall
-    replay_slots.release("1.1.1.1")
+    assert replay_slots.acquire("3.3.3.3") is None  # overall
+    replay_slots.release("1.1.1.1", first)
     assert replay_slots.acquire("3.3.3.3")
     replay_slots.reset()
+
+
+def test_an_expired_slot_never_frees_a_newer_stream(monkeypatch):
+    replay_slots.reset()
+    monkeypatch.setattr(get_settings(), "replay_streams_ip", 1)
+    clock = [1000.0]
+    monkeypatch.setattr(replay_slots.time, "monotonic", lambda: clock[0])
+    old = replay_slots.acquire("1.1.1.1")
+    clock[0] += replay_slots.STALE_AFTER_S + 1  # the old stream outlived its slot
+    new = replay_slots.acquire("1.1.1.1")
+    assert old and new and old != new
+    replay_slots.release("1.1.1.1", old)  # the old stream ends late
+    assert replay_slots.in_use() == 1  # the new stream keeps its slot
+    replay_slots.reset()
+
+
+def test_a_customized_stock_checklist_is_not_shown_in_the_demo_project(demo_on, client):
+    from app.models import Checklist
+
+    pid = _demo_project_id(demo_on)
+    project = demo_on.get(Project, pid)
+    checklist = demo_on.get(Checklist, project.checklist_id)
+    checklist.customized = True
+    demo_on.add(checklist)
+    demo_on.commit()
+    assert client.get(f"/api/projects/{pid}", headers=_session(client)).json()["checklist"] is None
 
 
 def test_a_full_replay_pool_answers_429_before_the_stream_opens(demo_on, client, monkeypatch):
