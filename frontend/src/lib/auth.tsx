@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, isApiError } from "./api";
 import { ReadOnlyContext, setReadOnlySession } from "./read-only";
-import { getToken, onUnauthorized, setToken } from "./token";
+import { TOKEN_KEY, getToken, onUnauthorized, setToken } from "./token";
 import type { RegisterInput, Role, User } from "./types";
 
 type Status = "loading" | "authenticated" | "anonymous";
@@ -35,33 +35,61 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathRef = React.useRef(pathname);
   pathRef.current = pathname;
 
-  React.useEffect(() => {
-    let cancelled = false;
-    const startToken = getToken();
-    if (!startToken) {
+  // Bumped whenever this tab sets the session itself (login, register, demo, logout) or starts a new check: an
+  // answer from an older check then changes nothing.
+  const generation = React.useRef(0);
+
+  /** Load the user for the token in storage now. */
+  const resolveSession = React.useCallback(() => {
+    const gen = ++generation.current;
+    const token = getToken();
+    if (!token) {
+      setUser(null);
       setStatus("anonymous");
       return;
     }
-    // The answer is about startToken. If the session changed while it was on its way (a slow first answer while
-    // the API wakes up, and "Try the demo" meanwhile), it is ignored: the new session already set the user.
-    const stale = () => cancelled || getToken() !== startToken;
+    // The answer is about this token. If another tab changed the session while it was on its way (a slow answer
+    // while the API wakes up), check again with the token there now rather than waiting forever.
+    const settle = (apply: () => void) => {
+      if (gen !== generation.current) return;
+      if (getToken() !== token) resolveSession();
+      else apply();
+    };
     api.auth
       .me()
-      .then((u) => {
-        if (stale()) return;
-        setUser(u);
-        setStatus("authenticated");
-      })
-      .catch((err) => {
-        if (stale()) return;
-        if (isApiError(err, 401)) setToken(null);
-        setUser(null);
-        setStatus("anonymous");
-      });
-    return () => {
-      cancelled = true;
-    };
+      .then((u) =>
+        settle(() => {
+          setUser(u);
+          setStatus("authenticated");
+        }),
+      )
+      .catch((err) =>
+        settle(() => {
+          if (isApiError(err, 401)) setToken(null);
+          setUser(null);
+          setStatus("anonymous");
+        }),
+      );
   }, []);
+
+  React.useEffect(() => {
+    resolveSession();
+    // Another tab signed in, out, or as someone else: nothing cached from the old account, and load the new one.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== TOKEN_KEY && e.key !== null) return;
+      queryClient.clear();
+      setUser(null); // the old account must not show while the new one loads
+      setStatus("loading");
+      resolveSession();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      // A counter, not a DOM node: bumping the live value is the point (answers still on their way are dropped).
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      generation.current++;
+    };
+  }, [resolveSession, queryClient]);
 
   React.useEffect(() => {
     onUnauthorized(() => {
@@ -78,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = React.useCallback(async (email: string, password: string) => {
     const res = await api.auth.login(email, password);
+    generation.current++;
     setToken(res.token);
     setUser(res.user);
     setStatus("authenticated");
@@ -86,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = React.useCallback(async (input: RegisterInput) => {
     const res = await api.auth.register(input);
+    generation.current++;
     setToken(res.token);
     setUser(res.user);
     setStatus("authenticated");
@@ -95,6 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const startDemo = React.useCallback(
     async (role: "student" | "faculty") => {
       const res = await api.demo.session(role);
+      generation.current++;
       setToken(res.token);
       queryClient.clear(); // switching views: nothing cached from the other account
       setUser(res.user);
@@ -106,6 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = React.useCallback(
     (to: string = "/login") => {
+      generation.current++;
       if (to !== "/login") {
         // Leaving for a public page (exit the demo, or sign up): load it fresh, so the signed-in pages never
         // see the signed-out state first and bounce to /login.
@@ -127,13 +159,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   setReadOnlySession(readOnly); // read by request(); set during render so the first request already sees it
 
   const value = React.useMemo<AuthContextValue>(
-    () => ({ user, status, login, register, startDemo, logout, isStaff: user?.role === "faculty" || user?.role === "admin" }),
+    () => ({
+      user,
+      status,
+      login,
+      register,
+      startDemo,
+      logout,
+      isStaff: user?.role === "faculty" || user?.role === "admin",
+    }),
     [user, status, login, register, startDemo, logout],
   );
 
   return (
     <AuthContext.Provider value={value}>
-      <ReadOnlyContext.Provider value={readOnly}>{children}</ReadOnlyContext.Provider>
+      <ReadOnlyContext.Provider value={readOnly}>
+        {children}
+      </ReadOnlyContext.Provider>
     </AuthContext.Provider>
   );
 }
@@ -157,7 +199,11 @@ export function safeNext(next: string | null): string | null {
     try {
       const url = new URL(next, window.location.origin);
       // Dot segments can normalise to "//host" (e.g. "/a/..//evil.com"), which is protocol-relative.
-      if (url.origin !== window.location.origin || url.pathname.startsWith("//")) return null;
+      if (
+        url.origin !== window.location.origin ||
+        url.pathname.startsWith("//")
+      )
+        return null;
       return url.pathname + url.search + url.hash;
     } catch {
       return null;
