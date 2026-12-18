@@ -13,7 +13,7 @@ import type { RunNode } from "@/lib/trace";
 import { cn } from "@/lib/utils";
 
 type State = "working" | "done" | "stopped";
-type Worker = { key: string; agent: string; state: State; depth: number; parent: string | null };
+type Worker = { key: string; agent: string; state: State; depth: number; parent: string | null; parentKey: string | null };
 
 function stateOf(node: RunNode, streaming: boolean): State {
   if (node.status === "running" || node.status === "pending") return streaming ? "working" : "stopped";
@@ -23,13 +23,13 @@ function stateOf(node: RunNode, streaming: boolean): State {
 /** Depth-first: the run's own agent, then each delegation in the order it happened. */
 export function workersOf(root: RunNode, streaming: boolean): Worker[] {
   const out: Worker[] = [];
-  const walk = (node: RunNode, path: string, depth: number, parent: string | null) => {
-    out.push({ key: path, agent: node.agent, state: stateOf(node, streaming), depth, parent });
+  const walk = (node: RunNode, path: string, depth: number, parent: string | null, parentKey: string | null) => {
+    out.push({ key: path, agent: node.agent, state: stateOf(node, streaming), depth, parent, parentKey });
     node.items.forEach((item) => {
-      if (item.kind === "delegate" && item.child) walk(item.child, `${path}/${item.id}`, depth + 1, node.agent);
+      if (item.kind === "delegate" && item.child) walk(item.child, `${path}/${item.id}`, depth + 1, node.agent, path);
     });
   };
-  walk(root, "root", 0, null);
+  walk(root, "root", 0, null, null);
   return out;
 }
 
@@ -54,13 +54,16 @@ export function AgentsAtWork({ root, streaming, className }: { root: RunNode | n
         const m = agentMeta(w.agent);
         return (
           <li key={w.key} className="motion-enter flex shrink-0 items-center gap-1" style={{ "--i": i } as React.CSSProperties}>
-            {/* A chevron where work is handed down a level; between agents the same agent delegated to, a dot. */}
+            {/* Right after the agent that handed it the work: a chevron. Anywhere else: a dot and the delegating
+                agent's name, so the row never suggests a hand-off that did not happen. */}
             {i > 0 &&
-              (w.depth > workers[i - 1].depth ? (
+              (workers[i - 1].key === w.parentKey ? (
                 <ChevronRight className="size-3 text-muted-foreground/70" aria-hidden />
               ) : (
-                <span className="px-0.5 text-muted-foreground/50" aria-hidden>
-                  ·
+                <span className="flex items-center gap-0.5 pl-1 text-[10px] whitespace-nowrap text-muted-foreground" aria-hidden>
+                  <span className="pr-1 text-muted-foreground/50">·</span>
+                  {w.parent && agentMeta(w.parent).name}
+                  <ChevronRight className="size-3 text-muted-foreground/70" />
                 </span>
               ))}
             <span

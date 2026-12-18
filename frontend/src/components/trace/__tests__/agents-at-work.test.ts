@@ -21,6 +21,16 @@ describe("workersOf", () => {
     ]);
   });
 
+  it("records who handed each agent its work", () => {
+    const root = run("mentor", "done", [run("planner", "done", [run("datasets", "done")]), run("scope", "done")]);
+    expect(workersOf(root, false).map((w) => [w.agent, w.parent, w.parentKey])).toEqual([
+      ["mentor", null, null],
+      ["planner", "mentor", "root"],
+      ["datasets", "planner", "root/d0"],
+      ["scope", "mentor", "root"],
+    ]);
+  });
+
   it("marks agents still open when the stream has ended as stopped, and failures as stopped", () => {
     const root = run("mentor", "running", [run("scope", "failed")]);
     expect(workersOf(root, false).map((w) => w.state)).toEqual(["stopped", "stopped"]);
