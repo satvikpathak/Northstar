@@ -2,7 +2,7 @@
 
 /**
  * Bring your own key: pick Anthropic, OpenAI or Gemini, follow the steps to get a key, pick a model and save.
- * The server checks the key with one free call, stores it encrypted and never sends it back: after saving only
+ * The server checks the key with a one-token call, stores it encrypted and never sends it back: after saving only
  * the provider, the model and the last 4 characters are shown. Used on /welcome (skippable) and in Settings.
  */
 
@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { aiKeyQk, priceText, useAiKey, useAiProviders } from "@/lib/ai-key";
+import { aiKeyQk, keyFormActions, priceText, useAiKey, useAiProviders } from "@/lib/ai-key";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { AiKeyStatus, AiProvider } from "@/lib/types";
@@ -114,6 +114,14 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
     },
     onError: (err) => setError(errorText(err)),
   });
+  const removeUnreadable = useMutation({
+    mutationFn: () => api.account.deleteAiKey(),
+    onSuccess: () => {
+      qc.setQueryData<AiKeyStatus>(aiKeyQk, (s) => (s ? { ...s, key: null } : s));
+      toast.success("Key deleted. Agent actions show recorded runs until you save a new one.");
+    },
+    onError: (err) => toast.error(errorText(err)),
+  });
 
   if (status.isLoading || providers.isLoading) return <Skeleton className="h-40 w-full" />;
   if (status.isError || providers.isError || !provider) return <p className="text-sm text-destructive">Could not load the key settings. Please reload the page.</p>;
@@ -121,11 +129,13 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
 
   const storageOff = status.data?.storage_configured === false;
   const unreadable = status.data?.key && !status.data.key.usable ? status.data.key : null;
+  const actions = keyFormActions(status.data, replacing);
   return (
     <form
       className="grid gap-5"
       onSubmit={(e) => {
         e.preventDefault();
+        if (save.isPending || removeUnreadable.isPending) return; // never a save and a delete at once
         if (!apiKey.trim()) return setError("Paste your API key first.");
         save.mutate();
       }}
@@ -179,7 +189,7 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
         label="API key"
         htmlFor="ai-key"
         error={error}
-        hint={`Checked with one free call to ${provider.name}, then stored encrypted. It is never shown again: only its last 4 characters.`}
+        hint={`Checked with a one-token call to ${provider.name} (a few tokens on your key), then stored encrypted. It is never shown again: only its last 4 characters.`}
       >
         <Input
           id="ai-key"
@@ -195,12 +205,17 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
       {provider.degraded.length > 0 && <p className="text-xs text-muted-foreground">{provider.degraded.join(" ")}</p>}
       {storageOff && <p className="text-xs text-warning">Saving keys is turned off on this server, so the agents show recorded runs.</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" loading={save.isPending} disabled={storageOff}>
+        <Button type="submit" loading={save.isPending} disabled={storageOff || removeUnreadable.isPending}>
           Check and save key
         </Button>
-        {status.data?.key && (
+        {actions.cancel && (
           <Button type="button" variant="ghost" onClick={() => setReplacing(false)}>
             Cancel
+          </Button>
+        )}
+        {actions.remove && (
+          <Button type="button" variant="ghost" loading={removeUnreadable.isPending} disabled={save.isPending} onClick={() => removeUnreadable.mutate()}>
+            <Trash2 /> Delete saved key
           </Button>
         )}
       </div>

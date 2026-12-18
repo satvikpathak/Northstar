@@ -218,3 +218,28 @@ async def test_checkin_on_the_users_own_key_skips_the_shared_global_cap(session,
     llm.set_client_factory(lambda: own)
     nudge = await run_checkin(session, project, commit_counter=_no_commits, user_id=student.id)
     assert nudge.data["source"] == "llm" and len(own.messages.calls) == 1
+
+
+def test_spend_on_users_own_keys_does_not_count_towards_the_shared_global_cap(session, project):
+    from app.services import spend_ledger
+    from app.services.usage_limits import global_cost_today, project_cost_today
+
+    bind = session.get_bind()
+    own, problem = spend_ledger.reserve(
+        bind, model="claude-opus-5-5", amount=2.5, project_id=project.id, user_id=None, include_global=False
+    )
+    assert problem is None
+    spend_ledger.settle(bind, own, 2.5)
+    server, problem = spend_ledger.reserve(
+        bind, model="claude-opus-5-5", amount=1.0, project_id=project.id, user_id=None
+    )
+    assert problem is None
+    spend_ledger.settle(bind, server, 1.0)
+    session.expire_all()
+    assert global_cost_today(session) == pytest.approx(1.0)  # only the server-paid call
+    assert project_cost_today(session, project.id) == pytest.approx(3.5)  # the project cap still sees both
+    # a server-paid call that fits under $3.00 because the BYOK $2.50 is not counted
+    _, problem = spend_ledger.reserve(
+        bind, model="claude-opus-5-5", amount=1.5, project_id=None, user_id=None
+    )
+    assert problem is None

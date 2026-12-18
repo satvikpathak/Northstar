@@ -601,3 +601,86 @@ def test_recordings_show_no_course_details():
     data = recorded.recordings()
     assert "course" not in data["redactions_note"].lower()
     assert "Course:" not in json.dumps(data)
+
+
+# ---------------------------------------------------------------- review 2: buckets, real validation
+
+
+def test_model_switches_cannot_lock_a_user_out_of_saving_a_key(client, session, student, secret, accept_keys):
+    from app.api.account import KEY_SAVES_PER_WINDOW
+
+    client.put("/api/account/ai-key", json={"provider": "gemini", "api_key": KEY}, headers=auth(student))
+    for _ in range(KEY_SAVES_PER_WINDOW + 2):  # use up (and pass) the model-switch limit
+        client.patch("/api/account/ai-key", json={"model": "gemini-3.5-flash-lite"}, headers=auth(student))
+    res = client.put(
+        "/api/account/ai-key", json={"provider": "openai", "api_key": KEY}, headers=auth(student)
+    )
+    assert res.status_code == 200, res.text
+
+
+async def test_openai_key_check_is_a_one_token_generation():
+    import httpx
+    import openai
+
+    calls = []
+
+    class Sdk:
+        def __init__(self, error=None):
+            self.error = error
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+            self.models = SimpleNamespace(retrieve=self._retrieve)
+
+        async def _create(self, **kwargs):
+            calls.append(kwargs)
+            if self.error:
+                raise self.error
+            return SimpleNamespace(choices=[])
+
+        async def _retrieve(self, model):
+            raise AssertionError("metadata only is not enough: the key must be able to generate")
+
+    from app.agents.providers import openai_client
+
+    await openai_client.validate("sk-test", "gpt-6-luna", sdk=Sdk())
+    assert calls[0]["model"] == "gpt-6-luna" and calls[0]["max_completion_tokens"] == 1
+    assert not calls[0].get("stream")
+    request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    denied = openai.PermissionDeniedError(
+        "You have insufficient permissions for this operation: sk-test",
+        response=httpx.Response(403, request=request),
+        body=None,
+    )
+    with pytest.raises(ProviderAPIError) as info:
+        await openai_client.validate("sk-test", "gpt-6-luna", sdk=Sdk(denied))
+    assert "sk-test" not in info.value.message and info.value.status_code == 403
+
+
+async def test_gemini_key_check_is_a_one_token_generation():
+    from google.genai import errors as genai_errors
+
+    from app.agents.providers import gemini_client
+
+    calls = []
+
+    class Sdk:
+        def __init__(self, error=None):
+            self.error = error
+            self.aio = SimpleNamespace(models=SimpleNamespace(generate_content=self._generate, get=self._get))
+
+        async def _generate(self, *, model, contents, config):
+            calls.append({"model": model, "config": config})
+            if self.error:
+                raise self.error
+            return SimpleNamespace(candidates=[])
+
+        async def _get(self, model):
+            raise AssertionError("metadata only is not enough: the key must be able to generate")
+
+    await gemini_client.validate("k", "gemini-4-hydrogen", sdk=Sdk())
+    assert calls[0]["model"] == "gemini-4-hydrogen" and calls[0]["config"].max_output_tokens == 1
+    denied = genai_errors.ClientError(
+        403, {"error": {"code": 403, "message": "Permission denied", "status": "PERMISSION_DENIED"}}
+    )
+    with pytest.raises(ProviderAPIError) as info:
+        await gemini_client.validate("k", "gemini-4-hydrogen", sdk=Sdk(denied))
+    assert "rejected the API key" in info.value.message

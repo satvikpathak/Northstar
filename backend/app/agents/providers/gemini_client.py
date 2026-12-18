@@ -228,9 +228,13 @@ class GeminiClient:
 
 
 async def validate(api_key: str, model: str, sdk: Any = None) -> None:
-    """One free metadata call: the key works and can see ``model``. Raises ProviderAPIError otherwise."""
+    """A one-token generation with ``model``: the key works and may generate with it (a key that can only
+    read model metadata fails here, at save time). Costs a few tokens on the user's key. Raises
+    ProviderAPIError with a user-safe message otherwise."""
     client = sdk or genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=20_000))
     try:
-        await client.aio.models.get(model=model)
+        await client.aio.models.generate_content(
+            model=model, contents="Reply with OK.", config=types.GenerateContentConfig(max_output_tokens=1)
+        )
     except Exception as exc:  # noqa: BLE001
         raise to_provider_error(exc, started=False) from None

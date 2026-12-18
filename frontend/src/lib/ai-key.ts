@@ -14,6 +14,13 @@ export function keyUsable(status: AiKeyStatus | undefined | null): boolean {
   return Boolean(status?.key?.usable);
 }
 
+/** The extra buttons beside "Check and save key": Cancel goes back to a usable saved key (so it is shown only
+ * while replacing one); Delete removes a saved key the server can no longer read. */
+export function keyFormActions(status: AiKeyStatus | undefined | null, replacing: boolean): { cancel: boolean; remove: boolean } {
+  const saved = status?.key;
+  return { cancel: Boolean(saved?.usable && replacing), remove: Boolean(saved && !saved.usable) };
+}
+
 export const WELCOME_SKIPPED = "northstar.welcome.skipped";
 
 /** Whether the signed-in user saved a key (provider, model, last 4 characters; never the key). */

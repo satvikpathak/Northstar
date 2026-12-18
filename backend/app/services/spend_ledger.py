@@ -220,7 +220,10 @@ def reserve(
     run_id: int | None = None,
     include_global: bool = True,
 ) -> tuple[int | None, LimitExceeded | None]:
-    """Reserve ``amount`` for one call: ``(entry_id, None)``, or ``(None, problem)`` if a cap would pass."""
+    """Reserve ``amount`` for one call: ``(entry_id, None)``, or ``(None, problem)`` if a cap would pass.
+
+    ``include_global=False`` marks a call on the user's own key: it skips the shared global cap and is
+    recorded with ``own_key`` so it never counts towards that cap either."""
     with _locked(engine) as conn:
         now = clock()  # after the lock: a call that waited across midnight counts on the new day
         start = start_of_utc_day(now)
@@ -253,6 +256,7 @@ def reserve(
                 status="reserved",
                 reserved_usd=amount,
                 actual_usd=0.0,
+                own_key=not include_global,
             )
         )
         return int(result.inserted_primary_key[0]), None

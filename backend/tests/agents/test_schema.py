@@ -128,3 +128,14 @@ def test_upgrade_indexes_agentrun_user_id():
     upgrade_agent_tables(engine)  # idempotent
     names = {ix["name"] for ix in inspect(engine).get_indexes("agentrun")}
     assert "ix_agentrun_user_id" in names
+
+
+def test_adds_the_ledger_own_key_flag_to_an_existing_ledger():
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE model_call_ledger (id INTEGER PRIMARY KEY, actual_usd FLOAT)"))
+        conn.execute(text("INSERT INTO model_call_ledger (actual_usd) VALUES (1.5)"))
+    assert upgrade_agent_tables(engine) == ["model_call_ledger.own_key"]
+    assert upgrade_agent_tables(engine) == []
+    with engine.connect() as conn:  # spend from before the flag was server-paid: it stays in the global total
+        assert not conn.execute(text("SELECT own_key FROM model_call_ledger")).scalar_one()

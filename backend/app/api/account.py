@@ -257,7 +257,7 @@ def get_ai_key(user: CurrentUser, session: SessionDep) -> dict[str, Any]:
 
 @router.put("/ai-key")
 async def save_ai_key(request: Request, user: CurrentUser, session: SessionDep) -> dict[str, Any]:
-    """Check the key with one free call to the provider, then store it encrypted. Replaces any saved key."""
+    """Check the key with a one-token call, then store it encrypted. Replaces any saved key."""
     provider, api_key, requested_model = await _read_key_body(request)
     if provider not in PROVIDERS:
         raise HTTPException(422, f"provider must be one of {', '.join(PROVIDERS)}")
@@ -295,7 +295,8 @@ async def set_ai_model(
     body: AiModelIn, request: Request, user: CurrentUser, session: SessionDep
 ) -> dict[str, Any]:
     """Pick another model of the same provider without entering the key again. The saved key is checked
-    against the new model first (one free call), so a model the key cannot use is never saved."""
+    against the new model first (a one-token call), so a model the key cannot use is never saved. Model
+    switches have their own rate-limit buckets: they can never use up the limit for saving a key."""
     row = user_keys.get_row(session, user.id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No API key is saved")
@@ -309,8 +310,8 @@ async def set_ai_model(
     enforce(
         session,
         [
-            ("ai-key-ip", client_ip(request), settings.auth_rate_limit_ip, settings.auth_rate_window_s),
-            ("ai-key-user", str(user.id), KEY_SAVES_PER_WINDOW, settings.auth_rate_window_s),
+            ("ai-model-ip", client_ip(request), settings.auth_rate_limit_ip, settings.auth_rate_window_s),
+            ("ai-model-user", str(user.id), KEY_SAVES_PER_WINDOW, settings.auth_rate_window_s),
         ],
     )
     try:

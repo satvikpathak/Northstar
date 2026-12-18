@@ -174,7 +174,7 @@ def test_the_ledger_keeps_no_content():
     columns = set(ModelCallLedger.model_fields)
     assert columns == {
         "id", "created_at", "kind", "user_id", "project_id", "run_id", "model", "status",
-        "reserved_usd", "actual_usd",
+        "reserved_usd", "actual_usd", "own_key",  # own_key: paid by the user key (a flag)
     }  # fmt: skip
 
 
