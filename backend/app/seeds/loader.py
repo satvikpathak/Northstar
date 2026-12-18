@@ -10,11 +10,11 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, col, select
 
-from app.models import Checklist, utcnow
+from app.models import Checklist, Milestone, Project, Review, utcnow
 from app.schemas import ChecklistIn
 from app.seeds.demo import seed_demo
 
-__all__ = ["load_checklist_files", "seed_checklists", "seed_demo"]
+__all__ = ["load_checklist_files", "rename_legacy_checklists", "seed_checklists", "seed_demo"]
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +51,59 @@ def ensure_checklist_columns(session: Session) -> None:
             raise
 
 
+# Checklists renamed when the app stopped being tied to one course: old slug -> (new slug, old item-id prefix,
+# new item-id prefix; both None when the ids did not change).
+LEGACY_CHECKLISTS: dict[str, tuple[str, str | None, str | None]] = {
+    "nndl-lab-guidelines": ("ai-ml-essentials", "nndl-", "ess-"),
+    "p29-agentic-ai": ("agentic-ai", None, None),
+}
+
+
+def _rename_id(value: object, old: str, new: str) -> object:
+    return new + value[len(old) :] if isinstance(value, str) and value.startswith(old) else value
+
+
+def rename_legacy_checklists(session: Session) -> list[str]:
+    """Move rows seeded under an old slug to the new slug, so seeding updates them instead of adding a copy.
+
+    The row keeps its id, so projects, reviews and milestones still point at it. When its item ids changed
+    and the row was not edited in the app, the ids are renamed in the row, in its reviews and in the
+    milestones of projects that use it, so past reviews keep matching the checklist. An edited row keeps its
+    own items and ids.
+    Idempotent; skipped when a row with the new slug already exists. The caller commits.
+    """
+    renamed = []
+    for old_slug, (new_slug, old_prefix, new_prefix) in LEGACY_CHECKLISTS.items():
+        row = session.exec(select(Checklist).where(Checklist.slug == old_slug)).first()
+        if row is None or session.exec(select(Checklist.id).where(Checklist.slug == new_slug)).first():
+            continue
+        row.slug = new_slug
+        row.updated_at = utcnow()
+        if old_prefix and new_prefix and not row.customized:
+            row.items = [
+                {**item, "id": _rename_id(item.get("id"), old_prefix, new_prefix)} for item in row.items or []
+            ]
+            for review in session.exec(select(Review).where(Review.checklist_id == row.id)).all():
+                review.items = [
+                    {**item, "item_id": _rename_id(item.get("item_id"), old_prefix, new_prefix)}
+                    for item in review.items or []
+                ]
+                session.add(review)
+            projects = select(Project.id).where(Project.checklist_id == row.id)
+            for milestone in session.exec(
+                select(Milestone).where(col(Milestone.project_id).in_(projects))
+            ).all():
+                old_ids = list(milestone.checklist_item_ids or [])
+                ids = [_rename_id(i, old_prefix, new_prefix) for i in old_ids]
+                if ids != old_ids:
+                    milestone.checklist_item_ids = ids
+                    session.add(milestone)
+        session.add(row)
+        renamed.append(f"{old_slug} -> {new_slug}")
+        log.info("Renamed checklist %s to %s", old_slug, new_slug)
+    return renamed
+
+
 def seed_checklists(session: Session, directory: Path = CHECKLIST_DIR) -> int:
     """Insert or update the YAML checklists by slug. Safe to run on every start.
 
@@ -59,6 +112,7 @@ def seed_checklists(session: Session, directory: Path = CHECKLIST_DIR) -> int:
     Returns the number of rows inserted or updated.
     """
     ensure_checklist_columns(session)
+    rename_legacy_checklists(session)
     changed = 0
     for spec in load_checklist_files(directory):
         items = [item.model_dump() for item in spec.items]
