@@ -49,8 +49,8 @@ Browser ── Cloudflare Worker (Next.js 15 via OpenNext)
 Checklists are templates that faculty can edit: Capstone project (the default), ML research project, Agentic AI
 application, AI/ML project essentials and Hackathon project.
 
-**Tech stack:** Python 3.12, FastAPI, SQLModel, Postgres (Neon) or SQLite, the Anthropic Python SDK
-(Claude Opus 5.5), PyTorch for training, numpy and ONNX Runtime for serving, Next.js 15, React 19,
+**Tech stack:** Python 3.12, FastAPI, SQLModel, Postgres (Neon) or SQLite, the Anthropic, OpenAI and Google
+GenAI Python SDKs (bring your own key), PyTorch for training, numpy and ONNX Runtime for serving, Next.js 15, React 19,
 TypeScript, TanStack Query, Tailwind, GSAP, WebGL2, Cloudflare Workers (OpenNext), Render, GitHub Actions.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for hosting
@@ -114,11 +114,37 @@ docker run --rm -v $PWD:/work -w /work -v ~/data/projectpilot:/data projectpilot
   python training/train_classifier.py --config training/configs/research_area.json'
 ```
 
+## Bring your own key, and demo mode
+
+Northstar never spends the owner's API key on visitors. Each user brings their own key, and everyone can explore
+without one.
+
+- **Bring your own key (optional).** Right after sign-up (and on sign-in until you save or skip it), and at any
+  time in Settings, you can add a key for **Anthropic (Claude)**, **OpenAI** or **Google Gemini**. Each provider
+  has step-by-step instructions for getting a key. You pick a model from an allow-list that shows list prices,
+  and those prices drive the spend display. The key is checked with one free metadata call (retrieving the chosen
+  model), then encrypted at rest with Fernet under `KEY_ENCRYPTION_SECRET`, a server environment variable. It is
+  never logged and never sent back to the browser: only the provider, the model and the last 4 characters are.
+  You can delete it at any time, and deleting your account deletes it. Your runs use only your key.
+- **One runtime, three providers.** `AgentRuntime` speaks the Anthropic Messages shape. The OpenAI and Gemini
+  clients (`backend/app/agents/providers/`) take the same request and use the official SDKs (`openai`,
+  `google-genai`). They map our tool schemas to function tools and tool calls and results both ways, map
+  streaming to the same SSE events, and report token usage in the same terms, so traces and spend work the same.
+  Gemini's thought signatures are sent back with each tool call. Claude-only features (prompt-caching hints,
+  adaptive thinking, effort, refusal fallbacks) are dropped cleanly for the other two, which cache long prompts by
+  themselves. Anthropic stays the reference implementation.
+- **Demo mode (no key).** Every agent button still works. The answer is a **recorded real run** of the same agent
+  on Claude (`backend/app/demo/recordings.json`: 8 runs on a sample project, $1.41 of real spend when recorded),
+  streamed as the same events and clearly labelled "Recorded run" with the original question, model, date and
+  cost. Nothing is fabricated and nothing is written to your project. The trained models, search, the reranker
+  and the rest of the ML layer stay live. With no user key the server never falls back to an owner key.
+
 ## Run locally
 
 ```bash
-cp .env.example .env          # add ANTHROPIC_API_KEY
+cp .env.example .env          # set KEY_ENCRYPTION_SECRET to 32+ random characters
 docker compose up --build     # API on http://localhost:8000
+cd frontend && npm ci && npm run dev   # web app on http://localhost:3000
 ```
 
 Tests: `docker compose run --rm api pytest -q`
