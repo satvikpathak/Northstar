@@ -16,11 +16,13 @@ for (const late of [401, 200] as const) {
         sessionStorage.setItem("seeded", "1");
       }
     });
+    let intercepted = false;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
     await page.route("**/api/auth/me", async (route) => {
       const auth = route.request().headers()["authorization"] ?? "";
       if (!auth.includes("stale-token-from-an-old-visit")) return route.continue();
+      intercepted = true;
       await held; // answered only after the demo has started
       if (late === 401) return route.fulfill({ status: 401, contentType: "application/json", body: '{"detail":"Not authenticated"}' });
       return route.fulfill({
@@ -34,8 +36,13 @@ for (const late of [401, 200] as const) {
     await expect(student).toBeVisible();
     await student.click();
     await expect(page.getByRole("region", { name: "Read-only demo" })).toBeVisible();
+    expect(intercepted, "the first /auth/me was sent with the old token and is still waiting").toBe(true);
+    const answered = page.waitForResponse(
+      (r) => r.url().includes("/auth/me") && (r.request().headers()["authorization"] ?? "").includes("stale-token"),
+    );
     release();
-    await page.waitForTimeout(2_000);
+    expect((await answered).status()).toBe(late);
+    await page.waitForTimeout(1_500); // let the app handle the late answer
     await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByRole("region", { name: "Read-only demo" })).toBeVisible();
     await expect(page.getByText("Old Account")).toHaveCount(0);
