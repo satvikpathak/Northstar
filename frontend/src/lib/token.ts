@@ -1,7 +1,7 @@
 /** Auth token persistence (localStorage) plus a hook for global 401 handling. */
 
 import { safeStorage } from "./safe-storage";
-const TOKEN_KEY = "pp_token";
+export const TOKEN_KEY = "pp_token";
 
 // The token also lives in memory, for pages where storage is blocked or full: private modes, or the app shown in a
 // frame on another site with third-party storage turned off. The session then lasts until the page reloads.
