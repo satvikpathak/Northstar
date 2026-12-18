@@ -8,9 +8,10 @@ let memoryToken: string | null = null;
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    return window.localStorage.getItem(TOKEN_KEY) ?? memoryToken;
+    // Storage works: it is the truth (a logout in another tab removes the token here too).
+    return window.localStorage.getItem(TOKEN_KEY);
   } catch {
-    return memoryToken;
+    return memoryToken; // storage blocked: this page's own session
   }
 }
 

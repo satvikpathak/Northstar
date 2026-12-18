@@ -28,6 +28,14 @@ describe("token", () => {
     expect(getToken()).toBe("abc");
   });
 
+  it("signs out with the other tabs: a token removed from storage is gone here too", () => {
+    const local = storage(false);
+    vi.stubGlobal("window", { localStorage: local });
+    setToken("abc");
+    local.data.delete("pp_token"); // another tab logged out
+    expect(getToken()).toBeNull();
+  });
+
   it("keeps the session in memory when storage is blocked (a framed page with third-party storage off)", () => {
     vi.stubGlobal("window", { localStorage: storage(true) });
     setToken("framed");

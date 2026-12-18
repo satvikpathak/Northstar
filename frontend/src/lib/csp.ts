@@ -18,9 +18,17 @@
 /** The one outside site allowed to show the app in a frame (the owner's portfolio). */
 export const FRAME_ANCESTORS = "'self' https://portfolio-n-lilac.vercel.app";
 
-export type CspOptions = { nonce: string; dev: boolean; apiOrigin?: string | null };
+export type CspOptions = { nonce: string; dev: boolean; apiOrigin?: string | null; frameable?: boolean };
 
-export function pageCsp({ nonce, dev, apiOrigin = null }: CspOptions): string {
+/** Pages that change a key, the account or admin settings: only the app itself may frame them (no clickjacking from
+ *  the portfolio site). In-app navigation to them inside a frame is client-side and unaffected. */
+const NOT_FRAMEABLE = /^\/(?:settings|admin|welcome)(?:\/|$)/;
+
+export function isFrameablePath(pathname: string): boolean {
+  return !NOT_FRAMEABLE.test(pathname);
+}
+
+export function pageCsp({ nonce, dev, apiOrigin = null, frameable = true }: CspOptions): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
@@ -32,7 +40,7 @@ export function pageCsp({ nonce, dev, apiOrigin = null }: CspOptions): string {
     "manifest-src 'self'",
     "media-src 'self'",
     "frame-src 'none'",
-    `frame-ancestors ${FRAME_ANCESTORS}`,
+    `frame-ancestors ${frameable ? FRAME_ANCESTORS : "'self'"}`,
     "form-action 'self'",
     "base-uri 'none'",
     "object-src 'none'",

@@ -2,7 +2,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { API_URL } from "@/lib/config";
-import { apiOriginFor, newNonce, pageCsp } from "@/lib/csp";
+import { apiOriginFor, isFrameablePath, newNonce, pageCsp } from "@/lib/csp";
 import { EDGE_HEADER, edgeGate } from "@/lib/edge-gate";
 
 /**
@@ -41,7 +41,12 @@ export function middleware(request: NextRequest) {
   if (!PAGE_PATH.test(pathname)) return NextResponse.next();
 
   const nonce = newNonce();
-  const csp = pageCsp({ nonce, dev: process.env.NODE_ENV === "development", apiOrigin: apiOriginFor(API_URL) });
+  const csp = pageCsp({
+    nonce,
+    dev: process.env.NODE_ENV === "development",
+    apiOrigin: apiOriginFor(API_URL),
+    frameable: isFrameablePath(pathname),
+  });
   const requestHeaders = new Headers(request.headers);
   // The secret has done its job; page code never needs to see it.
   requestHeaders.delete(EDGE_HEADER);

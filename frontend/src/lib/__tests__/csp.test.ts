@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiOriginFor, newNonce, pageCsp } from "../csp";
+import { apiOriginFor, newNonce, pageCsp, isFrameablePath } from "../csp";
 
 const directive = (csp: string, name: string) =>
   csp
@@ -31,6 +31,15 @@ describe("pageCsp", () => {
     expect(directive(prod, "form-action")).toBe("form-action 'self'");
     expect(directive(prod, "default-src")).toBe("default-src 'self'");
     expect(directive(prod, "upgrade-insecure-requests")).toBe("upgrade-insecure-requests");
+  });
+
+  it("never lets another site frame the pages that change keys, accounts or admin settings", () => {
+    const locked = pageCsp({ nonce: "n", dev: false, frameable: false });
+    expect(directive(locked, "frame-ancestors")).toBe("frame-ancestors 'self'");
+    for (const path of ["/settings", "/settings/", "/admin/agents", "/welcome"]) expect(isFrameablePath(path)).toBe(false);
+    for (const path of ["/", "/login", "/register", "/dashboard", "/projects/4", "/faculty", "/settingsx"]) {
+      expect(isFrameablePath(path)).toBe(true);
+    }
   });
 
   it("keeps connect-src same-origin unless an absolute API origin is given", () => {
