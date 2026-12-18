@@ -129,7 +129,42 @@ export default function ActivityPage() {
         ) : rows.length === 0 ? (
           <p className="p-6 text-center text-[13px] text-muted-foreground">No runs for this agent.</p>
         ) : (
-          <Table>
+          <>
+          {/* Phones: one card per run, every figure on its own line, instead of a table squeezed to 390 px. */}
+          <ul className="grid divide-y sm:hidden" aria-label="Agent runs">
+            {rows.map(({ run: r, depth }) => (
+              <li key={r.id}>
+                <Link
+                  prefetch={false}
+                  href={`/runs/${r.id}`}
+                  onClick={() => startRouteProgress()}
+                  aria-label={`Open ${agentMeta(r.agent).name} run ${r.id}`}
+                  className="grid gap-2 px-4 py-3.5 outline-none transition-colors active:bg-muted/60 focus-visible:bg-muted/60"
+                  style={{ paddingLeft: 16 + depth * 16 }}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {depth > 0 && <CornerDownRight className="size-3.5 shrink-0 text-muted-foreground" />}
+                      <AgentBadge agent={r.agent} />
+                    </span>
+                    <RunStatusBadge status={r.status} />
+                  </span>
+                  {r.task && <span className="line-clamp-2 text-[13px] leading-snug">{r.task}</span>}
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                    <span className="font-mono tabular-nums">
+                      {formatTokens(r.input_tokens)} / {formatTokens(r.output_tokens)} tok
+                    </span>
+                    <span className="font-mono tabular-nums">{formatUsd(r.cost_usd)}</span>
+                    <span>{titleCase(r.trigger)}</span>
+                    <span className="ml-auto" title={formatDateTime(r.started_at)}>
+                      {timeAgo(r.started_at)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Table className="max-sm:hidden">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>Agent</TableHead>
@@ -192,6 +227,7 @@ export default function ActivityPage() {
               ))}
             </TableBody>
           </Table>
+          </>
         )}
       </Card>
     </div>

@@ -82,6 +82,21 @@ export function Gantt({
 }) {
   const uid = React.useId().replace(/:/g, "");
   const [hover, setHover] = React.useState<{ item: GanttItem; x: number; y: number } | null>(null);
+  // On a narrow screen the timeline scrolls sideways: a fade and a "Scroll" hint at the edge say there is more.
+  const scroller = React.useRef<HTMLDivElement>(null);
+  const [more, setMore] = React.useState(false);
+  const measureMore = React.useCallback(() => {
+    const s = scroller.current;
+    if (s) setMore(s.scrollWidth - s.clientWidth - s.scrollLeft > 8);
+  }, []);
+  React.useEffect(() => {
+    const s = scroller.current;
+    if (!s) return;
+    measureMore();
+    const ro = new ResizeObserver(measureMore);
+    ro.observe(s);
+    return () => ro.disconnect();
+  }, [measureMore]);
   const rows = React.useMemo(() => [...items].sort((a, b) => a.start_date.localeCompare(b.start_date) || a.key.localeCompare(b.key)), [items]);
   if (!rows.length) return null;
 
@@ -127,7 +142,16 @@ export function Gantt({
 
   return (
     <div className={cn("relative overflow-hidden rounded-xl border bg-card", className)}>
-      <div className="flex overflow-x-auto scrollbar-thin">
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-y-0 right-0 z-20 flex w-16 items-start justify-end bg-gradient-to-l from-card via-card/70 to-transparent pt-2 pr-2 transition-opacity duration-300",
+          more ? "opacity-100" : "opacity-0",
+        )}
+      >
+        <span className="rounded-full border bg-card px-2 py-0.5 text-[10px] font-medium text-muted-foreground shadow-sm">Scroll →</span>
+      </div>
+      <div ref={scroller} onScroll={measureMore} className="flex overflow-x-auto scrollbar-thin">
         {/* Sticky label column */}
         <div className="sticky left-0 z-10 w-36 shrink-0 border-r bg-card sm:w-56">
           <div style={{ height: HEADER }} className="flex items-end border-b px-3 pb-1.5 text-[11px] font-medium text-muted-foreground">

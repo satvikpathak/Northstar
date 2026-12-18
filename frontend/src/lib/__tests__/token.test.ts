@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emitUnauthorized, getToken, onUnauthorized, setToken } from "../token";
+import { emitUnauthorized, getToken, onUnauthorized, setToken, storageChangesSession } from "../token";
 
 function storage(blocked: boolean) {
   const data = new Map<string, string>();
@@ -78,5 +78,37 @@ describe("token", () => {
     expect(getToken()).toBe("framed");
     setToken(null);
     expect(getToken()).toBeNull();
+  });
+});
+
+describe("storageChangesSession", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const local = {} as Storage;
+  const session = {} as Storage;
+  const ev = (key: string | null, newValue: string | null, storageArea: Storage | null = local) => ({ key, newValue, storageArea });
+
+  it("reacts to another account's token, a sign-out and a clear of localStorage", () => {
+    vi.stubGlobal("window", { localStorage: local });
+    expect(storageChangesSession(ev("pp_token", "other"), "mine")).toBe(true);
+    expect(storageChangesSession(ev("pp_token", null), "mine")).toBe(true);
+    expect(storageChangesSession(ev(null, null), "mine")).toBe(true);
+    expect(storageChangesSession(ev("pp_token", "new"), null)).toBe(true);
+  });
+
+  it("ignores the same token written again, other keys and sessionStorage", () => {
+    vi.stubGlobal("window", { localStorage: local });
+    expect(storageChangesSession(ev("pp_token", "mine"), "mine")).toBe(false);
+    expect(storageChangesSession(ev("theme", "dark"), "mine")).toBe(false);
+    expect(storageChangesSession(ev("pp_token", "other", session), "mine")).toBe(false);
+    expect(storageChangesSession(ev(null, null), null)).toBe(false);
+  });
+
+  it("ignores everything when storage is blocked (the token lives in memory)", () => {
+    vi.stubGlobal("window", {
+      get localStorage(): Storage {
+        throw new Error("SecurityError");
+      },
+    });
+    expect(storageChangesSession(ev("pp_token", "other"), "mine")).toBe(false);
   });
 });
