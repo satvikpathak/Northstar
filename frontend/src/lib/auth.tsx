@@ -78,6 +78,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== TOKEN_KEY && e.key !== null) return;
       queryClient.clear();
+      setUser(null); // the old account must not show while the new one loads
+      setStatus("loading");
       resolveSession();
     };
     window.addEventListener("storage", onStorage);

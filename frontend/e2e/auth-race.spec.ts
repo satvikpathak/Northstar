@@ -104,7 +104,12 @@ for (const late of [401, 200] as const) {
           },
           { token: next, fire: event },
         );
+        const answered = page.waitForResponse(
+          (r) => r.url().includes("/auth/me") && (r.request().headers()["authorization"] ?? "").includes("stale-token"),
+        );
         release();
+        expect((await answered).status()).toBe(late);
+        await page.waitForTimeout(1_000); // let the app handle the late answer
         if (next) {
           await expect(page.getByRole("region", { name: "Read-only demo" })).toBeVisible({ timeout: 15_000 });
           await expect(page).toHaveURL(/\/dashboard/);
