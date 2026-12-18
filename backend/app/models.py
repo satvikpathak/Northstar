@@ -295,6 +295,8 @@ class ModelCallLedger(SQLModel, table=True):
     status: str = "settled"  # reserved | settled
     reserved_usd: float = 0.0
     actual_usd: float = 0.0
+    # Paid with the user's own API key: counts towards its project's cap, never towards the shared global cap.
+    own_key: bool = False
 
 
 class AgentStep(SQLModel, table=True):

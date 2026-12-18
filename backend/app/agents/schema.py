@@ -18,6 +18,7 @@ ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "agentrun": [("cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"), ("user_id", "INTEGER")],
     "paper": [("abstract", "TEXT NOT NULL DEFAULT ''")],
     "chatmessage": [("synthetic", "BOOLEAN NOT NULL DEFAULT FALSE")],
+    "model_call_ledger": [("own_key", "BOOLEAN NOT NULL DEFAULT FALSE")],
 }
 
 # Server-written chat notices from before ``chatmessage.synthetic`` existed: every one starts with this text.

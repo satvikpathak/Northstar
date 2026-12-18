@@ -231,9 +231,13 @@ class OpenAIClient:
 
 
 async def validate(api_key: str, model: str, sdk: Any = None) -> None:
-    """One free metadata call: the key works and can see ``model``. Raises ProviderAPIError otherwise."""
+    """A one-token generation with ``model``: the key works and may generate with it (a key that can only
+    read model metadata fails here, at save time). Costs a few tokens on the user's key. Raises
+    ProviderAPIError with a user-safe message otherwise."""
     client = sdk or openai.AsyncOpenAI(api_key=api_key, max_retries=0, timeout=20)
     try:
-        await client.models.retrieve(model)
+        await client.chat.completions.create(
+            model=model, messages=[{"role": "user", "content": "Reply with OK."}], max_completion_tokens=1
+        )
     except openai.OpenAIError as exc:
         raise to_provider_error(exc, started=False) from None

@@ -62,12 +62,16 @@ CHARGE = case(
 
 
 def spent_since(db: Any, start: datetime, project_id: int | None = None) -> float:
-    """Ledger spend from ``start`` on (all projects, or one). ``db`` is a Session or a Connection."""
+    """Ledger spend from ``start`` on: one project's (every call), or the shared global total (all projects,
+    without calls paid by users' own keys: the global cap protects the server's money only).
+    ``db`` is a Session or a Connection."""
     query = select(func.coalesce(func.sum(CHARGE), 0.0)).where(
         col(ModelCallLedger.kind) == "call", col(ModelCallLedger.created_at) >= start
     )
     if project_id is not None:
         query = query.where(col(ModelCallLedger.project_id) == project_id)
+    else:
+        query = query.where(col(ModelCallLedger.own_key).is_(False))
     return float(db.execute(query).scalar() or 0.0)
 
 

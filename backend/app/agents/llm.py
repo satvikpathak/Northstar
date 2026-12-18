@@ -147,7 +147,8 @@ def build_user_client(provider: str, api_key: str, model: str) -> Any:
 
 
 async def validate_key(provider: str, api_key: str, model: str) -> None:
-    """Check a key with one free metadata call (retrieve the chosen model). Raises ProviderAPIError."""
+    """Check a key with a one-token generation on the chosen model (a few tokens, billed to that key), so a
+    key that cannot generate with the model fails at save time. Raises ProviderAPIError."""
     if provider == "openai":
         from app.agents.providers import openai_client
 
@@ -160,7 +161,9 @@ async def validate_key(provider: str, api_key: str, model: str) -> None:
         return
     client = anthropic.AsyncAnthropic(api_key=api_key, max_retries=0, timeout=20)
     try:
-        await client.models.retrieve(model)
+        await client.messages.create(
+            model=model, max_tokens=1, messages=[{"role": "user", "content": "Reply with OK."}]
+        )
     except anthropic.APIError as exc:
         raise ProviderAPIError(
             "anthropic", describe_api_error(exc), getattr(exc, "status_code", None)

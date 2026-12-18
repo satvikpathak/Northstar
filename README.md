@@ -121,8 +121,8 @@ without one.
 - **Bring your own key (optional).** Right after sign-up (and on sign-in until you save or skip it), and at any
   time in Settings, you can add a key for **Anthropic (Claude)**, **OpenAI** or **Google Gemini**. Each provider
   has step-by-step instructions for getting a key. You pick a model from an allow-list that shows list prices,
-  and those prices drive the spend display. The key is checked with one free metadata call (retrieving the chosen
-  model), then encrypted at rest with Fernet under `KEY_ENCRYPTION_SECRET`, a server environment variable. It is
+  and those prices drive the spend display. The key is checked with a one-token generation on the chosen
+  model, then encrypted at rest with Fernet under `KEY_ENCRYPTION_SECRET`, a server environment variable. It is
   never logged and never sent back to the browser: only the provider, the model and the last 4 characters are.
   You can delete it at any time, and deleting your account deletes it. Your runs use only your key.
 - **One runtime, three providers.** `AgentRuntime` speaks the Anthropic Messages shape. The OpenAI and Gemini
