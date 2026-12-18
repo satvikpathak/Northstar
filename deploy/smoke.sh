@@ -75,6 +75,10 @@ grep -qi '^x-frame-options:' <<<"$hdr" && bad "x-frame-options present (it would
   || ok "no x-frame-options"
 scsp="$(curl -sS -D - -o /dev/null --max-time 30 "$PUBLIC/settings" | grep -i '^content-security-policy:')"
 grep -q "frame-ancestors 'self';" <<<"$scsp" && ok "/settings may not be framed by other sites" || bad "/settings frame-ancestors is not 'self'"
+for p in /admin/agents /welcome; do
+  pcsp="$(curl -sS -D - -o /dev/null --max-time 30 "$PUBLIC$p" | grep -i '^content-security-policy:')"
+  grep -q "frame-ancestors 'self';" <<<"$pcsp" && ok "$p may not be framed by other sites" || bad "$p frame-ancestors is not 'self'"
+done
 for h in 'strict-transport-security: max-age=63072000' 'x-content-type-options: nosniff' \
          'referrer-policy:' 'permissions-policy:' 'cross-origin-opener-policy:'; do
   grep -qi "^$h" <<<"$hdr" && ok "header $h" || bad "missing header $h"

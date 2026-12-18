@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { keyUsable, useAiKey } from "@/lib/ai-key";
 import { useAuth } from "@/lib/auth";
+import { safeStorage } from "@/lib/safe-storage";
 
 const DISMISSED = "northstar.demo-notice.dismissed";
 
@@ -16,7 +17,7 @@ export function DemoModeNotice() {
   const pathname = usePathname();
   const key = useAiKey(auth === "authenticated" && !user?.demo);
   const [dismissed, setDismissed] = React.useState(true);
-  React.useEffect(() => setDismissed(sessionStorage.getItem(DISMISSED) === "1"), []);
+  React.useEffect(() => setDismissed(safeStorage.get("session", DISMISSED) === "1"), []);
 
   if (user?.demo) return null; // the read-only demo has its own bar
   if (dismissed || !key.data || keyUsable(key.data) || pathname.startsWith("/settings") || pathname.startsWith("/welcome")) return null;
@@ -38,7 +39,7 @@ export function DemoModeNotice() {
           aria-label="Hide this notice"
           className="rounded p-1 hover:bg-accent"
           onClick={() => {
-            sessionStorage.setItem(DISMISSED, "1");
+            safeStorage.set("session", DISMISSED, "1");
             setDismissed(true);
           }}
         >
