@@ -109,11 +109,13 @@ export default function CommandMenu({
         <DialogPrimitive.Content
           aria-describedby={undefined}
           onCloseAutoFocus={(e) => {
-            // Back to the control that opened the menu, if it is still on the page (the phone menu may have closed).
+            // Back to the control that opened the menu. If that was the search field in the phone menu, the menu has
+            // closed and taken it away: the phone menu's own button is the next best place.
             const el = returnFocus.current;
-            if (el?.isConnected) {
+            const target = el?.isConnected ? el : document.querySelector<HTMLElement>('button[aria-label="Open menu"]');
+            if (target && target.getClientRects().length > 0) {
               e.preventDefault();
-              el.focus({ preventScroll: true });
+              target.focus({ preventScroll: true });
             }
           }}
           className="fixed top-[12dvh] left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-[0_32px_80px_-24px_rgb(0_0_0/0.45)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
