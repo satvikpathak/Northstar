@@ -117,9 +117,10 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
 
   if (status.isLoading || providers.isLoading) return <Skeleton className="h-40 w-full" />;
   if (status.isError || providers.isError || !provider) return <p className="text-sm text-destructive">Could not load the key settings. Please reload the page.</p>;
-  if (status.data?.key && !replacing) return <SavedKey status={status.data} providers={list} onReplace={() => setReplacing(true)} />;
+  if (status.data?.key?.usable && !replacing) return <SavedKey status={status.data} providers={list} onReplace={() => setReplacing(true)} />;
 
   const storageOff = status.data?.storage_configured === false;
+  const unreadable = status.data?.key && !status.data.key.usable ? status.data.key : null;
   return (
     <form
       className="grid gap-5"
@@ -129,6 +130,13 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
         save.mutate();
       }}
     >
+      {unreadable && !storageOff && (
+        <p role="alert" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+          Your saved {list.find((p) => p.id === unreadable.provider)?.name ?? unreadable.provider} key ending in{" "}
+          <span className="font-mono">{unreadable.last4 || "····"}</span> can no longer be read by the server, so agent actions replay recorded
+          runs. Paste the key again to keep using it.
+        </p>
+      )}
       <div role="radiogroup" aria-label="Provider" className="grid gap-2 sm:grid-cols-3">
         {list.map((p) => (
           <button

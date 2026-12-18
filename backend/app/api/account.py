@@ -291,12 +291,35 @@ async def save_ai_key(request: Request, user: CurrentUser, session: SessionDep) 
 
 
 @router.patch("/ai-key")
-def set_ai_model(body: AiModelIn, user: CurrentUser, session: SessionDep) -> dict[str, Any]:
-    """Pick another model of the same provider without entering the key again."""
+async def set_ai_model(
+    body: AiModelIn, request: Request, user: CurrentUser, session: SessionDep
+) -> dict[str, Any]:
+    """Pick another model of the same provider without entering the key again. The saved key is checked
+    against the new model first (one free call), so a model the key cannot use is never saved."""
     row = user_keys.get_row(session, user.id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No API key is saved")
-    user_keys.set_model(session, row, _model_for(row.provider, body.model))
+    model = _model_for(row.provider, body.model)
+    stored = user_keys.load(session, user.id)
+    if stored is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Your saved key can no longer be read by the server: save it again."
+        )
+    settings = get_settings()
+    enforce(
+        session,
+        [
+            ("ai-key-ip", client_ip(request), settings.auth_rate_limit_ip, settings.auth_rate_window_s),
+            ("ai-key-user", str(user.id), KEY_SAVES_PER_WINDOW, settings.auth_rate_window_s),
+        ],
+    )
+    try:
+        await llm.validate_key(stored.provider, stored.api_key, model)
+    except ProviderAPIError as exc:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, f"Your key cannot use that model: {exc.message}"
+        ) from None
+    user_keys.set_model(session, row, model)
     return _key_status(session, user)
 
 

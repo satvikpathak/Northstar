@@ -9,6 +9,11 @@ import type { AiKeyStatus, AiProvider } from "./types";
 export const aiKeyQk = ["account", "ai-key"] as const;
 export const aiProvidersQk = ["account", "ai-providers"] as const;
 /** Set when the user skips the optional key step, so sign-in stops offering it. */
+/** True when the agents run live on the user's saved key; a key the server cannot decrypt does not count. */
+export function keyUsable(status: AiKeyStatus | undefined | null): boolean {
+  return Boolean(status?.key?.usable);
+}
+
 export const WELCOME_SKIPPED = "northstar.welcome.skipped";
 
 /** Whether the signed-in user saved a key (provider, model, last 4 characters; never the key). */

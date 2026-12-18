@@ -7,8 +7,7 @@ scheduler checks in on every project by itself and flags teams that are falling 
 
 **Live:** https://northstar-edge.northstar-app.workers.dev
 
-Built by Satvik Pathak. (The working name in the code is ProjectPilot. The Python package, folders, Docker
-images and env vars keep it.)
+Built by Satvik Pathak.
 
 ## What makes it more than an LLM wrapper
 
