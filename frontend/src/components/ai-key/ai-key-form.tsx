@@ -203,12 +203,12 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
 
       <Field
         label="API key"
-        htmlFor="ai-key"
+        htmlFor="ai-key-input"
         error={error}
         hint={`Checked with a one-token call to ${provider.name} (a few tokens on your key), then stored encrypted. It is never shown again: only its last 4 characters.`}
       >
         <Input
-          id="ai-key"
+          id="ai-key-input"
           type="password"
           autoComplete="off"
           spellCheck={false}

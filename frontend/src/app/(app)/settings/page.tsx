@@ -219,26 +219,40 @@ const SECTIONS = [
 ] as const;
 
 /**
- * The sections as a list beside them on wide screens (sticky, marks the one in view) and a row of chips above them
+ * The sections as a list beside them on wide screens (sticky, marks the one in view without changing any widths) and a row of chips above them
  * on narrow ones. Plain anchor links: they work without JS and keep the URL hash.
  */
 function SectionNav() {
   const [current, setCurrent] = React.useState<string>(SECTIONS[0].id);
   React.useEffect(() => {
-    const els = SECTIONS.map((s) => document.getElementById(s.id)).filter((e): e is HTMLElement => !!e);
-    const io = new IntersectionObserver(
-      (es) => {
-        const seen = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (seen) setCurrent(seen.target.id);
-      },
-      { rootMargin: "-20% 0px -70% 0px" },
-    );
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    // The section in view is the last one whose top has passed 30% of the screen; at the very bottom of the page it
+    // is the last section, however short. Measured on scroll, once per frame.
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const els = SECTIONS.map((s) => document.getElementById(s.id)).filter((e): e is HTMLElement => !!e);
+      if (!els.length) return;
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const line = window.innerHeight * 0.3;
+      const passed = els.filter((e) => e.getBoundingClientRect().top <= line);
+      const next = atBottom ? els[els.length - 1] : (passed[passed.length - 1] ?? els[0]);
+      setCurrent(next.id);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, []);
   return (
     <nav aria-label="Settings sections" className="lg:sticky lg:top-24 lg:self-start">
-      <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
+      <ul className="-mx-1 -my-1 flex gap-1 overflow-x-auto p-1 [scrollbar-width:none] lg:my-0 lg:mx-0 lg:grid lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
         {SECTIONS.map((s) => (
           <li key={s.id} className="shrink-0">
             <a
@@ -247,7 +261,7 @@ function SectionNav() {
               onClick={() => setCurrent(s.id)}
               className={cn(
                 "relative block rounded-md px-3 py-1.5 text-[13px] whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:border",
-                current === s.id && "bg-accent/60 font-medium text-foreground lg:before:absolute lg:before:inset-y-1.5 lg:before:-left-px lg:before:w-0.5 lg:before:rounded-full lg:before:bg-foreground",
+                current === s.id && "bg-accent/60 text-foreground lg:before:absolute lg:before:inset-y-1.5 lg:before:-left-px lg:before:w-0.5 lg:before:rounded-full lg:before:bg-foreground",
                 s.id === "delete-account" && "lg:mt-3",
               )}
             >
