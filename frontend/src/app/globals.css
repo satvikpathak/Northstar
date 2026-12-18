@@ -278,6 +278,26 @@
   }
 }
 
+/* An agent's cursor while it works (components/trace/agents-at-work.tsx): a small nudge, as if it were clicking. */
+.agent-cursor-working {
+  animation: agent-nudge 1.1s var(--ease-out-expo) infinite;
+}
+@keyframes agent-nudge {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translate(1.5px, 1.5px) scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-cursor-working {
+    animation: none;
+  }
+}
+
 @keyframes enter-rise {
   from {
     opacity: 0;

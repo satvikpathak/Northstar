@@ -2,6 +2,7 @@
 
 /** One review report: the overall score, then the verdict for each checklist item with its local prior chip. */
 
+import type * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -25,6 +26,42 @@ import type { ReviewItem } from "@/lib/types";
 import { cn, formatDateTime } from "@/lib/utils";
 
 const ORDER: Record<string, number> = { missing: 0, partial: 1, met: 2, na: 3 };
+
+const SEGMENTS = [
+  { key: "met", label: "met", cls: "bg-emerald-500" },
+  { key: "partial", label: "partial", cls: "bg-amber-500" },
+  { key: "missing", label: "missing", cls: "bg-red-500" },
+  { key: "na", label: "not assessed", cls: "bg-foreground/15" },
+] as const;
+
+/** The checklist at a glance: one bar split by verdict, each part as wide as its share of the items. */
+function Breakdown({ counts, total }: { counts: Record<string, number>; total: number }) {
+  if (!total) return null;
+  const parts = SEGMENTS.filter((s) => (counts[s.key] ?? 0) > 0);
+  const named = SEGMENTS.filter((s) => s.key !== "na" || (counts.na ?? 0) > 0);
+  return (
+    <div className="mt-4 grid gap-2">
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={named.map((s) => `${counts[s.key] ?? 0} ${s.label}`).join(", ")}>
+        {parts.map((s, i) => (
+          <span
+            key={s.key}
+            className={cn("motion-enter h-full origin-left first:rounded-l-full last:rounded-r-full", s.cls)}
+            style={{ width: `${((counts[s.key] ?? 0) / total) * 100}%`, "--i": i } as React.CSSProperties}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" aria-hidden>
+        {/* Met, partial and missing are always named, a zero included; "not assessed" only when there is any. */}
+        {named.map((s) => (
+          <span key={s.key} className="inline-flex items-center gap-1.5 tabular-nums">
+            <span className={cn("size-2 rounded-full", s.cls)} />
+            {counts[s.key] ?? 0} {s.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function ScoreBar({ score }: { score: number }) {
   const pct = Math.round(Math.max(0, Math.min(1, score)) * 100);
@@ -147,13 +184,11 @@ export default function ReviewReportPage() {
                 Schedule <HealthBadge health={r.schedule_status} />
               </span>
             </div>
-            {r.summary && <Markdown className="mt-3 text-[13px] text-muted-foreground">{r.summary}</Markdown>}
+            {r.summary && <Markdown className="mt-3 max-w-[75ch] text-[13px] text-muted-foreground">{r.summary}</Markdown>}
+            <Breakdown counts={counts} total={r.items.length} />
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span>{checklist ? checklist.name : `Checklist #${r.checklist_id}`}</span>
               <span>{formatDateTime(r.created_at)}</span>
-              <span className="tabular-nums">
-                {counts.met ?? 0} met · {counts.partial ?? 0} partial · {counts.missing ?? 0} missing
-              </span>
               {r.run_id && (
                 <Link prefetch={false} href={`/runs/${r.run_id}`} className="inline-flex items-center gap-1 hover:text-foreground">
                   Agent trace <ExternalLink className="size-3" />
@@ -227,10 +262,10 @@ export default function ReviewReportPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="w-48">Item</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Score</TableHead>
-                      <TableHead>Evidence</TableHead>
+                      <TableHead className="w-44">Item</TableHead>
+                      <TableHead className="w-28">Status</TableHead>
+                      <TableHead className="w-28">Score</TableHead>
+                      <TableHead className="w-[28%]">Evidence</TableHead>
                       <TableHead>Feedback</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -248,10 +283,10 @@ export default function ReviewReportPage() {
                           </div>
                         </TableCell>
                         <TableCell className="align-top">{it.status === "na" ? <span className="text-muted-foreground">-</span> : <ScoreBar score={it.score} />}</TableCell>
-                        <TableCell className="max-w-xs align-top">
+                        <TableCell className="align-top whitespace-normal">
                           <Evidence text={it.evidence} />
                         </TableCell>
-                        <TableCell className="max-w-xs align-top text-[13px]">{it.feedback}</TableCell>
+                        <TableCell className="align-top text-[13px] leading-relaxed whitespace-normal">{it.feedback}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
