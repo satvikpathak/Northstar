@@ -1,21 +1,64 @@
 # Northstar
 
-(Working name in the code: ProjectPilot. Python package, folders, Docker images and env vars keep it.)
+**An autonomous, multi-agent mentor for project teams.** Northstar takes a rough project idea and works with
+the team until the final submission. It refines the scope and finds real datasets and papers. It plans
+milestones against the real deadline and reviews submitted work against a checklist, quoting evidence. A
+scheduler checks in on every project by itself and flags teams that are falling behind.
 
-**An autonomous, multi-agent mentor for academic projects.** Northstar helps a student team refine its
-project scope, find datasets and prior work, plan milestones against the real deadline, and review submitted
-progress against a checklist that faculty can customise. A scheduler checks in on every project by itself and
-flags teams that are falling behind.
+**Live:** https://northstar-edge.northstar-app.workers.dev
 
-> Academic project, Neural Networks & Deep Learning (P29: Agentic AI Applications - Autonomous Academic
-> Project Mentor). Satvik Pathak (CO23358) and Shivam Vats (CO23361).
+Built by Satvik Pathak. (The working name in the code is ProjectPilot. The Python package, folders, Docker
+images and env vars keep it.)
+
+## What makes it more than an LLM wrapper
+
+- **Five agents that delegate to each other.** They run in a hand-written tool-use loop (`AgentRuntime`,
+  `backend/app/agents/runtime.py`). Every step is streamed to the browser and saved as a trace. Every agent's
+  prompt, model, effort, tools and step limit can be edited on the Admin page.
+- **Two neural networks trained from scratch** on 1.2 million arXiv papers and 135,000 Hugging Face dataset
+  cards. They are served on CPU in numpy and beat every baseline on every test metric (see below).
+- **A local ML layer that calls no API.** It has embeddings, hybrid retrieval, a reranker, novelty and
+  duplicate detection, and a checklist pre-classifier. It is measured against hand-labelled gold sets.
+- **Agents propose and people decide.** A change to the scope or the plan is a proposal the team accepts or
+  rejects. Spend is capped per day by a ledger that reserves the worst-case cost before every model call.
+
+## Architecture
+
+```
+Browser ── Cloudflare Worker (Next.js 15 via OpenNext)
+   │
+   └── /api/* ── edge Worker (routing, keep-warm cron) ── FastAPI on Render ── Postgres (Neon)
+                                                             │
+                     ┌───────────────────────────────────────┼──────────────────────────────┐
+                AgentRuntime (5 agents, tool loop,      ML layer on CPU:                  Scheduler:
+                SSE stream, traces, spend ledger)       bge-small ONNX embeddings,        weekly check-ins,
+                     │                                  BM25 + hybrid reranker,           at-risk flags
+                     └── tools: arXiv, OpenAlex,        the two trained classifiers,
+                         Hugging Face Hub, GitHub,      novelty, evidence retrieval
+                         URL checks, project DB
+```
+
+| Agent | What it does | Tools |
+|---|---|---|
+| Mentor | Talks with the team, reads the project and delegates the work | `get_project_state`, `delegate` |
+| Scope Refiner | Turns a rough idea into a SMART scope | `classify_project`, `search_papers`, `propose_scope` |
+| Dataset Scout | Finds real datasets and papers and checks every link | `classify_project`, `search_hf_datasets`, `get_hf_dataset_card`, `search_papers`, `search_arxiv`, `verify_url`, `save_*` |
+| Milestone Planner | Fits milestones to the real deadline (critical path, slack) | `get_checklist`, `schedule_milestones`, `propose_plan` |
+| Progress Reviewer | Scores a submission (PDF, GitHub repo or text) item by item with quoted evidence | `get_checklist`, `read_submission`, `find_evidence`, `inspect_github_repo`, `assess_item`, `finalize_review` |
+
+Checklists are templates that faculty can edit: Capstone project (the default), ML research project, Agentic AI
+application, AI/ML project essentials and Hackathon project.
+
+**Tech stack:** Python 3.12, FastAPI, SQLModel, Postgres (Neon) or SQLite, the Anthropic Python SDK
+(Claude Opus 5.5), PyTorch for training, numpy and ONNX Runtime for serving, Next.js 15, React 19,
+TypeScript, TanStack Query, Tailwind, GSAP, WebGL2, Cloudflare Workers (OpenNext), Render, GitHub Actions.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for hosting
 and [docs/SECURITY.md](docs/SECURITY.md) for the security model.
 
-## Models we trained
+## The two trained models
 
-Besides the agents, Northstar runs two neural networks that we trained ourselves on large public datasets. Both
+Besides the agents, Northstar runs two neural networks trained from scratch on large public datasets. Both
 are *wide & deep* networks (`WideDeepClassifier` in `training/model.py`): an MLP on frozen BAAI/bge-small-en-v1.5
 sentence embeddings plus a linear layer on TF-IDF word features (200,000 words and word pairs learned from the
 training split), trained together in PyTorch on CPU. Settings were chosen on the validation split only. Every number
@@ -33,18 +76,18 @@ below comes from the committed run files.
 | Primary category in top-3 (61,044 test papers whose primary is one of the 146 labels) | 0.8920 | - |
 | TF-IDF + linear, no neural network (micro-F1 / P@1) | 0.6281 / 0.7550 (full train), 0.6185 / 0.7411 (300k subset) | 0.6665 / 0.7463 |
 | Logistic regression, same embeddings (micro-F1 / P@1) | 0.5849 / 0.7064 | 0.5667 / 0.6460 |
-| Our previous model, MLP only (micro-F1 / P@1) | 0.6371 / 0.7531 | 0.6226 / 0.6965 |
+| Previous model, MLP only (micro-F1 / P@1) | 0.6371 / 0.7531 | 0.6226 / 0.6965 |
 
 Both models beat every baseline on all four test metrics, and every paired-bootstrap 95% interval (1,000 resamples
 of the test set, `training/compare.py`) is above zero. Against the strongest baseline, TF-IDF + linear: Model A
 micro-F1 +0.0363 [+0.0345, +0.0380], precision@1 +0.0327 [+0.0302, +0.0353]; Model B micro-F1 +0.0068
-[+0.0031, +0.0107], precision@1 +0.0081 [+0.0035, +0.0128]. Our first models (the MLP alone) lost to TF-IDF on
+[+0.0031, +0.0107], precision@1 +0.0081 [+0.0035, +0.0128]. The first versions (the MLP alone) lost to TF-IDF on
 Model B and only tied it on precision@1 for Model A; the word part fixed that.
 
 **Head-to-head with Claude (notebook 05).** On 300 held-out arXiv test papers (stratified, fixed seed), Claude
 (`claude-opus-5-5`, zero-shot, the 146 categories in the prompt) is more accurate than Model A: precision@1 0.820
 vs 0.737 (difference -0.083, 95% CI -0.127 to -0.040), precision@3 0.471 vs 0.449. Model A answers in 0.11 s on the
-CPU against 1.1 s, costs nothing per request (Claude: about $2.64 per 1,000 papers) and keeps the text on our
+CPU against 1.1 s, costs nothing per request (Claude: about $2.64 per 1,000 papers) and keeps the text on the
 server. The one Claude run cost $0.79.
 
 - Notebooks (executed, with outputs): [01 data](notebooks/01_data_arxiv.ipynb),
@@ -81,7 +124,7 @@ docker compose up --build     # API on http://localhost:8000
 Tests: `docker compose run --rm api pytest -q`
 
 Demo workspace: with `SEED_DEMO=true` an empty database gets the demo accounts and only the inputs a team
-would type (project idea, course, checklist and a midterm report). Every output (scope, datasets, plan, review,
+would type (project idea, checklist and a midterm report). Every output (scope, datasets, plan, review,
 check-in) is produced once by the real agents and ML with a hard spend cap; it refuses `LLM_FAKE`:
 
 ```bash
@@ -131,12 +174,12 @@ read when the ML code runs, and listed with its current value on the `/evals` pa
 
 ## Credits
 
-- The landing particle engine in `frontend/src/features/particles/` is our own WebGL2 implementation.
+- The landing particle engine in `frontend/src/features/particles/` is an original WebGL2 implementation.
 - The direction-aware cube cards in the How it works section follow Noel Delgado's "Direction Aware 3D Cube Animation"
   technique (CodePen, MIT), written from scratch for React in `frontend/src/components/landing/sections/cube-card.tsx`.
 - The screenshot ring in the See it work section follows the GSAP 3D carousel pattern (drag with inertia,
   snapping to a panel), built on [GSAP](https://gsap.com) with Draggable and InertiaPlugin, installed from npm under the GSAP
-  standard licence and bundled with the app (no CDN). The screenshots are our own, taken from the app on demo data.
+  standard licence and bundled with the app (no CDN). The screenshots are original, taken from the app on demo data.
 - Wordmark type: [Unbounded](https://github.com/googlefonts/unbounded) ExtraBold by The Unbounded Project Authors, SIL Open Font License 1.1, self-hosted
   from `frontend/src/fonts/` as a Latin subset of the 800 instance (licence text in `frontend/src/fonts/OFL-Unbounded.txt`).
 - Interface and heading type: [Funnel Display](https://github.com/Dicotype/Funnel) by Dicotype (NORD ID, Kristian Möller),

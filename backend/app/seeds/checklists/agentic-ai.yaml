@@ -1,5 +1,5 @@
 # Checklist for agentic AI applications (LLM agents that call tools). Item ids are stable; never reuse an id.
-slug: p29-agentic-ai
+slug: agentic-ai
 name: Agentic AI application
 description: >-
   For projects that build LLM agents: how the agents are structured, how their tools are

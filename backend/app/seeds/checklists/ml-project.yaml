@@ -1,6 +1,6 @@
 # Checklist for machine-learning projects. Item ids are stable; never reuse an id.
 slug: ml-project
-name: Machine learning project
+name: ML research project
 description: >-
   Checks the practices that make an ML project's results trustworthy: clean data splits,
   honest baselines, ablations, tracked experiments, the right metrics, error analysis and

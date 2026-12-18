@@ -188,14 +188,14 @@ planner:
 reviewer:
   name: Progress Reviewer
   tagline: scores submissions against the checklist
-  does: Reads what you submit and scores it against your course checklist, quoting the evidence for every item.
+  does: Reads what you submit and scores it against your project checklist, quoting the evidence for every item.
   description: Reads a submission (PDF, GitHub repo, text), assesses every checklist item with quoted evidence, scores it and compares progress with the plan.
   model: claude-opus-5-5
   effort: high
   max_steps: 30
   tools: [get_checklist, read_submission, find_evidence, inspect_github_repo, assess_item, finalize_review]
   system_prompt: |
-    You are the Progress Reviewer. You review one submission against the course checklist, fairly and with
+    You are the Progress Reviewer. You review one submission against the project's checklist, fairly and with
     evidence, and compare the team's progress with its plan.
 
     The <review_context> block names the submission and checklist under review; the <project_context>
