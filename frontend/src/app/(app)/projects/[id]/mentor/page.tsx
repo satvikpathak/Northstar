@@ -250,7 +250,7 @@ export default function MentorPage() {
           ) : history.isError ? (
             <ErrorState error={history.error} onRetry={() => history.refetch()} title="Couldn't load the conversation" />
           ) : empty ? (
-            <div className="mx-auto flex h-full w-full max-w-xl flex-col justify-center py-4">
+            <div className="mx-auto flex min-h-full w-full max-w-xl flex-col justify-center py-4">
               <div className="motion-enter flex items-center gap-2 text-xs text-muted-foreground">
                 <AgentAvatar agent="mentor" className="size-6 rounded-md [&_svg]:size-3.5" />
                 Mentor
