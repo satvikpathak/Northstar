@@ -322,6 +322,7 @@ async def llm_message(
             project_id=project.id,
             user_id=user_id,
             run_id=run.id,
+            include_global=not getattr(client, "own_key", False),
         )
         if problem is not None:
             raise ValueError(problem.message)  # the caller falls back to the template text
@@ -371,18 +372,26 @@ async def run_checkin(
     assessment = assess_health(facts)
     body = template_message(facts, assessment)
     source = "template"
-    over_budget = budget_exceeded(session, project.id)
-    if over_budget is not None:
-        log.info("Check-in nudge for project %s uses the template: %s", project.id, over_budget.message)
-    elif llm.has_live_llm(session, user_id):
+    client: Any = None
+    if llm.has_live_llm(session, user_id):
         # Only a check-in a user asks for uses a model, on that user's own key. The weekly scheduled one
         # (no user) is the template: nobody's key is spent without them pressing the button.
         try:
             client = llm.client_for_user(session, user_id)
-            body = await llm_message(session, project, facts, assessment, client, user_id)
-            source = "llm"
         except Exception as exc:  # the deterministic message is always a valid fallback
-            log.warning("Check-in nudge for project %s fell back to the template: %s", project.id, exc)
+            log.warning("Check-in nudge for project %s has no model client: %s", project.id, exc)
+    if client is not None:
+        # A call on the user's own key skips the shared global cap (as chat and agent runs do).
+        own_key = bool(getattr(client, "own_key", False))
+        over_budget = budget_exceeded(session, project.id, include_global=not own_key)
+        if over_budget is not None:
+            log.info("Check-in nudge for project %s uses the template: %s", project.id, over_budget.message)
+        else:
+            try:
+                body = await llm_message(session, project, facts, assessment, client, user_id)
+                source = "llm"
+            except Exception as exc:  # the deterministic message is always a valid fallback
+                log.warning("Check-in nudge for project %s fell back to the template: %s", project.id, exc)
     nudge = Nudge(
         project_id=project.id,
         kind="checkin",

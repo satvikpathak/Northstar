@@ -10,7 +10,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
-import { WELCOME_SKIPPED } from "@/lib/ai-key";
+import { WELCOME_SKIPPED, keyUsable } from "@/lib/ai-key";
 import { api } from "@/lib/api";
 import { homeFor, safeNext, useAuth } from "@/lib/auth";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, MOCK } from "@/lib/config";
@@ -21,7 +21,7 @@ async function afterLogin(role: Parameters<typeof homeFor>[0]): Promise<string> 
   if (MOCK || localStorage.getItem(WELCOME_SKIPPED) === "1") return homeFor(role);
   try {
     const status = await api.account.aiKey();
-    return status.key || !status.storage_configured ? homeFor(role) : "/welcome";
+    return keyUsable(status) || !status.storage_configured ? homeFor(role) : "/welcome";
   } catch {
     return homeFor(role);
   }
