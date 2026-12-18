@@ -13,7 +13,7 @@ import type { RunNode } from "@/lib/trace";
 import { cn } from "@/lib/utils";
 
 type State = "working" | "done" | "stopped";
-type Worker = { key: string; agent: string; state: State; depth: number };
+type Worker = { key: string; agent: string; state: State; depth: number; parent: string | null };
 
 function stateOf(node: RunNode, streaming: boolean): State {
   if (node.status === "running" || node.status === "pending") return streaming ? "working" : "stopped";
@@ -23,13 +23,13 @@ function stateOf(node: RunNode, streaming: boolean): State {
 /** Depth-first: the run's own agent, then each delegation in the order it happened. */
 export function workersOf(root: RunNode, streaming: boolean): Worker[] {
   const out: Worker[] = [];
-  const walk = (node: RunNode, path: string, depth: number) => {
-    out.push({ key: path, agent: node.agent, state: stateOf(node, streaming), depth });
+  const walk = (node: RunNode, path: string, depth: number, parent: string | null) => {
+    out.push({ key: path, agent: node.agent, state: stateOf(node, streaming), depth, parent });
     node.items.forEach((item) => {
-      if (item.kind === "delegate" && item.child) walk(item.child, `${path}/${item.id}`, depth + 1);
+      if (item.kind === "delegate" && item.child) walk(item.child, `${path}/${item.id}`, depth + 1, node.agent);
     });
   };
-  walk(root, "root", 0);
+  walk(root, "root", 0, null);
   return out;
 }
 
@@ -45,12 +45,24 @@ export function AgentsAtWork({ root, streaming, className }: { root: RunNode | n
   if (!root) return null;
   const workers = workersOf(root, streaming);
   return (
-    <ol className={cn("flex flex-wrap items-center gap-x-1 gap-y-1.5", className)} aria-label="Agents in this run">
+    // One row that scrolls sideways: new agents never push the trace down or crowd a narrow drawer.
+    <ol
+      className={cn("flex h-7 items-center gap-x-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}
+      aria-label="Agents in this run"
+    >
       {workers.map((w, i) => {
         const m = agentMeta(w.agent);
         return (
-          <li key={w.key} className="motion-enter flex items-center gap-1" style={{ "--i": i } as React.CSSProperties}>
-            {i > 0 && <ChevronRight className="size-3 text-muted-foreground/70" aria-label={w.depth > 0 ? "handed to" : undefined} />}
+          <li key={w.key} className="motion-enter flex shrink-0 items-center gap-1" style={{ "--i": i } as React.CSSProperties}>
+            {/* A chevron where work is handed down a level; between agents the same agent delegated to, a dot. */}
+            {i > 0 &&
+              (w.depth > workers[i - 1].depth ? (
+                <ChevronRight className="size-3 text-muted-foreground/70" aria-hidden />
+              ) : (
+                <span className="px-0.5 text-muted-foreground/50" aria-hidden>
+                  ·
+                </span>
+              ))}
             <span
               className={cn(
                 "inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium transition-colors duration-300",
@@ -60,17 +72,19 @@ export function AgentsAtWork({ root, streaming, className }: { root: RunNode | n
             >
               <Cursor color={m.hex} className={cn(w.state === "working" && "agent-cursor-working")} />
               <span className="text-foreground">{m.name}</span>
+              {w.parent && <span className="sr-only">, from {agentMeta(w.parent).name}</span>}
               {w.state === "working" ? (
-                <span className="flex gap-0.5" aria-label="working">
+                <span className="flex gap-0.5" aria-hidden>
                   <span className="size-1 animate-pulse rounded-full bg-current motion-reduce:animate-none" />
                   <span className="size-1 animate-pulse rounded-full bg-current [animation-delay:150ms] motion-reduce:animate-none" />
                   <span className="size-1 animate-pulse rounded-full bg-current [animation-delay:300ms] motion-reduce:animate-none" />
                 </span>
               ) : w.state === "done" ? (
-                <Check className="size-3 text-emerald-600 dark:text-emerald-400" strokeWidth={3} aria-label="done" />
+                <Check className="size-3 text-emerald-600 dark:text-emerald-400" strokeWidth={3} aria-hidden />
               ) : (
-                <X className="size-3 text-muted-foreground" strokeWidth={3} aria-label="stopped" />
+                <X className="size-3 text-muted-foreground" strokeWidth={3} aria-hidden />
               )}
+              <span className="sr-only">: {w.state}</span>
             </span>
           </li>
         );

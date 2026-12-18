@@ -36,21 +36,22 @@ const SEGMENTS = [
 
 /** The checklist at a glance: one bar split by verdict, each part as wide as its share of the items. */
 function Breakdown({ counts, total }: { counts: Record<string, number>; total: number }) {
-  if (!total) return null;
   const parts = SEGMENTS.filter((s) => (counts[s.key] ?? 0) > 0);
   const named = SEGMENTS.filter((s) => s.key !== "na" || (counts.na ?? 0) > 0);
   return (
     <div className="mt-4 grid gap-2">
+      {total > 0 && (
       <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={named.map((s) => `${counts[s.key] ?? 0} ${s.label}`).join(", ")}>
         {parts.map((s, i) => (
           <span
             key={s.key}
-            className={cn("motion-enter h-full origin-left first:rounded-l-full last:rounded-r-full", s.cls)}
+            className={cn("motion-enter h-full first:rounded-l-full last:rounded-r-full", s.cls)}
             style={{ width: `${((counts[s.key] ?? 0) / total) * 100}%`, "--i": i } as React.CSSProperties}
           />
         ))}
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" aria-hidden>
+      )}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" aria-hidden={total > 0}>
         {/* Met, partial and missing are always named, a zero included; "not assessed" only when there is any. */}
         {named.map((s) => (
           <span key={s.key} className="inline-flex items-center gap-1.5 tabular-nums">
