@@ -147,6 +147,9 @@ class Settings(BaseSettings):
     # The public read-only demo (app/services/public_demo.py): safe in production. Off unless PUBLIC_DEMO=1.
     public_demo: bool = False
     demo_session_rate_limit_ip: int = 30  # one-click demo sessions per client IP per hour
+    demo_replay_rate_limit_ip: int = 60  # recorded-run replays per client IP per hour in demo sessions
+    replay_streams_ip: int = 3  # replay streams open at once per client IP (app/demo/replay_slots.py)
+    replay_streams_total: int = 40  # ... and in all
     checkin_gap_behind_pct: int = 30  # behind: work done trails time elapsed by this many percentage points
     checkin_gap_at_risk_pct: int = 15  # at risk: ... by this many points
     checkin_overdue_behind_count: int = 2  # behind: this many milestones overdue

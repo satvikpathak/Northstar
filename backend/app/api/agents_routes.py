@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import yaml
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import Field
 from sqlmodel import Session, col, or_, select
 from sse_starlette.sse import EventSourceResponse
@@ -28,7 +28,7 @@ from app.agents.tools.registry import all_tools, list_tools
 from app.auth import can_access_project, get_current_user, get_project_for_user, require_role
 from app.config import get_settings
 from app.db import engine, get_session
-from app.demo import recorded
+from app.demo import recorded, replay_slots
 from app.models import (
     AgentConfig,
     AgentRun,
@@ -103,6 +103,21 @@ def _stream(
         ping=get_settings().sse_ping_seconds,
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", **(headers or {})},
     )
+
+
+def _replay(request: Request, run_id: int) -> EventSourceResponse:
+    """Stream a recorded run, holding one of the replay slots (429 before the stream opens when full)."""
+    from app.services.rate_limit import client_ip
+
+    ip = client_ip(request)
+    slot = replay_slots.acquire(ip)
+    if slot is None:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "The demo is busy right now. Please try again in a minute.",
+            headers={"Retry-After": "30"},
+        )
+    return _stream(replay_slots.guarded(ip, slot, recorded.replay(run_id)))
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -234,6 +249,7 @@ def _load_run(session: Session, run_id: int, user: User) -> AgentRun:
 async def chat(
     project_id: int,
     body: ChatIn,
+    request: Request,
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
     runtime: AgentRuntime = Depends(get_runtime),
@@ -242,7 +258,7 @@ async def chat(
     if body.agent not in CHAT_AGENTS:
         raise HTTPException(422, f"agent must be one of {', '.join(CHAT_AGENTS)}")
     if not llm.has_live_llm(session, user.id):  # demo mode: replay a recorded run, write nothing
-        return _stream(recorded.replay(recorded.pick_chat(body.message)))
+        return _replay(request, recorded.pick_chat(body.message))
     enforce_run_limits(session, project.id, user, body.agent)
     previous = session.exec(
         select(ChatMessage)
@@ -355,6 +371,7 @@ async def run_agent(
     project_id: int,
     agent: str,
     body: RunIn,
+    request: Request,
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
     runtime: AgentRuntime = Depends(get_runtime),
@@ -368,7 +385,7 @@ async def run_agent(
     if agent not in RUN_AGENTS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown agent '{agent}'")
     if not llm.has_live_llm(session, user.id):  # demo mode
-        return _stream(recorded.replay(recorded.AGENT_RUNS[agent]))
+        return _replay(request, recorded.AGENT_RUNS[agent])
     enforce_run_limits(session, project.id, user, agent)
     return _stream(
         runtime.run(agent, project_id=project.id, task=body.task.strip(), trigger="api", user_id=user.id)
@@ -379,6 +396,7 @@ async def run_agent(
 async def review_submission(
     project_id: int,
     submission_id: int,
+    request: Request,
     body: ReviewIn | None = None,
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
@@ -393,7 +411,7 @@ async def review_submission(
     if checklist is None or (requested is not None and checklist.id != requested):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Checklist not found")
     if not llm.has_live_llm(session, user.id):  # demo mode: no review row is created
-        return _stream(recorded.replay(recorded.AGENT_RUNS["reviewer"]))
+        return _replay(request, recorded.AGENT_RUNS["reviewer"])
     enforce_run_limits(session, project.id, user, "reviewer")
     review = Review(
         project_id=project.id, submission_id=submission.id, checklist_id=checklist.id, status="running"

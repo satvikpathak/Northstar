@@ -113,7 +113,7 @@ def latest_review(session: Session, project_id: int) -> Review | None:
     ).first()
 
 
-def build_detail(session: Session, project: Project) -> ProjectDetail:
+def build_detail(session: Session, project: Project, demo_view: bool = False) -> ProjectDetail:
     pid = project.id
     milestones = list(
         session.exec(
@@ -131,6 +131,8 @@ def build_detail(session: Session, project: Project) -> ProjectDetail:
         )
     )
     checklist = session.get(Checklist, project.checklist_id) if project.checklist_id else None
+    if demo_view and checklist is not None and checklist.customized:
+        checklist = None  # staff edited the stock checklist: theirs, not the public demo's
     datasets = session.exec(
         select(DatasetCandidate)
         .where(DatasetCandidate.project_id == pid)
@@ -154,7 +156,10 @@ def build_detail(session: Session, project: Project) -> ProjectDetail:
             "progress_pct": progress.progress_pct,
             "next_milestone": progress.next_milestone,
             "owner": UserOut.model_validate(owner),
-            "members": [UserOut.model_validate(m) for m in members],
+            # A demo session never sees a real account, even one added to the demo project somehow.
+            "members": [
+                UserOut.model_validate(m) for m in members if not demo_view or public_demo.is_demo_user(m)
+            ],
             "checklist": checklist,
             "scope": current_scope(session, pid),
             "milestones": milestones,
@@ -328,8 +333,8 @@ def duplicate_project(
 
 
 @router.get("/{project_id}", response_model=ProjectDetail)
-def get_project(project: ProjectDep, session: SessionDep) -> ProjectDetail:
-    return build_detail(session, project)
+def get_project(project: ProjectDep, session: SessionDep, user: CurrentUser) -> ProjectDetail:
+    return build_detail(session, project, demo_view=public_demo.is_demo_user(user))
 
 
 @router.patch("/{project_id}", response_model=ProjectOut)

@@ -16,7 +16,8 @@ const ALLOWED_WRITES = [
   /^\/projects\/\d+\/chat$/,
   /^\/projects\/\d+\/agents\/[a-z_-]+\/run$/,
   /^\/projects\/\d+\/submissions\/\d+\/review$/,
-  /^\/ml\/[a-z_-]+$/,
+  /^\/ml\/research-area$/,
+  /^\/ml\/task-types$/,
   /^\/demo\/session$/,
   /^\/auth\/(login|register)$/,
 ];

@@ -59,6 +59,10 @@ DEMO_ACCOUNTS: dict[str, tuple[str, str, Role]] = {
 DEMO_EMAILS = frozenset(email for email, _, _ in DEMO_ACCOUNTS.values())
 # Not a bcrypt hash: bcrypt.checkpw raises ValueError on it, so verify_password is False for any password.
 NO_PASSWORD = "!public-demo-no-password"
+READ_ONLY_PROJECT_MESSAGE = "This project belongs to the public demo and is read-only."
+REPLAY_LIMIT_MESSAGE = (
+    "The demo has had a lot of clicks from your network. Please wait a few minutes and try again."
+)
 READ_ONLY_MESSAGE = "This is a read-only demo. Sign up free to make your own."
 REFRESH_AFTER_DAYS = 7  # reload the workspace (fresh dates) when it is older than this at startup
 
@@ -70,7 +74,8 @@ ALLOWED_WRITES = [
         r"^/api/projects/\d+/chat$",
         r"^/api/projects/\d+/agents/[a-z_-]+/run$",
         r"^/api/projects/\d+/submissions/\d+/review$",
-        r"^/api/ml/[a-z_-]+$",
+        r"^/api/ml/research-area$",
+        r"^/api/ml/task-types$",
     )
 ]
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -115,6 +120,26 @@ def demo_owner_ids():
 def demo_projects_clause():
     """``select(Project...).where(demo_projects_clause())``: the projects the demo accounts own."""
     return col(Project.owner_id).in_(demo_owner_ids())
+
+
+def real_projects_clause():
+    """``select(Project...).where(real_projects_clause())``: every project but the demo's."""
+    return col(Project.owner_id).not_in(demo_owner_ids())
+
+
+_PROJECT_PATH = re.compile(r"^/api/projects/(\d+)(?:/|$)")
+
+
+def writes_to_demo_project(session: Session, method: str, path: str) -> bool:
+    """Whether a request would change a demo-owned project (refused for real accounts: anonymous visitors
+    would see the change)."""
+    if not enabled() or method.upper() in SAFE_METHODS:
+        return False
+    match = _PROJECT_PATH.match(path)
+    if match is None:
+        return False
+    project = session.get(Project, int(match.group(1)))
+    return project is not None and demo_owned(session, project)
 
 
 def demo_user_ids(session: Session) -> list[int]:
@@ -281,10 +306,13 @@ def ensure_public_demo(session: Session, today: date | None = None) -> bool:
     if fresh and len(current) == 1:
         session.commit()
         return False
-    for project in current:
-        delete_project_rows(session, project)  # no uploads: the workspace has none
+    from app.api.projects import remove_project_uploads
+
+    removed = [(p.id, delete_project_rows(session, p)) for p in current]
     session.flush()
     _load(session, users, today)
     session.commit()
+    for project_id, files in removed:  # only after the commit, as the app's own project delete does
+        remove_project_uploads(project_id, files)
     log.info("Loaded the public demo workspace")
     return True
