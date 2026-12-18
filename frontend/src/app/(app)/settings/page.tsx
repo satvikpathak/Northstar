@@ -10,6 +10,7 @@ import * as React from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Download, FolderX, UserX } from "lucide-react";
 import { toast } from "sonner";
+import { AiKeyForm } from "@/components/ai-key/ai-key-form";
 import { DeleteProjectDialog } from "@/components/project/delete-project-dialog";
 import { ErrorState, PageHeader } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -213,7 +214,7 @@ export default function SettingsPage() {
   if (!user) return null; // RequireAuth shows the sign-in page first
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:py-10">
-      <PageHeader title="Settings" description="Your account and your data." />
+      <PageHeader title="Settings" description="Your account, your AI model key and your data." />
       <div className="mt-8 grid gap-2">
         <Card>
           <CardHeader>
@@ -228,6 +229,18 @@ export default function SettingsPage() {
               <dt className="text-muted-foreground">Role</dt>
               <dd className="capitalize">{user.role}</dd>
             </dl>
+          </CardContent>
+        </Card>
+        <Card id="ai-key" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>AI model key</CardTitle>
+            <CardDescription>
+              Bring your own Claude, OpenAI or Gemini key to run the agents live on your projects. Without one, agent actions replay recorded
+              real runs; the trained models, search and ranking always run live.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AiKeyForm />
           </CardContent>
         </Card>
         <ExportSection />

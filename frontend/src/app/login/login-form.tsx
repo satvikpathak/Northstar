@@ -10,9 +10,22 @@ import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
+import { WELCOME_SKIPPED } from "@/lib/ai-key";
+import { api } from "@/lib/api";
 import { homeFor, safeNext, useAuth } from "@/lib/auth";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, MOCK } from "@/lib/config";
 import { useDemoMode } from "@/lib/demo";
+
+/** The optional key step once after sign-in, until the user saves a key or skips it (see /welcome). */
+async function afterLogin(role: Parameters<typeof homeFor>[0]): Promise<string> {
+  if (MOCK || localStorage.getItem(WELCOME_SKIPPED) === "1") return homeFor(role);
+  try {
+    const status = await api.account.aiKey();
+    return status.key || !status.storage_configured ? homeFor(role) : "/welcome";
+  } catch {
+    return homeFor(role);
+  }
+}
 
 const DEMO_ICONS = { student: UserRound, faculty: GraduationCap, admin: ShieldCheck } as const;
 
@@ -37,7 +50,7 @@ export function LoginForm() {
     setPending(true);
     try {
       const u = await login(email.trim(), password);
-      router.replace(next ?? homeFor(u.role));
+      router.replace(next ?? (await afterLogin(u.role)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
       setPending(false);

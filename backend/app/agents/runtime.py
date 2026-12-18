@@ -192,7 +192,8 @@ class AgentRuntime:
         client_factory: Callable[[], Any] | None = None,
     ):
         self._session_factory = session_factory or (lambda: Session(engine))
-        self._client_factory = client_factory or llm.get_client
+        # None: each run uses its user's own key (llm.client_for_user). Tests pass a factory.
+        self._client_factory = client_factory
 
     # ------------------------------------------------------------------ public entry point
 
@@ -256,6 +257,15 @@ class AgentRuntime:
             ensure_agent_configs(db)
             cfg = db.get(AgentConfig, agent_key)
         project = db.get(Project, project_id) if project_id is not None else None
+        client: Any = None
+        client_error: Exception | None = None
+        if cfg is not None:
+            try:
+                client = self._client_factory() if self._client_factory else llm.client_for_user(db, user_id)
+            except llm.LLMNotConfiguredError as exc:
+                client_error = exc
+        # The user's chosen model (OpenAI, Gemini or a Claude model) replaces the agent's own model.
+        model = (getattr(client, "model_override", None) or cfg.model) if cfg else ""
 
         run = AgentRun(
             project_id=project_id,
@@ -263,7 +273,7 @@ class AgentRuntime:
             parent_run_id=parent_run_id,
             user_id=user_id,
             trigger=trigger,
-            model=cfg.model if cfg else "",
+            model=model,
             task=task,
         )
         db.add(run)
@@ -285,11 +295,12 @@ class AgentRuntime:
                 raise _RunFailed(f"The {cfg.name} agent is disabled on the Admin page.")
             if project_id is not None and project is None:
                 raise _RunFailed(f"Project {project_id} does not exist.")
-            client = self._client_factory()
+            if client_error is not None:
+                raise client_error
             ctx = ToolContext(
                 session=db, project=project, run_id=run.id, agent=agent_key, depth=depth, extra=extra
             )
-            loop = self._loop(state, cfg, client, ctx, task, history, ancestry)
+            loop = self._loop(state, cfg, model, client, ctx, task, history, ancestry)
             async for event in loop:
                 yield event
         except _RunFailed as exc:
@@ -328,6 +339,7 @@ class AgentRuntime:
         self,
         state: _RunState,
         cfg: AgentConfig,
+        model: str,
         client: Any,
         ctx: ToolContext,
         task: str,
@@ -356,7 +368,7 @@ class AgentRuntime:
 
         for turn in range(cfg.max_steps):
             request: dict[str, Any] = {
-                "model": cfg.model,
+                "model": model,
                 "max_tokens": get_settings().agent_max_tokens,
                 "system": system,
                 "messages": messages,
@@ -378,11 +390,12 @@ class AgentRuntime:
             bind = ctx.session.get_bind()
             entry_id, problem = spend_ledger.reserve(
                 bind,
-                model=cfg.model,
-                amount=0.0 if scripted else await spend_ledger.reservation(client, cfg.model, request),
+                model=model,
+                amount=0.0 if scripted else await spend_ledger.reservation(client, model, request),
                 project_id=ctx.project.id if ctx.project is not None else None,
                 user_id=state.run.user_id,
                 run_id=state.run.id,
+                include_global=not getattr(client, "own_key", False),
             )
             if problem is not None:
                 raise _RunFailed(problem.message)
@@ -420,7 +433,7 @@ class AgentRuntime:
                 all_text.append(turn_text)
                 state.step("text", {"text": turn_text, "turn": turn}, latency_ms=latency)
             yield state.usage_event()
-            for record in fallback_records(cfg.model, response):
+            for record in fallback_records(model, response):
                 state.step("fallback", record)
                 yield state.event("fallback", record)
 

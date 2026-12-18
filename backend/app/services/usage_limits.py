@@ -128,16 +128,19 @@ def project_budget_exceeded(
 
 
 def budget_exceeded(
-    session: Session, project_id: int, now: datetime | None = None, next_call: float = 0.0
+    session: Session,
+    project_id: int,
+    now: datetime | None = None,
+    next_call: float = 0.0,
+    include_global: bool = True,
 ) -> LimitExceeded | None:
     """The first daily spend cap (all projects, then this project) without room for a run, or None.
 
     ``next_call`` is the least the run's first model call will reserve (its ``max_tokens`` output alone), so a
     run that could not even make its first call is refused with a 429 instead of starting and failing.
     """
-    return global_budget_exceeded(session, now, next_call) or project_budget_exceeded(
-        session, project_id, now, next_call
-    )
+    shared = global_budget_exceeded(session, now, next_call) if include_global else None
+    return shared or project_budget_exceeded(session, project_id, now, next_call)
 
 
 def user_rate_exceeded(session: Session, user_id: int, now: datetime | None = None) -> LimitExceeded | None:

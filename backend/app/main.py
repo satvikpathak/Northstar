@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlmodel import Session, col, select
 
-from app.agents import fake_llm, llm
+from app.agents import fake_llm
 from app.agents.runtime import fail_interrupted_runs, sweep_interrupted
 from app.agents.schema import upgrade_agent_tables
 from app.agents.seed import ensure_agent_configs
@@ -48,7 +48,7 @@ from app.ml.warmup import start_warmup
 from app.models import User
 from app.seeds.demo import DEMO_USERS
 from app.seeds.loader import seed_checklists, seed_demo
-from app.services import spend_ledger
+from app.services import spend_ledger, user_keys
 from app.services.rate_limit import limit_agent_runs_by_ip
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 
@@ -221,7 +221,8 @@ def create_app() -> FastAPI:
             # The deployed commit (Render sets RENDER_GIT_COMMIT); the deploy smoke test compares it.
             "revision": (os.environ.get("RENDER_GIT_COMMIT") or "")[:12] or None,
             "edge": bool(getattr(request.state, "via_edge", False)),
-            "llm_configured": llm.llm_configured(),
+            # Agents run on each user's own key; without one they replay recorded runs (demo mode).
+            "byok": user_keys.storage_configured(),
             "llm_fake": fake_llm.fake_enabled() and not get_settings().is_production,
             # The landing and login pages offer one-click demo sign-in only while the demo accounts exist.
             "demo": demo_available(),

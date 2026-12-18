@@ -60,6 +60,7 @@ function parseBlock(block: string): RawSSEEvent | null {
 }
 
 const KNOWN = new Set([
+  "recorded",
   "run_started",
   "thinking",
   "text",

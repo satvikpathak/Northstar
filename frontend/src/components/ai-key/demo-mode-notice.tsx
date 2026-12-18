@@ -1,0 +1,47 @@
+"use client";
+
+/** A slim bar on signed-in pages while no API key is saved: agent actions replay recorded runs. */
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { X } from "lucide-react";
+import { useAiKey } from "@/lib/ai-key";
+import { useAuth } from "@/lib/auth";
+
+const DISMISSED = "northstar.demo-notice.dismissed";
+
+export function DemoModeNotice() {
+  const { status: auth } = useAuth();
+  const pathname = usePathname();
+  const key = useAiKey(auth === "authenticated");
+  const [dismissed, setDismissed] = React.useState(true);
+  React.useEffect(() => setDismissed(sessionStorage.getItem(DISMISSED) === "1"), []);
+
+  if (dismissed || !key.data || key.data.key || pathname.startsWith("/settings") || pathname.startsWith("/welcome")) return null;
+  return (
+    <div className="border-b bg-muted/40">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 text-xs text-muted-foreground sm:px-6">
+        <p className="flex-1">
+          <span className="font-medium text-foreground">Demo mode.</span> Agent actions replay recorded real runs. The trained models, search and
+          ranking run live.{" "}
+          <Link href="/settings#ai-key" className="font-medium text-foreground underline underline-offset-2">
+            Add your Claude, OpenAI or Gemini key
+          </Link>{" "}
+          to run the agents on your own project.
+        </p>
+        <button
+          type="button"
+          aria-label="Hide this notice"
+          className="rounded p-1 hover:bg-accent"
+          onClick={() => {
+            sessionStorage.setItem(DISMISSED, "1");
+            setDismissed(true);
+          }}
+        >
+          <X className="size-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}

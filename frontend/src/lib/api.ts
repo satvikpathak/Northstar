@@ -36,6 +36,8 @@ import type {
   ToolInfo,
   UsageStats,
   User,
+  AiKeyStatus,
+  AiProvider,
 } from "./types";
 
 export class ApiError extends Error {
@@ -278,6 +280,12 @@ export const api = {
   account: {
     exportData: () => request<unknown>("GET", "/account/export"),
     remove: (password: string) => request<void>("DELETE", "/account", { body: { password } }),
+    /** Your own model API key: never returned, only its provider, model and last 4 characters. */
+    aiKey: () => request<AiKeyStatus>("GET", "/account/ai-key"),
+    aiProviders: () => request<AiProvider[]>("GET", "/account/ai-providers"),
+    saveAiKey: (body: { provider: AiProvider["id"]; api_key: string; model?: string }) => request<AiKeyStatus>("PUT", "/account/ai-key", { body }),
+    setAiModel: (model: string) => request<AiKeyStatus>("PATCH", "/account/ai-key", { body: { model } }),
+    deleteAiKey: () => request<void>("DELETE", "/account/ai-key"),
   },
   projects: {
     list: () => request<ProjectSummary[]>("GET", "/projects"),

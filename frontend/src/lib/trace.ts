@@ -79,6 +79,7 @@ export class TraceBuilder {
   }
 
   apply(ev: AgentEvent): void {
+    if (ev.type === "recorded") return; // the banner of a replayed run, not part of the trace tree
     const tagged = ev.type === "run_started" ? null : this.find(ev.data.run_id);
     const cur = tagged ?? this.current;
     switch (ev.type) {

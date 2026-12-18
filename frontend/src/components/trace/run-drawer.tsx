@@ -12,6 +12,7 @@ import { agentMeta } from "@/lib/agents";
 import type { AgentStreamState } from "@/lib/use-agent-stream";
 import { Trace } from "./trace";
 import { traceShowsError } from "@/lib/trace";
+import { RecordedBanner } from "./recorded-banner";
 import { UsageMeter } from "./usage-meter";
 
 /** Side drawer that shows a live agent run started from a page action. */
@@ -49,7 +50,7 @@ export function RunDrawer({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <RunStatusBadge status={streaming ? "running" : stream.status === "error" ? "failed" : stream.status === "aborted" ? "failed" : (root?.status ?? "done")} />
             {root?.model && <span className="font-mono text-[11px] text-muted-foreground">{root.model}</span>}
-            {root?.runId && (
+            {root?.runId != null && root.runId > 0 && (
               <Link prefetch={false} href={`/runs/${root.runId}`} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
                 Every step <ExternalLink className="size-3" />
               </Link>
@@ -57,6 +58,7 @@ export function RunDrawer({
           </div>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto p-5 scrollbar-thin" aria-live="polite">
+          {stream.recorded && <RecordedBanner info={stream.recorded} className="mb-4" />}
           {root ? <Trace node={root} projectId={projectId} streaming={streaming} thinkingOpen /> : null}
           {stream.error && !traceShowsError(root, stream.error) && (
             <p role="alert" className="mt-3 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
