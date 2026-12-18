@@ -26,26 +26,26 @@ def _body(**overrides):
 
 def test_seed_files_are_valid_and_cover_required_checklists():
     specs = {spec.slug: spec for spec in load_checklist_files()}
-    assert {"capstone-default", "ml-project", "p29-agentic-ai"} <= specs.keys()
+    assert {"capstone-default", "ml-project", "agentic-ai", "ai-ml-essentials", "hackathon"} <= specs.keys()
     assert len(specs["capstone-default"].items) >= 14
     assert specs["capstone-default"].is_default
     assert {item.stage for item in specs["capstone-default"].items} >= {"proposal", "midterm", "final"}
 
 
-def test_essentials_checklist_holds_exactly_the_four_lab_rules():
-    spec = {s.slug: s for s in load_checklist_files()}["nndl-lab-guidelines"]
+def test_ai_ml_essentials_checklist_holds_exactly_four_items():
+    spec = {s.slug: s for s in load_checklist_files()}["ai-ml-essentials"]
     assert [i.id for i in spec.items] == [
-        "nndl-ml-capability",
-        "nndl-model-choice",
-        "nndl-dependencies",
-        "nndl-mvp-scope",
+        "ess-ml-capability",
+        "ess-model-choice",
+        "ess-dependencies",
+        "ess-mvp-scope",
     ]
     assert not spec.is_default and all(i.description and i.evidence for i in spec.items)
     assert "thin interface" in spec.items[0].description
 
 
 def test_seeding_is_idempotent_and_keeps_customised_rows(session):
-    assert seed_checklists(session) == 4
+    assert seed_checklists(session) == 5
     assert seed_checklists(session) == 0
     row = session.exec(select(Checklist).where(Checklist.slug == "ml-project")).one()
     row.name = "Edited live"
@@ -78,7 +78,7 @@ def test_list_and_get_checklists(client, student):
     assert res.status_code == 200
     rows = res.json()
     assert rows[0]["slug"] == "capstone-default"  # default first
-    assert {r["slug"] for r in rows} >= {"capstone-default", "ml-project", "p29-agentic-ai"}
+    assert {r["slug"] for r in rows} >= {"capstone-default", "ml-project", "agentic-ai", "hackathon"}
     one = client.get(f"/api/checklists/{rows[0]['id']}", headers=student.headers)
     assert one.status_code == 200
     item = one.json()["items"][0]
@@ -169,7 +169,7 @@ def test_seeder_adds_missing_customized_column(session):
 
     session.exec(text("ALTER TABLE checklist DROP COLUMN customized"))
     session.commit()
-    assert seed_checklists(session) == 4
+    assert seed_checklists(session) == 5
     assert all(c.customized is False for c in session.exec(select(Checklist)))
 
 
@@ -182,3 +182,63 @@ def test_seeder_does_not_add_a_second_default(session, client, faculty):
     session.commit()
     seed_checklists(session)
     assert [c.slug for c in session.exec(select(Checklist).where(Checklist.is_default))] == ["ml-project"]
+
+
+def test_legacy_course_checklist_is_renamed_with_its_reviews_and_milestones(session):
+    """A database seeded before the rename keeps its row (and id) under the new slug and the new item ids."""
+    from datetime import date
+
+    from app.models import Milestone, User
+
+    owner = User(email="legacy@example.com", name="Legacy", password_hash="x")
+    session.add(owner)
+    session.commit()
+    legacy = Checklist(
+        slug="nndl-lab-guidelines",
+        name="Old name",
+        items=[{"id": "nndl-ml-capability", "title": "ML", "stage": "any", "weight": 1}],
+    )
+    session.add(legacy)
+    session.commit()
+    project = Project(
+        owner_id=owner.id,
+        title="P",
+        idea="i",
+        checklist_id=legacy.id,
+        start_date=date(2026, 1, 1),
+        deadline=date(2026, 6, 1),
+    )
+    session.add(project)
+    session.commit()
+    submission = Submission(project_id=project.id, kind="text", title="s")
+    session.add(submission)
+    session.commit()
+    review = Review(
+        project_id=project.id,
+        submission_id=submission.id,
+        checklist_id=legacy.id,
+        items=[{"item_id": "nndl-ml-capability", "status": "met"}],
+    )
+    milestone = Milestone(
+        project_id=project.id,
+        key="M1",
+        title="m",
+        start_date=date(2026, 1, 1),
+        due_date=date(2026, 2, 1),
+        checklist_item_ids=["nndl-mvp-scope", "cap-demo"],
+    )
+    session.add_all([review, milestone])
+    session.commit()
+
+    seed_checklists(session)
+
+    rows = session.exec(
+        select(Checklist).where(Checklist.slug.in_(["nndl-lab-guidelines", "ai-ml-essentials"]))
+    ).all()
+    assert [(r.id, r.slug) for r in rows] == [(legacy.id, "ai-ml-essentials")]
+    assert [i["id"] for i in rows[0].items][0] == "ess-ml-capability"
+    session.refresh(review)
+    session.refresh(milestone)
+    assert review.items[0]["item_id"] == "ess-ml-capability"
+    assert milestone.checklist_item_ids == ["ess-mvp-scope", "cap-demo"]
+    assert seed_checklists(session) == 0  # idempotent

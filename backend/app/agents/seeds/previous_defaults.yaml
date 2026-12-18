@@ -7,6 +7,7 @@
 reviewer:
   - 79616aebb94726188b5ceda0a46cd459a8fc164e8dfe539e415ec35543c40995  # main ed627a7, before find_evidence
   - 450b8df52f7b52e4cedd22fd1b192bf21f24a180b5180ba44de16e2a839be9b6  # main 520501f, before the Northstar name
+  - 1b8fcb8a1fb2be3c758d458bad9d6e37659f24438ca3257408109c8f060a49d6  # main e13e34a, before "project checklist"
 scope:
   - 52268dde298aa59ac8cf551df963161acc81a328cbbde938f697b9944c51c7d0  # main 2d9a6aa, before classify_project
   - de0f5f115ba95eb919608a0f8cf78a6764387f90dd2b8b55577bbeed8d6c7336  # main 520501f, before the Northstar name
