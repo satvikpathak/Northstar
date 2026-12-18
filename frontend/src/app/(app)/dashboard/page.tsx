@@ -131,7 +131,7 @@ function Summary({ list }: { list: ProjectSummary[] }) {
           <dt className="label-muted">{c.label}</dt>
           <dd className={cn("mt-1.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-[28px]", c.tone)}>{c.value}</dd>
           {c.note && (
-            <dd className="mt-0.5 truncate text-xs text-muted-foreground" title={c.note}>
+            <dd className="mt-0.5 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-none sm:truncate" title={c.note}>
               {c.href ? (
                 <Link prefetch={false} href={c.href} className="underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring">
                   {c.note}

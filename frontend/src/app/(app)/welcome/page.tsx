@@ -25,7 +25,7 @@ export default function WelcomePage() {
         description="You can skip this. Northstar works without a key; a key only lets the agents write new answers for your own project."
       />
       {/* Three short answers in a hairline row (stacked on phones), numbered like the landing's sections. */}
-      <ul className="mt-8 grid border-y sm:grid-cols-3 sm:divide-x max-sm:divide-y">
+      <ul className="mt-8 grid border-t sm:grid-cols-3 sm:divide-x max-sm:divide-y">
         {[
           {
             Icon: Sparkles,
