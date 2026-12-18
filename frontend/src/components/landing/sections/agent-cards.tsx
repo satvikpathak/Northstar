@@ -35,6 +35,7 @@ function useAgentSwarm(list: React.RefObject<HTMLOListElement | null>, agents: {
       cancelled = true;
       start.disconnect();
       watch.disconnect();
+      band.disconnect();
       timers.forEach((t) => window.clearTimeout(t));
       ol.removeEventListener("focusin", finish);
       window.removeEventListener("resize", onResize);
@@ -49,17 +50,23 @@ function useAgentSwarm(list: React.RefObject<HTMLOListElement | null>, agents: {
     window.addEventListener("resize", onResize);
     window.addEventListener("beforeprint", finish);
 
-    // Per card: once half of it is on screen, it must be built within SAFETY ms or the whole build is finished at once.
-    const watch = new IntersectionObserver((es) => {
+    // Per card: once half of it is on screen, or it reaches the middle half of the screen (a card taller than the
+    // screen), it must be built within SAFETY ms or the whole build is finished at once.
+    const armed = new Set<Element>();
+    const onSeen = (es: IntersectionObserverEntry[]) => {
       for (const e of es) {
-        // Half of the card, or half a screen of it for a card taller than the screen.
-        if (!e.isIntersecting || (e.intersectionRatio < 0.5 && e.intersectionRect.height < window.innerHeight / 2)) continue;
-        watch.unobserve(e.target);
+        if (!e.isIntersecting || armed.has(e.target)) continue;
+        armed.add(e.target);
         const li = e.target as HTMLElement;
         timers.add(window.setTimeout(() => li.dataset.built !== "true" && finish(), SAFETY));
       }
-    }, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5] });
-    for (const li of ol.children) watch.observe(li);
+    };
+    const watch = new IntersectionObserver(onSeen, { threshold: 0.5 });
+    const band = new IntersectionObserver(onSeen, { rootMargin: "-25% 0px -25% 0px" });
+    for (const li of ol.children) {
+      watch.observe(li);
+      band.observe(li);
+    }
 
     const load = import("./agent-swarm");
     load.catch(finish);
