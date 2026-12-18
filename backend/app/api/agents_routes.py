@@ -89,8 +89,18 @@ class AgentConfigUpdate(StrictModel):
 
 def _sse(events: AsyncIterator[dict[str, Any]]) -> AsyncIterator[dict[str, str]]:
     async def gen() -> AsyncIterator[dict[str, str]]:
-        async for event in events:
-            yield {"event": event["type"], "data": json.dumps(event["data"], ensure_ascii=False, default=str)}
+        try:
+            async for event in events:
+                yield {
+                    "event": event["type"],
+                    "data": json.dumps(event["data"], ensure_ascii=False, default=str),
+                }
+        finally:
+            # A dropped client closes this generator; close the inner one now too, so its own cleanup (a
+            # replay slot, a run's bookkeeping) runs at once rather than whenever it is garbage-collected.
+            close = getattr(events, "aclose", None)
+            if close is not None:
+                await close()
 
     return gen()
 

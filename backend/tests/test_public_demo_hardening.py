@@ -234,6 +234,7 @@ def test_a_replay_stream_cancelled_midway_gives_its_slot_back(demo_on):
         await body.__anext__()
         assert replay_slots.in_use() == 1
         await body.aclose()
+        assert replay_slots.in_use() == 0  # at once, not when the event loop shuts down
 
     asyncio.run(go())
     assert replay_slots.in_use() == 0
