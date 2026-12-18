@@ -201,3 +201,59 @@ def test_scheduled_checkins_skip_the_demo_project(demo_on, monkeypatch):
     monkeypatch.setattr(scheduler, "engine", demo_on.get_bind())
     asyncio.run(scheduler.run_all_checkins())
     assert _demo_project_id(demo_on) not in seen
+
+
+def _fake_request(ip: str = "203.0.113.7"):
+    from starlette.requests import Request
+
+    return Request({"type": "http", "method": "POST", "path": "/", "headers": [], "client": (ip, 1234)})
+
+
+def test_a_replay_stream_closed_before_it_starts_holds_no_slot(demo_on):
+    import asyncio
+
+    from app.api.agents_routes import _replay
+    from app.demo import recorded
+
+    demo_user = public_demo.account(demo_on, "student")
+    response = _replay(_fake_request(), demo_user, recorded.pick_chat("Hi"))
+    asyncio.run(response.body_iterator.aclose())  # the client went away before the first byte
+    assert replay_slots.in_use() == 0
+
+
+def test_a_replay_stream_cancelled_midway_gives_its_slot_back(demo_on):
+    import asyncio
+
+    from app.api.agents_routes import _replay
+    from app.demo import recorded
+
+    demo_user = public_demo.account(demo_on, "student")
+
+    async def go():
+        body = _replay(_fake_request(), demo_user, recorded.pick_chat("Hi")).body_iterator
+        await body.__anext__()
+        assert replay_slots.in_use() == 1
+        await body.aclose()
+
+    asyncio.run(go())
+    assert replay_slots.in_use() == 0
+
+
+def test_real_users_without_a_key_never_share_the_demo_replay_pool(
+    demo_on, client, monkeypatch, project, student
+):
+    monkeypatch.setattr(get_settings(), "replay_streams_total", 0)
+    monkeypatch.setattr(get_settings(), "demo_replay_rate_limit_ip", 0)
+    res = client.post(f"/api/projects/{project.id}/chat", json={"message": "Hi"}, headers=student.headers)
+    assert res.status_code == 200 and "recorded" in res.text
+    assert "demo" not in res.text.lower().split("event: recorded")[0]
+
+
+def test_refused_demo_requests_do_not_use_up_the_replay_limit(demo_on, client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "demo_replay_rate_limit_ip", 1)
+    headers = _session(client)
+    pid = _demo_project_id(demo_on)
+    assert client.post(f"/api/projects/{pid}/checkin", headers=headers).status_code == 403
+    assert (
+        client.post(f"/api/projects/{pid}/chat", json={"message": "Hi"}, headers=headers).status_code == 200
+    )

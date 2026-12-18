@@ -129,7 +129,10 @@ def limit_agent_runs_by_ip(request: Request) -> None:
     with Session(engine) as session:
         if _public_demo_session(request, session):
             # Replays cost no model call, but each holds a stream: a looser limit of their own.
-            from app.services.public_demo import REPLAY_LIMIT_MESSAGE
+            from app.services.public_demo import REPLAY_LIMIT_MESSAGE, write_allowed
+
+            if not write_allowed(request.method, request.url.path):
+                return  # refused with a 403 by the read-only check: not a replay, not counted
 
             limit = get_settings().demo_replay_rate_limit_ip
             retry = hit(session, "demo-replay-ip", client_ip(request), limit=limit, window=HOUR)
