@@ -4,15 +4,21 @@ from fastapi import APIRouter, HTTPException, Response, status
 from sqlmodel import Session, col, select, update
 
 from app.api.deps import AdminUser, CurrentUser, SessionDep, StaffUser
-from app.models import Checklist, Project, Review, utcnow
+from app.models import Checklist, Project, Review, User, utcnow
 from app.schemas import ChecklistIn, ChecklistOut
+from app.services import public_demo
 
 router = APIRouter(prefix="/api/checklists", tags=["checklists"])
 
 
-def _get_or_404(session: Session, checklist_id: int) -> Checklist:
+def _demo_may_see(session: Session, user: User, checklist: Checklist) -> bool:
+    """Demo accounts see the stock checklists only, never ones staff made or customized."""
+    return not public_demo.is_demo_user(user) or not checklist.customized
+
+
+def _get_or_404(session: Session, checklist_id: int, user: User | None = None) -> Checklist:
     checklist = session.get(Checklist, checklist_id)
-    if checklist is None:
+    if checklist is None or (user is not None and not _demo_may_see(session, user, checklist)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Checklist not found")
     return checklist
 
@@ -40,17 +46,16 @@ def _apply(session: Session, checklist: Checklist, body: ChecklistIn) -> None:
 
 
 @router.get("", response_model=list[ChecklistOut])
-def list_checklists(session: SessionDep, _: CurrentUser) -> list[Checklist]:
-    return list(
-        session.exec(
-            select(Checklist).order_by(col(Checklist.is_default).desc(), Checklist.name, Checklist.id)
-        )
+def list_checklists(session: SessionDep, user: CurrentUser) -> list[Checklist]:
+    rows = session.exec(
+        select(Checklist).order_by(col(Checklist.is_default).desc(), Checklist.name, Checklist.id)
     )
+    return [c for c in rows if _demo_may_see(session, user, c)]
 
 
 @router.get("/{checklist_id}", response_model=ChecklistOut)
-def get_checklist(checklist_id: int, session: SessionDep, _: CurrentUser) -> Checklist:
-    return _get_or_404(session, checklist_id)
+def get_checklist(checklist_id: int, session: SessionDep, user: CurrentUser) -> Checklist:
+    return _get_or_404(session, checklist_id, user)
 
 
 @router.post("", response_model=ChecklistOut, status_code=status.HTTP_201_CREATED)

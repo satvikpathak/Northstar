@@ -389,7 +389,8 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
               <div className={styles.copy} data-hero-copy>
                 <p>Autonomous academic project mentor.</p>
                 <p className={styles.support}>Refines your scope, finds datasets, plans milestones and reviews your progress against a checklist.</p>
-                {/* The one call to action. Signed-in users go to their dashboard; without the demo, to sign-up. */}
+                {/* The one call to action. Signed-in users go to their dashboard; with the public demo on, one click opens it
+                    (no sign-up, no key); without it, sign-up. */}
                 <div className={styles.cta}>
                   {authed ? (
                     <Link prefetch={false} href={homeFor(user.role)} className={styles.pill}>
@@ -398,10 +399,10 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
                   ) : !demo.known ? (
                     // Same size as the real button, so nothing moves when the API answers.
                     <span className={styles.pill} style={{ visibility: "hidden" }} aria-hidden>
-                      Try the demo
+                      Try the demo, no sign-up
                     </span>
                   ) : demo.on ? (
-                    <TryDemo className={styles.pill}>Try the demo</TryDemo>
+                    <TryDemo className={styles.pill}>Try the demo, no sign-up</TryDemo>
                   ) : (
                     <Link prefetch={false} href="/register" className={styles.pill}>
                       Start a project
@@ -435,7 +436,7 @@ export function LandingHero({ nav }: { nav: HeroNavItem[] }) {
         className={navOnDark ? styles.navInvert : undefined}
         style={{ opacity: "var(--ui)" }}
         inert={navInert}
-        menuExtra={<TryDemo className="inline-flex min-h-11 items-center text-base font-medium">Try the demo →</TryDemo>}
+        menuExtra={<TryDemo className="inline-flex min-h-11 items-center text-base font-medium">Try the demo, no sign-up →</TryDemo>}
         logo={
           <Link prefetch={false} href="/" className={styles.logo} aria-label="Northstar, back to top" onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" })}>
             {/* The particles dock into this element: the engine measures it. */}

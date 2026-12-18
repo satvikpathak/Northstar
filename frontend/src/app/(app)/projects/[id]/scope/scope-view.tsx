@@ -109,7 +109,7 @@ export function ScopeView() {
       </div>
       <div className="flex flex-wrap gap-2">
         {current && !editing && (
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <Button write variant="outline" size="sm" onClick={() => setEditing(true)}>
             <PencilLine /> Edit scope
           </Button>
         )}

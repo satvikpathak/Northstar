@@ -8,14 +8,18 @@ from app.api.deps import SessionDep, StaffUser
 from app.api.projects import open_nudge_counts
 from app.models import AgentRun, Project, ProjectMember, Proposal, Review, User
 from app.schemas import FacultyOverviewRow, LastReviewBrief, UserOut
+from app.services import public_demo
 from app.services.progress import progress_for_projects
 
 router = APIRouter(prefix="/api/faculty", tags=["faculty"])
 
 
 @router.get("/overview", response_model=list[FacultyOverviewRow])
-def overview(session: SessionDep, _: StaffUser) -> list[FacultyOverviewRow]:
-    projects = list(session.exec(select(Project).order_by(Project.deadline, Project.id)))
+def overview(session: SessionDep, user: StaffUser) -> list[FacultyOverviewRow]:
+    query = select(Project)
+    if public_demo.is_demo_user(user):  # the demo faculty sees the demo projects only
+        query = query.where(col(Project.owner_id).in_(public_demo.demo_owner_ids()))
+    projects = list(session.exec(query.order_by(Project.deadline, Project.id)))
     ids = [p.id for p in projects]
     if not ids:
         return []

@@ -2,12 +2,14 @@
 
 import { DemoModeNotice } from "@/components/ai-key/demo-mode-notice";
 import { AppShell } from "@/components/app-shell";
+import { DemoBar } from "@/components/demo-bar";
 import { RequireAuth } from "@/components/require-auth";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <RequireAuth>
       <AppShell>
+        <DemoBar />
         <DemoModeNotice />
         {children}
       </AppShell>

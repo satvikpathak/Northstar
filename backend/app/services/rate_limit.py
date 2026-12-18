@@ -127,6 +127,28 @@ def limit_agent_runs_by_ip(request: Request) -> None:
     from app.services.limit_boost import effective_limit
 
     with Session(engine) as session:
+        if _public_demo_session(request, session):
+            return  # the read-only demo only replays recorded runs: no model call to protect
         enforce(
             session, [("agent-run-ip", client_ip(request), effective_limit("agent_run_rate_limit_ip"), HOUR)]
         )
+
+
+def _public_demo_session(request: Request, session: Session) -> bool:
+    """Whether the request carries a valid token of a public demo account (app.services.public_demo)."""
+    import jwt
+
+    from app.auth import ALGORITHM
+    from app.config import get_settings
+    from app.models import User
+    from app.services import public_demo
+
+    header = request.headers.get("authorization", "")
+    if not public_demo.enabled() or not header.lower().startswith("bearer "):
+        return False
+    try:
+        payload = jwt.decode(header[7:].strip(), get_settings().jwt_secret, algorithms=[ALGORITHM])
+        user = session.get(User, int(payload["sub"]))
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return False
+    return public_demo.is_demo_user(user)

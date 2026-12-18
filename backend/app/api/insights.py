@@ -28,6 +28,7 @@ from app.ml.settings import get_ml_settings, ml_parameters
 from app.ml.similar import refresh_project_vectors, shared_terms, similar_pairs, similar_to
 from app.ml.warmup import model_status, wait_for_model
 from app.models import Project, Role, User
+from app.services import public_demo
 
 router = APIRouter(prefix="/api", tags=["ml"])
 log = logging.getLogger(__name__)
@@ -73,14 +74,18 @@ def project_insights(
         encoder = get_encoder()
         novelty = project_novelty(session, project, encoder)
         vector = novelty.pop("project_vector")
-        hits = similar_to(session, project, vector, settings.similar_threshold, encoder.name)
+        hits = (
+            []  # the demo project is the only demo project: no cohort to compare, real projects never read
+            if public_demo.is_demo_user(user)
+            else similar_to(session, project, vector, settings.similar_threshold, encoder.name)
+        )
     except Exception as exc:  # noqa: BLE001
         session.rollback()
         raise _unavailable() from exc
     if novelty.pop("needs_refresh"):
         background.add_task(refresh_project_ml, project.id)
     similar: dict[str, Any] = {"threshold": settings.similar_threshold, "count": len(hits)}
-    if user.role in STAFF and hits:
+    if user.role in STAFF and hits and not public_demo.is_demo_user(user):
         sims = dict(hits[:STAFF_LIST_LIMIT])
         others = session.exec(select(Project).where(col(Project.id).in_(list(sims)))).all()
         mine = project_text(session, project)
@@ -127,13 +132,22 @@ def project_scores(project: ProjectDep, session: SessionDep, background: Backgro
 @router.get("/faculty/similar-projects", dependencies=[MLRateLimit])
 def faculty_similar_projects(
     session: SessionDep,
-    _: StaffUser,
+    user: StaffUser,
     background: BackgroundTasks,
     threshold: float | None = Query(default=None, ge=0.0, le=1.0),
 ) -> dict[str, Any]:
     """Pairs of similar projects from the stored project embeddings (cached; bounded to the newest
     ML_SIMILAR_MAX_PROJECTS projects). Projects not indexed yet are counted in ``pending`` and indexed by a
     background step after this response."""
+    if public_demo.is_demo_user(user):  # the demo cohort is the demo project alone: nothing to pair
+        compared = len(session.exec(select(Project.id).where(public_demo.demo_projects_clause())).all())
+        return {
+            "model": get_encoder().name,
+            "threshold": get_ml_settings().similar_threshold if threshold is None else threshold,
+            "pairs": [],
+            "compared": compared,
+            "pending": 0,
+        }
     try:
         result = similar_pairs(session, threshold)
     except Exception as exc:  # noqa: BLE001

@@ -120,6 +120,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 | `FACULTY_INVITE_CODE` | yes | Render | what a lecturer types to register as faculty; the public demo code is refused in production |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | yes | GitHub | for the deploy workflow |
 | fixed settings (`ENVIRONMENT=production`, `SEED_DEMO=false`, spend guards, `PORT=8080`, ...) | no | `render.yaml` | change them there (a commit) or in the Render dashboard |
+| `PUBLIC_DEMO` | no | `render.yaml` (`true`) | the one-click read-only demo; safe in production (no password, no writes, no model calls). `false` hides the button and turns off `POST /api/demo/session` |
 | `API_ORIGIN`, `WEEKLY_CHECKIN` | no | `edge/wrangler.toml` | |
 | `DEPLOY_ENABLED`, `PUBLIC_URL`, `API_ORIGIN_URL` | no | GitHub variables | |
 

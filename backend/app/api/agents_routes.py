@@ -16,7 +16,7 @@ from typing import Any
 import yaml
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import Field
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, or_, select
 from sse_starlette.sse import EventSourceResponse
 
 from app.agents import llm
@@ -29,9 +29,20 @@ from app.auth import can_access_project, get_current_user, get_project_for_user,
 from app.config import get_settings
 from app.db import engine, get_session
 from app.demo import recorded
-from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
+from app.models import (
+    AgentConfig,
+    AgentRun,
+    AgentStep,
+    ChatMessage,
+    Project,
+    Review,
+    Role,
+    Submission,
+    User,
+    utcnow,
+)
 from app.schemas import StrictModel
-from app.services import spend_ledger, user_keys
+from app.services import public_demo, spend_ledger, user_keys
 from app.services.checkin import run_checkin
 from app.services.usage_limits import budget_exceeded
 
@@ -205,7 +216,7 @@ def _load_run(session: Session, run_id: int, user: User) -> AgentRun:
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
     if run.project_id is None:
-        if user.role not in (Role.faculty, Role.admin):
+        if user.role not in (Role.faculty, Role.admin) or public_demo.is_demo_user(user):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
     else:
         from app.models import Project
@@ -658,7 +669,15 @@ def usage_stats(
     user: User = Depends(require_role(Role.faculty, Role.admin)),
 ) -> dict[str, Any]:
     since = datetime.now(UTC) - timedelta(days=days)
-    runs = session.exec(select(AgentRun).where(AgentRun.started_at >= since)).all()
+    query = select(AgentRun).where(AgentRun.started_at >= since)
+    demo_projects = select(Project.id).where(col(Project.owner_id).in_(public_demo.demo_owner_ids()))
+    if public_demo.is_demo_user(user):  # the demo faculty sees the demo workspace's runs only
+        query = query.where(col(AgentRun.project_id).in_(demo_projects))
+    else:  # the demo's recorded runs were not paid for by this server: real usage leaves them out
+        query = query.where(
+            or_(col(AgentRun.project_id).is_(None), col(AgentRun.project_id).not_in(demo_projects))
+        )
+    runs = session.exec(query).all()
 
     def blank() -> dict[str, Any]:
         return {

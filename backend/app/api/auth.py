@@ -15,6 +15,7 @@ from app.auth import create_token, hash_password, verify_password
 from app.config import get_settings
 from app.models import Role, User
 from app.schemas import LoginIn, RegisterIn, TokenOut, UserOut
+from app.services import public_demo
 from app.services.rate_limit import DAY, HOUR, client_ip, enforce
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -51,7 +52,8 @@ def register(body: RegisterIn, request: Request, session: SessionDep) -> TokenOu
         given = body.invite_code or ""
         if not expected or not hmac.compare_digest(given.encode(), expected.encode()):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "A valid faculty invite code is required")
-    if session.exec(select(User).where(User.email == body.email)).first() is not None:
+    taken = session.exec(select(User).where(User.email == body.email)).first() is not None
+    if taken or body.email in public_demo.DEMO_EMAILS:  # the demo's addresses are reserved
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
     user = User(email=body.email, name=body.name, role=body.role, password_hash=hash_password(body.password))
     session.add(user)

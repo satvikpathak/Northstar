@@ -44,6 +44,7 @@ from app.schemas import (
     ProjectUpdate,
     UserOut,
 )
+from app.services import public_demo
 from app.services.progress import progress_for_projects, project_progress
 
 log = logging.getLogger(__name__)
@@ -56,6 +57,8 @@ DETAIL_NUDGE_LIMIT = 20
 def visible_projects_query(user: User):
     """Projects the user may see: all for faculty/admin, otherwise owned or joined ones."""
     query = select(Project)
+    if public_demo.is_demo_user(user):  # demo accounts see demo projects only, also as faculty
+        return query.where(col(Project.owner_id).in_(public_demo.demo_owner_ids()))
     if user.role not in STAFF:
         joined = select(ProjectMember.project_id).where(ProjectMember.user_id == user.id)
         query = query.where(or_(Project.owner_id == user.id, col(Project.id).in_(joined)))
@@ -378,7 +381,7 @@ def delete_project(project: ProjectDep, session: SessionDep, user: CurrentUser) 
 def add_member(project: ProjectDep, body: MemberIn, session: SessionDep, user: CurrentUser) -> User:
     _require_owner_or_staff(project, user, "add members")
     new_member = session.exec(select(User).where(User.email == body.email)).first()
-    if new_member is None:
+    if new_member is None or public_demo.is_demo_user(new_member):  # demo accounts join no real project
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No user with that email; ask them to register first")
     already = new_member.id == project.owner_id or session.get(ProjectMember, (project.id, new_member.id))
     if already:

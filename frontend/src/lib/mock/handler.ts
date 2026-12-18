@@ -224,6 +224,12 @@ route("POST", "/auth/login", (_m, { body }) => {
   const { password: _pw, ...rest } = user;
   return { token: `mock:${user.email}`, user: rest };
 });
+route("POST", "/demo/session", (_m, { body }) => {
+  const role = (body as { role?: User["role"] } | undefined)?.role ?? "student";
+  const user = db.users.find((u) => u.role === role) ?? db.users[0];
+  const { password: _pw, ...rest } = user;
+  return { token: `mock:${user.email}`, user: { ...rest, demo: true } };
+});
 route("POST", "/auth/register", (_m, { body }) => {
   const input = body as { email: string; name: string; password: string; role?: User["role"] };
   if (db.users.some((u) => u.email === input.email)) fail(409, "An account with this email already exists");

@@ -98,6 +98,18 @@ class UserOut(ORMModel):
     email: str
     name: str
     role: Role
+    # True for the public demo accounts: the app shows the read-only demo bar and disables writes.
+    demo: bool = False
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _mark_demo(cls, data: Any, handler: Any) -> UserOut:
+        from app.services.public_demo import is_demo_user
+
+        out = handler(data)
+        if hasattr(data, "password_hash"):  # built from the User row, where the demo marker lives
+            out.demo = is_demo_user(data)
+        return out  # built from a UserOut or its dict: keeps the flag it carries
 
 
 class RegisterIn(StrictModel):

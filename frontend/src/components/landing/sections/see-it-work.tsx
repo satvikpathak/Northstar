@@ -271,7 +271,9 @@ export function SeeItWork(props: SectionProps) {
           </Link>
         )}
       </div>
-      <p className={styles.hint}>Drag the ring, or use the arrows. Click the front screen to open it.</p>
+      <p className={styles.hint}>
+        Drag the ring, or use the arrows. Click the front screen to open it{demo && !authed ? ": it opens the read-only demo, no sign-up" : ""}.
+      </p>
     </SectionFrame>
   );
 }

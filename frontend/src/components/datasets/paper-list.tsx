@@ -7,8 +7,10 @@ import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Paper } from "@/lib/types";
+import { READ_ONLY_HINT, useReadOnly } from "@/lib/read-only";
 
 export function PaperList({ papers, onDelete }: { papers: Paper[]; onDelete: (p: Paper) => void }) {
+  const readOnly = useReadOnly();
   return (
     <ul className="divide-y rounded-xl border bg-card">
       {papers.map((p) => (
@@ -45,7 +47,7 @@ export function PaperList({ papers, onDelete }: { papers: Paper[]; onDelete: (p:
             confirmLabel="Remove"
             onConfirm={() => onDelete(p)}
             trigger={
-              <Button size="icon-sm" variant="ghost" className="shrink-0 text-muted-foreground" aria-label={`Remove ${p.title}`}>
+              <Button title={readOnly ? READ_ONLY_HINT : undefined} disabled={readOnly} size="icon-sm" variant="ghost" className="shrink-0 text-muted-foreground" aria-label={`Remove ${p.title}`}>
                 <Trash2 />
               </Button>
             }

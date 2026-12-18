@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { aiKeyQk, keyFormActions, priceText, useAiKey, useAiProviders } from "@/lib/ai-key";
 import { api } from "@/lib/api";
+import { useReadOnly } from "@/lib/read-only";
 import { cn } from "@/lib/utils";
 import type { AiKeyStatus, AiProvider } from "@/lib/types";
 
@@ -89,6 +90,7 @@ function SavedKey({ status, providers, onReplace }: { status: AiKeyStatus; provi
 }
 
 export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
+  const readOnly = useReadOnly();
   const qc = useQueryClient();
   const status = useAiKey();
   const providers = useAiProviders();
@@ -123,6 +125,13 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
     onError: (err) => toast.error(errorText(err)),
   });
 
+  if (readOnly)
+    return (
+      <p className="text-sm text-muted-foreground">
+        In the demo the agents replay real recorded runs, so there is no key to add. Sign up free to run them live on your own Claude, OpenAI or
+        Gemini key.
+      </p>
+    );
   if (status.isLoading || providers.isLoading) return <Skeleton className="h-40 w-full" />;
   if (status.isError || providers.isError || !provider) return <p className="text-sm text-destructive">Could not load the key settings. Please reload the page.</p>;
   if (status.data?.key?.usable && !replacing) return <SavedKey status={status.data} providers={list} onReplace={() => setReplacing(true)} />;

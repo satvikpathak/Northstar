@@ -12,6 +12,7 @@ import { ScoreBreakdownContent } from "@/components/ml/score-breakdown";
 import type { ScoreBreakdown } from "@/lib/ml";
 import type { DatasetCandidate, DatasetStatus } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
+import { READ_ONLY_HINT, useReadOnly } from "@/lib/read-only";
 
 const SOURCES: Record<string, { label: string; className: string }> = {
   huggingface: { label: "Hugging Face", className: "bg-yellow-400/15 text-yellow-700 dark:text-yellow-300" },
@@ -63,6 +64,7 @@ export function DatasetCard({
   pending: boolean;
   breakdown?: ScoreBreakdown;
 }) {
+  const readOnly = useReadOnly();
   const src = SOURCES[ds.source] ?? { label: ds.source, className: SOURCES.other.className };
   const estimate = ds.score_source === "agent_estimate";
   return (
@@ -136,17 +138,17 @@ export function DatasetCard({
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-3">
         {ds.status !== "shortlisted" && (
-          <Button size="xs" variant="outline" disabled={pending} onClick={() => onStatus("shortlisted")}>
+          <Button write size="xs" variant="outline" disabled={pending} onClick={() => onStatus("shortlisted")}>
             <Star /> Shortlist
           </Button>
         )}
         {ds.status !== "rejected" && (
-          <Button size="xs" variant="ghost" disabled={pending} onClick={() => onStatus("rejected")}>
+          <Button write size="xs" variant="ghost" disabled={pending} onClick={() => onStatus("rejected")}>
             <X /> Reject
           </Button>
         )}
         {ds.status !== "suggested" && (
-          <Button size="xs" variant="ghost" disabled={pending} onClick={() => onStatus("suggested")}>
+          <Button write size="xs" variant="ghost" disabled={pending} onClick={() => onStatus("suggested")}>
             <RotateCcw /> Restore
           </Button>
         )}
@@ -156,7 +158,7 @@ export function DatasetCard({
           confirmLabel="Delete"
           onConfirm={onDelete}
           trigger={
-            <Button size="icon-sm" variant="ghost" className="ml-auto text-muted-foreground" aria-label={`Delete ${ds.name}`} disabled={pending}>
+            <Button title={readOnly ? READ_ONLY_HINT : undefined} disabled={readOnly || pending} size="icon-sm" variant="ghost" className="ml-auto text-muted-foreground" aria-label={`Delete ${ds.name}`}>
               <Trash2 />
             </Button>
           }

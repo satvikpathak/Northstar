@@ -2,6 +2,7 @@ import * as React from "react";
 import { Slot } from "radix-ui";
 import { cva, type VariantProps } from "class-variance-authority";
 import { LoaderCircle } from "lucide-react";
+import { READ_ONLY_HINT, useReadOnly } from "@/lib/read-only";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
@@ -35,9 +36,22 @@ export interface ButtonProps
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
   loading?: boolean;
+  /** A write the read-only demo refuses: in a demo session the button is disabled and says why. */
+  write?: boolean;
 }
 
-export function Button({ className, variant, size, asChild, loading, disabled, children, ...props }: ButtonProps) {
+export function Button({ className, variant, size, asChild, loading, disabled, write, children, ...props }: ButtonProps) {
+  const readOnly = useReadOnly();
+  if (write && readOnly && !asChild) {
+    // A disabled button gets no pointer events, so the hint sits on a wrapper that does.
+    return (
+      <span title={READ_ONLY_HINT} className="inline-flex cursor-not-allowed">
+        <Button className={className} variant={variant} size={size} disabled aria-disabled {...props} aria-description={READ_ONLY_HINT}>
+          {children}
+        </Button>
+      </span>
+    );
+  }
   const Comp = asChild ? Slot.Root : "button";
   return (
     <Comp
