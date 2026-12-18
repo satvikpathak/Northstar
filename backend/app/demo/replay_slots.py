@@ -34,6 +34,15 @@ def in_use() -> int:
         return sum(len(v) for v in _slots.values())
 
 
+def has_room(ip: str) -> bool:
+    """Whether ``ip`` could take a slot now (the 429 check before a stream opens; takes nothing)."""
+    s = get_settings()
+    with _lock:
+        _prune(time.monotonic())
+        total = sum(len(v) for v in _slots.values())
+        return total < s.replay_streams_total and len(_slots.get(ip, [])) < s.replay_streams_ip
+
+
 def acquire(ip: str) -> int | None:
     """Take a slot for ``ip`` and return its id; None when its own or the overall cap is full."""
     s = get_settings()
@@ -63,8 +72,18 @@ def reset() -> None:
         _slots.clear()
 
 
-async def guarded(ip: str, slot: int, events: AsyncIterator[dict[str, Any]]) -> AsyncIterator[dict[str, Any]]:
-    """Yield the replay's events and give the slot back however the stream ends."""
+BUSY_MESSAGE = "The demo is busy right now. Please try again in a minute."
+
+
+async def guarded(ip: str, events: AsyncIterator[dict[str, Any]]) -> AsyncIterator[dict[str, Any]]:
+    """Yield the replay's events while holding a slot.
+
+    The slot is taken on the first step, not when the response is built: a stream the client drops before
+    it starts never takes one, and once taken the ``finally`` gives it back however the stream ends."""
+    slot = acquire(ip)
+    if slot is None:  # filled up between the check and the first byte
+        yield {"type": "error", "data": {"message": BUSY_MESSAGE}}
+        return
     try:
         async for event in events:
             yield event

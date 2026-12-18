@@ -89,8 +89,18 @@ class AgentConfigUpdate(StrictModel):
 
 def _sse(events: AsyncIterator[dict[str, Any]]) -> AsyncIterator[dict[str, str]]:
     async def gen() -> AsyncIterator[dict[str, str]]:
-        async for event in events:
-            yield {"event": event["type"], "data": json.dumps(event["data"], ensure_ascii=False, default=str)}
+        try:
+            async for event in events:
+                yield {
+                    "event": event["type"],
+                    "data": json.dumps(event["data"], ensure_ascii=False, default=str),
+                }
+        finally:
+            # A dropped client closes this generator; close the inner one now too, so its own cleanup (a
+            # replay slot, a run's bookkeeping) runs at once rather than whenever it is garbage-collected.
+            close = getattr(events, "aclose", None)
+            if close is not None:
+                await close()
 
     return gen()
 
@@ -105,19 +115,19 @@ def _stream(
     )
 
 
-def _replay(request: Request, run_id: int) -> EventSourceResponse:
-    """Stream a recorded run, holding one of the replay slots (429 before the stream opens when full)."""
+def _replay(request: Request, user: User, run_id: int) -> EventSourceResponse:
+    """Stream a recorded run. Public demo sessions share a capped pool of replay streams (429 before the
+    stream opens when it is full); a signed-in user without a key replays on their own project, unpooled."""
     from app.services.rate_limit import client_ip
 
+    if not public_demo.is_demo_user(user):
+        return _stream(recorded.replay(run_id))
     ip = client_ip(request)
-    slot = replay_slots.acquire(ip)
-    if slot is None:
+    if not replay_slots.has_room(ip):
         raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "The demo is busy right now. Please try again in a minute.",
-            headers={"Retry-After": "30"},
+            status.HTTP_429_TOO_MANY_REQUESTS, replay_slots.BUSY_MESSAGE, headers={"Retry-After": "30"}
         )
-    return _stream(replay_slots.guarded(ip, slot, recorded.replay(run_id)))
+    return _stream(replay_slots.guarded(ip, recorded.replay(run_id)))
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -258,7 +268,7 @@ async def chat(
     if body.agent not in CHAT_AGENTS:
         raise HTTPException(422, f"agent must be one of {', '.join(CHAT_AGENTS)}")
     if not llm.has_live_llm(session, user.id):  # demo mode: replay a recorded run, write nothing
-        return _replay(request, recorded.pick_chat(body.message))
+        return _replay(request, user, recorded.pick_chat(body.message))
     enforce_run_limits(session, project.id, user, body.agent)
     previous = session.exec(
         select(ChatMessage)
@@ -385,7 +395,7 @@ async def run_agent(
     if agent not in RUN_AGENTS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown agent '{agent}'")
     if not llm.has_live_llm(session, user.id):  # demo mode
-        return _replay(request, recorded.AGENT_RUNS[agent])
+        return _replay(request, user, recorded.AGENT_RUNS[agent])
     enforce_run_limits(session, project.id, user, agent)
     return _stream(
         runtime.run(agent, project_id=project.id, task=body.task.strip(), trigger="api", user_id=user.id)
@@ -411,7 +421,7 @@ async def review_submission(
     if checklist is None or (requested is not None and checklist.id != requested):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Checklist not found")
     if not llm.has_live_llm(session, user.id):  # demo mode: no review row is created
-        return _replay(request, recorded.AGENT_RUNS["reviewer"])
+        return _replay(request, user, recorded.AGENT_RUNS["reviewer"])
     enforce_run_limits(session, project.id, user, "reviewer")
     review = Review(
         project_id=project.id, submission_id=submission.id, checklist_id=checklist.id, status="running"
