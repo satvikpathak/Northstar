@@ -119,6 +119,7 @@ class _Stream:
         self._blocked = False
         self._usage = Usage()
         self._model = request["model"]
+        self._read = False
 
     async def __aenter__(self) -> _Stream:
         try:
@@ -140,6 +141,7 @@ class _Stream:
         return self._events()
 
     async def _events(self) -> Any:
+        self._read = True
         try:
             async for chunk in self._iterator:
                 meta = getattr(chunk, "usage_metadata", None)
@@ -181,6 +183,9 @@ class _Stream:
             raise to_provider_error(exc, started=True) from None
 
     async def get_final_message(self) -> FinalMessage:
+        if not self._read:  # a caller that wants only the final message: read the stream first
+            async for _ in self._events():
+                pass
         content: list[Any] = []
         if self._text:
             content.append(TextBlock("".join(self._text)))
