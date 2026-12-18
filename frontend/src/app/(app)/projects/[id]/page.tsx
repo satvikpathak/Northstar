@@ -21,7 +21,7 @@ import { AgentAvatar } from "@/components/agent-badge";
 import { HealthBadge } from "@/components/health";
 import { useProjectId } from "@/components/project/use-project-id";
 import { ScoreRing } from "@/components/score-ring";
-import { EmptyState, ErrorState } from "@/components/states";
+import { ErrorState } from "@/components/states";
 import { ProposalCard } from "@/components/trace/proposal-card";
 import { DEFAULT_TASKS, useRunAgent } from "@/components/trace/use-run-agent";
 import { Badge } from "@/components/ui/badge";
@@ -211,7 +211,34 @@ export default function OverviewPage() {
           </CardHeader>
           <CardContent>
             {nudges.length === 0 ? (
-              <EmptyState icon={BellRing} title="No nudges yet" description="The scheduler checks in on your project every week. Run a check-in now to get the first one." className="py-10" />
+              // Same editorial style as the mentor's first screen: left-aligned, display type, a numbered hairline list
+              // of where nudges come from (the card's own description), instead of a centred icon in a dashed box.
+              <div className="py-2">
+                <p className="motion-enter flex items-center gap-2 text-xs text-muted-foreground">
+                  <BellRing className="size-3.5" aria-hidden />
+                  Nudges
+                </p>
+                <h3 className="motion-enter mt-3 font-display-tight text-[clamp(1.5rem,2.4vw,2rem)]" style={{ "--i": 1 } as React.CSSProperties}>
+                  No nudges yet
+                </h3>
+                <p className="motion-enter mt-2 max-w-md text-sm text-pretty text-muted-foreground" style={{ "--i": 2 } as React.CSSProperties}>
+                  The scheduler checks in on your project every week. Run a check-in now to get the first one.
+                </p>
+                <ol className="mt-5 divide-y border-y text-sm">
+                  {[
+                    { title: "Check-ins", body: "Every week, or now with Run check-in now" },
+                    { title: "Reviews", body: "When you submit progress for a review" },
+                  ].map((r, i) => (
+                    <li key={r.title} className="motion-enter flex items-baseline gap-4 py-2.5" style={{ "--i": i + 3 } as React.CSSProperties}>
+                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums" aria-hidden>
+                        0{i + 1}
+                      </span>
+                      <span className="w-24 shrink-0 font-medium">{r.title}</span>
+                      <span className="min-w-0 text-muted-foreground">{r.body}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             ) : (
               <ul className="-mx-2 grid gap-1">
                 {nudges.map((n) => (
