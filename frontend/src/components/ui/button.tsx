@@ -6,11 +6,11 @@ import { READ_ONLY_HINT, useReadOnly } from "@/lib/read-only";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "touch-target inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-[color,background-color,border-color,box-shadow,opacity] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "touch-target inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] outline-none active:scale-[0.97] motion-reduce:active:scale-100 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/85",
+        default: "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] hover:bg-primary/85 disabled:bg-foreground/12 disabled:text-foreground/45 disabled:opacity-100 disabled:shadow-none",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/70",
         outline: "border border-foreground/25 bg-transparent hover:border-foreground hover:bg-foreground hover:text-background",
         ghost: "hover:bg-accent hover:text-accent-foreground",

@@ -23,6 +23,8 @@ export function ProjectTabs({ projectId, badges }: { projectId: string; badges?:
   const base = `/projects/${projectId}`;
   const ref = React.useRef<HTMLElement>(null);
   const [edges, setEdges] = React.useState({ left: false, right: false });
+  // The underline slides between tabs (transform only) instead of jumping.
+  const [bar, setBar] = React.useState<{ x: number; w: number } | null>(null);
 
   const measure = React.useCallback(() => {
     const el = ref.current;
@@ -39,6 +41,7 @@ export function ProjectTabs({ projectId, badges }: { projectId: string; badges?:
     if (!el) return;
     const centre = () => {
       const cur = el.querySelector<HTMLElement>('[aria-current="page"]');
+      setBar((b) => (cur ? (b && b.x === cur.offsetLeft && b.w === cur.offsetWidth ? b : { x: cur.offsetLeft, w: cur.offsetWidth }) : null));
       if (cur) {
         const c = cur.getBoundingClientRect();
         const n = el.getBoundingClientRect();
@@ -60,9 +63,16 @@ export function ProjectTabs({ projectId, badges }: { projectId: string; badges?:
       ref={ref}
       onScroll={measure}
       aria-label="Project sections"
-      className="-mb-px flex h-11 shrink-0 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="relative -mb-px flex h-11 shrink-0 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       style={{ maskImage: fade, WebkitMaskImage: fade }}
     >
+      {bar && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-px origin-left bg-primary transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
+          style={{ transform: `translateX(${bar.x}px) scaleX(${bar.w})` }}
+        />
+      )}
       {TABS.map((t) => {
         const href = t.seg ? `${base}/${t.seg}` : base;
         const active = t.seg ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
@@ -75,18 +85,20 @@ export function ProjectTabs({ projectId, badges }: { projectId: string; badges?:
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-2.5 text-[13px] font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-              active && "border-primary text-foreground",
+              active && "text-foreground",
+              // Before the slider has measured (first paint), the active tab draws its own underline.
+              active && !bar && "border-primary",
             )}
           >
-            <span className="relative">
+            {/* A count takes the icon's place (same 14 px slot), so it never widens the tab or covers anything. */}
+            {count ? (
+              <span className="grid size-3.5 place-items-center rounded-full bg-foreground text-[9px] leading-none font-semibold text-background tabular-nums" title={`${count} new`}>
+                {count > 9 ? "9+" : count}
+                <span className="sr-only"> new</span>
+              </span>
+            ) : (
               <Icon className="size-3.5" />
-              {/* Overlaid on the icon, so a count arriving later never widens the tab (no layout shift). */}
-              {!!count && (
-                <span className="absolute -top-1.5 -right-2 min-w-3.5 rounded-full bg-foreground px-1 text-center text-[9px] leading-3.5 font-semibold text-background tabular-nums">
-                  {count}
-                </span>
-              )}
-            </span>
+            )}
             {t.label}
           </Link>
         );

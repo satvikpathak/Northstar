@@ -6,7 +6,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FlaskConical, GraduationCap, LayoutGrid, LogOut, Settings2, UserCog } from "lucide-react";
+import { FlaskConical, GraduationCap, LayoutGrid, LogOut, Search, Settings2, UserCog } from "lucide-react";
+import { CommandProvider, useCommandMenu } from "@/components/command/command-provider";
 import { SiteNav, type SiteNavLink } from "@/components/site-nav";
 import {
   DropdownMenu,
@@ -31,8 +32,9 @@ function NavLink({ href, icon: Icon, children, active, onNavigate }: { href: str
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-        active && "bg-accent text-foreground",
+        "relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        "before:absolute before:top-1.5 before:bottom-1.5 before:-left-3 before:w-0.5 before:rounded-full before:bg-foreground before:opacity-0 before:transition-opacity",
+        active && "bg-accent text-foreground before:opacity-100",
       )}
     >
       <Icon className="size-4 shrink-0" />
@@ -49,7 +51,8 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-4 scrollbar-thin" aria-label="Main">
-      <div className="grid gap-0.5">
+      <SearchButton wide onNavigate={onNavigate} />
+      <div className="-mt-3 grid gap-0.5">
         <NavLink href="/dashboard" icon={LayoutGrid} active={pathname === "/dashboard"} onNavigate={onNavigate}>
           Projects
         </NavLink>
@@ -68,8 +71,9 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </div>
       <div>
-        <p className="mb-1.5 px-2.5 text-[11px] font-medium tracking-[0.02em] text-muted-foreground">
+        <p className="mb-1.5 flex items-center justify-between px-2.5 text-[11px] font-medium tracking-[0.02em] text-muted-foreground">
           {user?.role === "student" ? "My projects" : "Projects"}
+          {!!projects.data?.length && <span className="tabular-nums">{projects.data.length}</span>}
         </p>
         <div className="grid gap-0.5">
           {projects.isLoading &&
@@ -83,9 +87,11 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 href={href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
+                title={p.title}
                 className={cn(
-                  "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                  active && "bg-accent font-medium text-foreground",
+                  "relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors outline-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                  "before:absolute before:top-1.5 before:bottom-1.5 before:-left-3 before:w-0.5 before:rounded-full before:bg-foreground before:opacity-0 before:transition-opacity",
+                  active && "bg-accent font-medium text-foreground before:opacity-100",
                 )}
               >
                 <span className="size-2 shrink-0 rounded-full" style={{ background: HEALTH_COLORS[p.health as Health] ?? HEALTH_COLORS.unknown }} aria-hidden />
@@ -100,6 +106,41 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
     </nav>
+  );
+}
+
+/** Opens the command menu: a wide "Search" field in the sidebar, an icon in the phone top bar, a pill on desktop. */
+function SearchButton({ wide, onNavigate }: { wide?: boolean; onNavigate?: () => void }) {
+  const { open } = useCommandMenu();
+  const [mac, setMac] = React.useState(true);
+  React.useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
+  const mod = mac ? "⌘" : "Ctrl";
+  if (wide)
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate?.();
+          open();
+        }}
+        className="flex h-9 w-full items-center gap-2 rounded-md border bg-background/60 px-2.5 text-[13px] text-muted-foreground transition-colors outline-none hover:border-foreground/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Search className="size-4 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-left">Search or jump to…</span>
+        <kbd className="hidden h-5 shrink-0 items-center rounded border bg-muted px-1 font-mono text-[10px] whitespace-nowrap lg:flex" aria-hidden>
+          {mod} K
+        </kbd>
+      </button>
+    );
+  return (
+    <button
+      type="button"
+      onClick={() => open()}
+      aria-label="Search or jump to a page"
+      className="touch-target hidden size-9 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:grid lg:hidden"
+    >
+      <Search className="size-4" aria-hidden />
+    </button>
   );
 }
 
@@ -190,11 +231,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
   const active = links.find((l) => l.match && pathname.startsWith(l.match))?.match;
   return (
+    <CommandProvider>
     <div className="min-h-dvh">
       <SiteNav
         links={links}
         active={active}
-        right={<AccountButton />}
+        right={
+          <span className="flex items-center gap-1.5">
+            <SearchButton />
+            <AccountButton />
+          </span>
+        }
         menuExtra={
           <div className="lg:hidden">
             <SidebarNav />
@@ -215,5 +262,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </div>
+    </CommandProvider>
   );
 }
