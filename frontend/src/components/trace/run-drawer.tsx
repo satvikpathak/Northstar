@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { agentMeta } from "@/lib/agents";
 import type { AgentStreamState } from "@/lib/use-agent-stream";
+import { AgentsAtWork } from "./agents-at-work";
 import { Trace } from "./trace";
 import { traceShowsError } from "@/lib/trace";
 import { RecordedBanner } from "./recorded-banner";
@@ -56,6 +57,7 @@ export function RunDrawer({
               </Link>
             )}
           </div>
+          <AgentsAtWork root={root} streaming={streaming} className="mt-3" />
         </SheetHeader>
         <div className="flex-1 overflow-y-auto p-5 scrollbar-thin" aria-live="polite">
           {stream.recorded && <RecordedBanner info={stream.recorded} className="mb-4" />}

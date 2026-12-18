@@ -157,7 +157,8 @@ export function Trace({
   const lastTextId = [...node.items].reverse().find((i) => i.kind === "text")?.id;
   const items = hideText ? node.items.filter((i) => i.kind !== "text") : node.items;
   return (
-    <div className="grid gap-2">
+    // While a run streams, each new step rises in as it arrives (the animation runs once, when the step mounts).
+    <div className={cn("grid gap-2", streaming && "[&>*]:motion-enter")}>
       {items.map((item) => {
         switch (item.kind) {
           case "thinking":
