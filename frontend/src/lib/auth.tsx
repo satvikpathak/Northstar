@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, isApiError } from "./api";
 import { ReadOnlyContext, setReadOnlySession } from "./read-only";
-import { TOKEN_KEY, getToken, onUnauthorized, setToken } from "./token";
+import { getToken, onUnauthorized, setToken, storageChangesSession } from "./token";
 import type { RegisterInput, Role, User } from "./types";
 
 type Status = "loading" | "authenticated" | "anonymous";
@@ -38,11 +38,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Bumped whenever this tab sets the session itself (login, register, demo, logout) or starts a new check: an
   // answer from an older check then changes nothing.
   const generation = React.useRef(0);
+  // The token this tab last checked or set itself: a storage event that leaves the same token changes nothing.
+  const known = React.useRef<string | null>(null);
 
   /** Load the user for the token in storage now. */
   const resolveSession = React.useCallback(() => {
     const gen = ++generation.current;
     const token = getToken();
+    known.current = token;
     if (!token) {
       setUser(null);
       setStatus("anonymous");
@@ -65,7 +68,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       )
       .catch((err) =>
         settle(() => {
-          if (isApiError(err, 401)) setToken(null);
+          if (isApiError(err, 401)) {
+            setToken(null);
+            known.current = null; // a later sign-in elsewhere with any token is then a change
+          }
           setUser(null);
           setStatus("anonymous");
         }),
@@ -76,7 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     resolveSession();
     // Another tab signed in, out, or as someone else: nothing cached from the old account, and load the new one.
     const onStorage = (e: StorageEvent) => {
-      if (e.key !== TOKEN_KEY && e.key !== null) return;
+      if (!storageChangesSession(e, known.current)) return;
       queryClient.clear();
       setUser(null); // the old account must not show while the new one loads
       setStatus("loading");
@@ -93,6 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     onUnauthorized(() => {
+      known.current = null;
       setUser(null);
       setStatus("anonymous");
       queryClient.clear();
@@ -108,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await api.auth.login(email, password);
     generation.current++;
     setToken(res.token);
+    known.current = res.token;
     setUser(res.user);
     setStatus("authenticated");
     return res.user;
@@ -117,6 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await api.auth.register(input);
     generation.current++;
     setToken(res.token);
+    known.current = res.token;
     setUser(res.user);
     setStatus("authenticated");
     return res.user;
@@ -127,6 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await api.demo.session(role);
       generation.current++;
       setToken(res.token);
+      known.current = res.token;
       queryClient.clear(); // switching views: nothing cached from the other account
       setUser(res.user);
       setStatus("authenticated");
@@ -138,6 +148,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = React.useCallback(
     (to: string = "/login") => {
       generation.current++;
+      known.current = null;
       if (to !== "/login") {
         // Leaving for a public page (exit the demo, or sign up): load it fresh, so the signed-in pages never
         // see the signed-out state first and bounce to /login.

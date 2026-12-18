@@ -25,6 +25,28 @@ export function setToken(token: string | null): void {
   if (token && !storageInSync) safeStorage.remove("local", TOKEN_KEY);
 }
 
+/**
+ * Whether a `storage` event from another tab changes this tab's session: only the token key in localStorage (or a
+ * clear of localStorage), and only when the token it leaves differs from the one this tab last checked. A same-account
+ * refresh writing the same token, or sessionStorage traffic, then leaves this tab's cache and unsaved input alone.
+ */
+export function storageChangesSession(
+  e: Pick<StorageEvent, "key" | "newValue" | "storageArea">,
+  known: string | null,
+): boolean {
+  let local: Storage | null = null;
+  try {
+    local = window.localStorage;
+  } catch {
+    return false; // storage blocked: this tab's token lives in memory and no other tab can change it
+  }
+  if (e.storageArea !== local) return false;
+  if (!storageInSync) return false; // a write here failed: memory holds this tab's session, not storage
+  if (e.key !== TOKEN_KEY && e.key !== null) return false;
+  const next = e.key === null ? null : e.newValue;
+  return next !== known;
+}
+
 type Listener = () => void;
 let unauthorizedListener: Listener | null = null;
 

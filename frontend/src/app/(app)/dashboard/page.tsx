@@ -4,8 +4,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, CalendarClock, Flag, FolderPlus, Plus } from "lucide-react";
-import { HealthBadge, StatusBadge } from "@/components/health";
+import { ArrowUpRight, Bell, CalendarClock, Flag, FolderPlus, Plus } from "lucide-react";
+import { HEALTH_COLORS, HealthBadge, StatusBadge } from "@/components/health";
 import { NewProjectDialog } from "@/components/project/new-project-dialog";
 import { EmptyState, ErrorState, PageHeader } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -29,9 +29,19 @@ function ProjectRow({ p, i }: { p: ProjectSummary; i: number }) {
     <li className="motion-enter border-t border-foreground/15" style={{ "--i": i } as React.CSSProperties}>
       <Link prefetch={false}
         href={`/projects/${p.id}`}
-        className="group grid gap-x-6 gap-y-3 py-5 outline-none focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] md:items-baseline"
+        className="group relative -mx-3 grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg px-3 py-5 outline-none transition-colors duration-200 hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)] md:items-baseline"
       >
-        <div className="min-w-0">
+        {/* The health colour as a hairline at the row's edge: the list reads at a glance, the badge says it in words. */}
+        <span
+          aria-hidden
+          className="absolute top-5 bottom-5 left-0 w-0.5 rounded-full opacity-70 transition-opacity group-hover:opacity-100"
+          style={{ background: HEALTH_COLORS[p.health] ?? HEALTH_COLORS.unknown }}
+        />
+        <ArrowUpRight
+          aria-hidden
+          className="absolute top-5 right-3 size-4 -translate-x-1 translate-y-1 text-muted-foreground opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none max-md:hidden"
+        />
+        <div className="col-span-2 min-w-0 md:col-span-1">
           <h3 className="flex items-baseline gap-2 text-[17px] leading-snug font-semibold tracking-tight underline-offset-4 group-hover:underline">
             <span className="line-clamp-2">{p.title}</span>
             {p.open_nudges > 0 && (
@@ -46,10 +56,10 @@ function ProjectRow({ p, i }: { p: ProjectSummary; i: number }) {
             <StatusBadge status={p.status} />
           </div>
         </div>
-        <div>
+        <div className="col-span-2 md:col-span-1">
           <div className="mb-1.5 flex items-baseline justify-between text-xs">
             <span className="label-muted">Progress</span>
-            <span className="font-medium tabular-nums">{Math.round(p.progress_pct)}%</span>
+            <span className="text-[15px] font-semibold tracking-tight tabular-nums">{Math.round(p.progress_pct)}%</span>
           </div>
           <Progress value={p.progress_pct} label={`${p.title} progress`} />
         </div>
@@ -66,8 +76,8 @@ function ProjectRow({ p, i }: { p: ProjectSummary; i: number }) {
             <span className="text-muted-foreground">None yet</span>
           )}
         </div>
-        <div className="text-xs md:text-right">
-          <span className="label-muted mb-1 flex items-center gap-1.5 md:justify-end">
+        <div className="text-right text-xs md:pr-6">
+          <span className="label-muted mb-1 flex items-center justify-end gap-1.5">
             <CalendarClock className="size-3" aria-hidden /> {formatDate(p.deadline)}
           </span>
           <span className={cn("text-[15px] font-semibold tabular-nums", days < 0 ? "text-red-600 dark:text-red-400" : days <= 14 ? "text-amber-700 dark:text-amber-400" : "text-foreground")}>
@@ -76,6 +86,48 @@ function ProjectRow({ p, i }: { p: ProjectSummary; i: number }) {
         </div>
       </Link>
     </li>
+  );
+}
+
+/**
+ * Four figures under the greeting, all read from the same project list: how many, how many need attention, unread
+ * nudges and the nearest deadline. Ruled like the landing's bands, numbers set large and tabular.
+ */
+function Summary({ list }: { list: ProjectSummary[] }) {
+  const attention = list.filter((p) => p.health === "at_risk" || p.health === "behind").length;
+  const unread = list.reduce((s, p) => s + p.open_nudges, 0);
+  const open = list.filter((p) => p.status !== "completed");
+  // Only projects still running have a deadline ahead of them; with all of them completed the cell says so.
+  const soonest = [...open].sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
+  const cells: { label: string; value: string; note?: string; tone?: string }[] = [
+    { label: "Projects", value: String(list.length), note: `${open.length} active` },
+    {
+      label: "Need attention",
+      value: String(attention),
+      note: attention ? "at risk or behind" : "all on track or unchecked",
+      tone: attention ? "text-red-600 dark:text-red-400" : undefined,
+    },
+    { label: "Unread nudges", value: String(unread), note: unread ? "from check-ins and reviews" : "all read" },
+    { label: "Next deadline", value: soonest ? countdown(soonest.deadline) : "-", note: soonest ? soonest.title : "all projects completed" },
+  ];
+  return (
+    <dl className="mt-8 grid grid-cols-2 border-y border-foreground/15 lg:grid-cols-4" aria-label="Summary">
+      {cells.map((c, i) => (
+        <div
+          key={c.label}
+          className={cn(
+            "motion-enter min-w-0 py-4 pr-4 max-lg:[&:nth-child(n+3)]:border-t max-lg:[&:nth-child(n+3)]:border-foreground/10",
+            i % 2 === 1 && "border-l border-foreground/10 pl-4",
+            i === 2 && "lg:border-l lg:border-foreground/10 lg:pl-4",
+          )}
+          style={{ "--i": i } as React.CSSProperties}
+        >
+          <dt className="label-muted">{c.label}</dt>
+          <dd className={cn("mt-1.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-[28px]", c.tone)}>{c.value}</dd>
+          {c.note && <dd className="mt-0.5 truncate text-xs text-muted-foreground" title={c.note}>{c.note}</dd>}
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -114,6 +166,18 @@ export default function DashboardPage() {
           </Button>
         }
       />
+      {projects.isLoading ? (
+        <div className="mt-8 grid grid-cols-2 gap-px border-y border-foreground/15 py-4 lg:grid-cols-4" aria-hidden>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="grid gap-2 pr-4">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-7 w-16" />
+            </div>
+          ))}
+        </div>
+      ) : list.length > 0 ? (
+        <Summary list={list} />
+      ) : null}
       <div className="mt-8">
         {projects.isLoading ? (
           <ul className="border-b border-foreground/15" aria-busy>
