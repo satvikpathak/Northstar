@@ -15,6 +15,7 @@ import { Composer } from "@/components/mentor/composer";
 import { useProjectId } from "@/components/project/use-project-id";
 import { ErrorState } from "@/components/states";
 import { Trace } from "@/components/trace/trace";
+import { AgentsAtWork } from "@/components/trace/agents-at-work";
 import { UsageMeter } from "@/components/trace/usage-meter";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -117,6 +118,7 @@ function TracePanel({ selected, turns, projectId, live }: { selected: Selected; 
           </Link>
         )}
       </div>
+      <AgentsAtWork root={root} streaming={isLive} />
       <Trace node={root} projectId={projectId} streaming={isLive} thinkingOpen hideText />
     </div>
   );
