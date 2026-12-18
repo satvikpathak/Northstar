@@ -107,7 +107,7 @@ function Summary({ list }: { list: ProjectSummary[] }) {
       note: attention ? "at risk or behind" : "all on track or unchecked",
       tone: attention ? "text-red-600 dark:text-red-400" : undefined,
     },
-    { label: "Unread nudges", value: String(unread), note: unread ? "from check-ins and reviews" : "all read" },
+    { label: "Unread nudges", value: String(unread), note: unread ? "from check-ins" : "all read" },
     {
       label: "Next deadline",
       value: soonest ? countdown(soonest.deadline) : "-",

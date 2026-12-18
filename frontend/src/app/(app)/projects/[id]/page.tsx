@@ -21,7 +21,7 @@ import { AgentAvatar } from "@/components/agent-badge";
 import { HealthBadge } from "@/components/health";
 import { useProjectId } from "@/components/project/use-project-id";
 import { ScoreRing } from "@/components/score-ring";
-import { EmptyState, ErrorState } from "@/components/states";
+import { ErrorState } from "@/components/states";
 import { ProposalCard } from "@/components/trace/proposal-card";
 import { DEFAULT_TASKS, useRunAgent } from "@/components/trace/use-run-agent";
 import { Badge } from "@/components/ui/badge";
@@ -196,7 +196,7 @@ export default function OverviewPage() {
           <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Nudges</CardTitle>
-              <CardDescription>From autonomous check-ins and reviews</CardDescription>
+              <CardDescription>From autonomous check-ins</CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {unread.length > 1 && (
@@ -211,7 +211,17 @@ export default function OverviewPage() {
           </CardHeader>
           <CardContent>
             {nudges.length === 0 ? (
-              <EmptyState icon={BellRing} title="No nudges yet" description="The scheduler checks in on your project every week. Run a check-in now to get the first one." className="py-10" />
+              // Same editorial style as the mentor's first screen: left-aligned display type on a hairline, instead of a
+              // centred icon in a dashed box. (Only check-ins create nudges, so there is nothing else to list.)
+              <div className="border-t pt-5 pb-2">
+                <h4 className="motion-enter flex items-center gap-2.5 font-display-tight text-[clamp(1.5rem,2.4vw,2rem)]">
+                  <BellRing className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                  No nudges yet
+                </h4>
+                <p className="motion-enter mt-2.5 max-w-md text-sm text-pretty text-muted-foreground" style={{ "--i": 1 } as React.CSSProperties}>
+                  The scheduler checks in on your project every week. Run a check-in now to get the first one.
+                </p>
+              </div>
             ) : (
               <ul className="-mx-2 grid gap-1">
                 {nudges.map((n) => (
