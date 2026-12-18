@@ -1,0 +1,68 @@
+# Checklist for hackathon projects: a short build judged on a demo. Item ids are stable; never reuse an id.
+slug: hackathon
+name: Hackathon project
+description: >-
+  For a project built in a hackathon or a short sprint: a sharp problem, a scope that fits the time,
+  a demo that works end to end, and an honest pitch about what is real and what comes next.
+is_default: false
+items:
+  - id: hack-problem
+    title: Sharp problem and user
+    stage: proposal
+    weight: 3
+    description: >-
+      One problem, one kind of user, stated in a sentence, and a reason this team can solve it now.
+    evidence: >-
+      A problem statement naming the user and the pain, and why existing tools fall short.
+  - id: hack-scope
+    title: Scope that fits the time box
+    stage: proposal
+    weight: 3
+    description: >-
+      The build is cut to what can be finished in the time available, with stretch goals listed
+      separately.
+    evidence: >-
+      A must-have list sized to the hours available, a stretch list, and who builds what.
+  - id: hack-tech-choice
+    title: Stack and APIs chosen on purpose
+    stage: proposal
+    weight: 1
+    description: >-
+      Each framework, model and external API is picked for a reason, and its limits (rate limits,
+      free tiers, keys) are known before the build starts.
+    evidence: >-
+      A short list of the stack with one reason per choice and the limits that matter.
+  - id: hack-working-demo
+    title: Working end-to-end demo
+    stage: final
+    weight: 4
+    description: >-
+      The core flow runs end to end on real input, not on a mock-up or a recorded video only.
+    evidence: >-
+      A live demo, a deployed link or a repository with run instructions that work, showing the core
+      flow from input to result.
+  - id: hack-technical-depth
+    title: Technical depth
+    stage: final
+    weight: 3
+    description: >-
+      The project does something technically interesting itself rather than only wrapping one API.
+    evidence: >-
+      A description of the hardest part of the build, how it works and how well it works.
+  - id: hack-pitch
+    title: Clear pitch and honest limits
+    stage: final
+    weight: 2
+    description: >-
+      The pitch explains the problem, the solution and the result in a few minutes, and says what is
+      not finished yet.
+    evidence: >-
+      Slides or a short write-up with the problem, the demo, the result and the next steps.
+  - id: hack-repo
+    title: Readable repository
+    stage: final
+    weight: 1
+    description: >-
+      The code is in version control with a README that says what it is and how to run it.
+    evidence: >-
+      A repository link with a README, setup steps and a commit history from the event.

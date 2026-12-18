@@ -26,7 +26,7 @@ function items(s: PublicStats | undefined) {
       key: "checklist",
       value: n(s?.checklist_items),
       label: "checklist items",
-      source: s ? `in the ${plural(s.checklists, "course checklist", "course checklists")} the Reviewer scores against` : "in the course checklists the Reviewer scores against",
+      source: s ? `in the ${plural(s.checklists, "project checklist", "project checklists")} the Reviewer scores against` : "in the course checklists the Reviewer scores against",
     },
     { key: "runs", value: n(s?.runs_per_hour), label: "runs per hour", source: "agent runs per user, enforced by the server" },
   ].filter((it) => !(s && it.key === "tests" && s.tests == null));
