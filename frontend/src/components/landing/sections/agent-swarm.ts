@@ -52,7 +52,7 @@ function makeCursor(layer: HTMLElement, agent: SwarmAgent, at: Pt) {
       padding: "2px 7px",
       borderRadius: "999px",
       background: agent.color,
-      color: "#fff",
+      color: "var(--background)",
       font: "500 11px/16px var(--font-funnel), ui-sans-serif, sans-serif",
       whiteSpace: "nowrap",
       boxShadow: "0 4px 10px -4px rgb(0 0 0 / 0.35)",
