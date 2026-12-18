@@ -61,7 +61,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         <NavLink href="/evals" icon={FlaskConical} active={pathname.startsWith("/evals")} onNavigate={onNavigate}>
           ML evaluation and trained models
         </NavLink>
-        {isStaff && (
+        {isStaff && !user?.demo && (
           <NavLink href="/admin/agents" icon={Settings2} active={pathname.startsWith("/admin")} onNavigate={onNavigate}>
             Admin
           </NavLink>
@@ -177,14 +177,14 @@ function AccountButton() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
-  const { isStaff } = useAuth();
+  const { isStaff, user } = useAuth();
   // The same top bar as the landing page, logged-in variant.
   const links: SiteNavLink[] = [
     { href: "/dashboard", label: "Projects", match: "/dashboard" },
     ...(isStaff
       ? [
           { href: "/faculty", label: "Faculty", match: "/faculty" },
-          { href: "/admin/agents", label: "Admin", match: "/admin" },
+          ...(user?.demo ? [] : [{ href: "/admin/agents", label: "Admin", match: "/admin" }]),
         ]
       : []),
   ];

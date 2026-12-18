@@ -381,7 +381,7 @@ def delete_project(project: ProjectDep, session: SessionDep, user: CurrentUser) 
 def add_member(project: ProjectDep, body: MemberIn, session: SessionDep, user: CurrentUser) -> User:
     _require_owner_or_staff(project, user, "add members")
     new_member = session.exec(select(User).where(User.email == body.email)).first()
-    if new_member is None:
+    if new_member is None or public_demo.is_demo_user(new_member):  # demo accounts join no real project
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No user with that email; ask them to register first")
     already = new_member.id == project.owner_id or session.get(ProjectMember, (project.id, new_member.id))
     if already:

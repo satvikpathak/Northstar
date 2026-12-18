@@ -80,14 +80,18 @@ def enabled() -> bool:
     return bool(get_settings().public_demo)
 
 
-def is_demo_user(user: User | None) -> bool:
-    return user is not None and user.email in DEMO_EMAILS
+def is_demo_user(user: Any) -> bool:
+    """A demo account: a demo email and the no-password marker (a real account is never one)."""
+    return getattr(user, "email", None) in DEMO_EMAILS and getattr(user, "password_hash", None) == NO_PASSWORD
 
 
 def is_demo_user_id(session: Session, user_id: int | None) -> bool:
     if user_id is None:
         return False
     return is_demo_user(session.get(User, user_id))
+
+
+ADMIN_ONLY_MESSAGE = "The admin pages are not part of the demo."
 
 
 def write_allowed(method: str, path: str) -> bool:
@@ -97,13 +101,24 @@ def write_allowed(method: str, path: str) -> bool:
     return method.upper() == "POST" and any(p.match(path) for p in ALLOWED_WRITES)
 
 
+def _real_demo_accounts():
+    # A demo account has a demo email AND the no-password marker: a real account that somehow holds a demo
+    # email is never treated as the demo's owner (its projects stay private to it).
+    return col(User.email).in_(DEMO_EMAILS) & (col(User.password_hash) == NO_PASSWORD)
+
+
 def demo_owner_ids():
     """A subquery of the demo accounts' ids, for ``col(Project.owner_id).in_(demo_owner_ids())``."""
-    return select(User.id).where(col(User.email).in_(DEMO_EMAILS))
+    return select(User.id).where(_real_demo_accounts())
+
+
+def demo_projects_clause():
+    """``select(Project...).where(demo_projects_clause())``: the projects the demo accounts own."""
+    return col(Project.owner_id).in_(demo_owner_ids())
 
 
 def demo_user_ids(session: Session) -> list[int]:
-    return [i for i in session.exec(select(User.id).where(col(User.email).in_(DEMO_EMAILS))).all() if i]
+    return [i for i in session.exec(select(User.id).where(_real_demo_accounts())).all() if i]
 
 
 def demo_owned(session: Session, project: Project) -> bool:
@@ -111,8 +126,11 @@ def demo_owned(session: Session, project: Project) -> bool:
 
 
 def account(session: Session, role: str) -> User | None:
-    email = DEMO_ACCOUNTS[role][0]
-    return session.exec(select(User).where(User.email == email)).first()
+    email, _, user_role = DEMO_ACCOUNTS[role]
+    user = session.exec(select(User).where(User.email == email)).first()
+    if user is None or user.password_hash != NO_PASSWORD or user.role != user_role:
+        return None  # never hand out a session for an account the demo did not create
+    return user
 
 
 # ---------------------------------------------------------------- loading the workspace
@@ -131,7 +149,9 @@ def _shift(row: Any, days: int) -> None:
             setattr(row, name, value + timedelta(days=days))
 
 
-def _ensure_accounts(session: Session) -> dict[str, User]:
+def _ensure_accounts(session: Session) -> dict[str, User] | None:
+    """The demo accounts, created when missing. None when a demo email belongs to an account the demo did
+    not create: that account is never adopted (no session for it, nothing loaded onto it)."""
     users: dict[str, User] = {}
     for role, (email, name, user_role) in DEMO_ACCOUNTS.items():
         user = session.exec(select(User).where(User.email == email)).first()
@@ -139,6 +159,9 @@ def _ensure_accounts(session: Session) -> dict[str, User]:
             user = User(email=email, name=name, role=user_role, password_hash=NO_PASSWORD)
             session.add(user)
             session.flush()
+        elif user.password_hash != NO_PASSWORD or user.role != user_role:
+            log.error("Public demo off: %s belongs to an account the demo did not create", email)
+            return None
         users[role] = user
     return users
 
@@ -206,14 +229,14 @@ def _load(session: Session, users: dict[str, User], today: date) -> Project:
     runs = ids.get("agentrun", {})
     for row in tables["agentstep"]:
         add("agentstep", AgentStep, row, run_id=runs[row["run_id"]])
-    for row in tables["review"]:
+    for row in tables["review"] if checklist else []:  # a review needs its checklist (by slug, not by id)
         add(
             "review",
             Review,
             row,
             project_id=pid,
             submission_id=ids["submission"][row["submission_id"]],
-            checklist_id=checklist.id if checklist else row["checklist_id"],
+            checklist_id=checklist.id,
             run_id=runs.get(row.get("run_id")),
         )
     for row in tables["proposal"]:
@@ -245,6 +268,9 @@ def ensure_public_demo(session: Session, today: date | None = None) -> bool:
 
     today = today or date.today()
     users = _ensure_accounts(session)
+    if users is None:
+        session.rollback()
+        return False
     current = session.exec(select(Project).where(Project.owner_id == users["student"].id)).all()
     fresh = [p for p in current if p.start_date >= today - timedelta(days=REFRESH_AFTER_DAYS)]
     if fresh and len(current) == 1:

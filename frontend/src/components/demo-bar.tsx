@@ -10,6 +10,7 @@ import { Eye, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { homeFor, useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 const VIEWS = [
   { role: "student", label: "Student view" },
@@ -54,6 +55,8 @@ export function DemoBar() {
                   try {
                     const next = await startDemo(v.role);
                     router.push(homeFor(next.role));
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Could not switch the view. Try again.");
                   } finally {
                     setSwitching(null);
                   }

@@ -188,3 +188,53 @@ def test_demo_replays_do_not_use_up_the_per_ip_agent_run_limit(demo_on, client, 
     for _ in range(3):
         res = client.post(f"/api/projects/{pid}/chat", json={"message": "Next step?"}, headers=headers)
         assert res.status_code == 200, res.text
+
+
+def test_an_existing_real_account_with_a_demo_email_is_never_adopted(monkeypatch, session, client, make_user):
+    monkeypatch.setattr(get_settings(), "public_demo", True)
+    seed_checklists(session)
+    real = make_user(public_demo.DEMO_ACCOUNTS["student"][0])  # a real password, made before the rollout
+    public_demo.ensure_public_demo(session)
+    assert not public_demo.is_demo_user(real.user)
+    assert client.post("/api/demo/session", json={"role": "student"}).status_code == 503
+    assert session.exec(select(Project)).all() == []  # nothing loaded onto the real account
+    res = client.post(
+        "/api/auth/register",
+        json={"email": public_demo.DEMO_ACCOUNTS["faculty"][0], "name": "X", "password": "password123"},
+    )
+    assert res.status_code in (409, 422)
+
+
+def test_demo_faculty_cannot_read_admin_settings(demo_on, client):
+    headers, _ = _session(client, "faculty")
+    for url in ("/api/admin/agents", "/api/admin/tools"):
+        res = client.get(url, headers=headers)
+        assert res.status_code == 403, url
+
+
+def test_demo_accounts_cannot_be_added_to_real_projects(demo_on, client, project, student):
+    email = public_demo.DEMO_ACCOUNTS["student"][0]
+    res = client.post(f"/api/projects/{project.id}/members", json={"email": email}, headers=student.headers)
+    assert res.status_code == 404
+
+
+def test_demo_accounts_see_only_the_seeded_checklists(demo_on, client, faculty):
+    custom = {
+        "slug": "secret-rubric",
+        "name": "Staff rubric",
+        "description": "",
+        "items": [{"id": "x-1", "title": "Private item", "description": "", "weight": 1}],
+    }
+    assert client.post("/api/checklists", json=custom, headers=faculty.headers).status_code == 201
+    headers, _ = _session(client, "student")
+    slugs = [c["slug"] for c in client.get("/api/checklists", headers=headers).json()]
+    assert "secret-rubric" not in slugs and "capstone-default" in slugs
+
+
+def test_demo_similarity_never_looks_at_real_projects(demo_on, client, make_project, student):
+    make_project(student, title="Pneumonia detection from chest X-rays, a real team")
+    headers, _ = _session(client, "faculty")
+    res = client.get("/api/faculty/similar-projects", headers=headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["pairs"] == [] and body["compared"] <= 1 and body["pending"] == 0

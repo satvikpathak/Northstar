@@ -80,6 +80,9 @@ def project_insights(
         raise _unavailable() from exc
     if novelty.pop("needs_refresh"):
         background.add_task(refresh_project_ml, project.id)
+    if public_demo.is_demo_user(user):  # the demo compares itself with demo projects only
+        demo_projects = set(session.exec(select(Project.id).where(public_demo.demo_projects_clause())).all())
+        hits = [(pid, sim) for pid, sim in hits if pid in demo_projects]
     similar: dict[str, Any] = {"threshold": settings.similar_threshold, "count": len(hits)}
     if user.role in STAFF and hits and not public_demo.is_demo_user(user):
         sims = dict(hits[:STAFF_LIST_LIMIT])
@@ -135,6 +138,15 @@ def faculty_similar_projects(
     """Pairs of similar projects from the stored project embeddings (cached; bounded to the newest
     ML_SIMILAR_MAX_PROJECTS projects). Projects not indexed yet are counted in ``pending`` and indexed by a
     background step after this response."""
+    if public_demo.is_demo_user(user):  # the demo cohort is the demo project alone: nothing to pair
+        compared = len(session.exec(select(Project.id).where(public_demo.demo_projects_clause())).all())
+        return {
+            "model": get_encoder().name,
+            "threshold": get_ml_settings().similar_threshold if threshold is None else threshold,
+            "pairs": [],
+            "compared": compared,
+            "pending": 0,
+        }
     try:
         result = similar_pairs(session, threshold)
     except Exception as exc:  # noqa: BLE001
@@ -143,9 +155,6 @@ def faculty_similar_projects(
     if result["pending"]:  # edits refresh their own project; only never-indexed projects need this
         background.add_task(refresh_project_vectors)
     pairs = result["pairs"]
-    if public_demo.is_demo_user(user):  # the demo faculty compares demo projects only
-        demo_ids = set(public_demo.demo_user_ids(session))
-        pairs = [p for p in pairs if p["a"]["owner_id"] in demo_ids and p["b"]["owner_id"] in demo_ids]
     owner_ids = {p[side]["owner_id"] for p in pairs for side in ("a", "b")}
     names = (
         {u.id: u.name for u in session.exec(select(User).where(col(User.id).in_(owner_ids)))}
