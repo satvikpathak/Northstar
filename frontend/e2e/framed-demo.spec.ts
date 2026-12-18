@@ -37,6 +37,9 @@ test("the framed demo works when the browser blocks storage in the frame (Incogn
     Storage.prototype.getItem = blocked;
     Storage.prototype.setItem = blocked;
     Storage.prototype.removeItem = blocked;
+    // Real Chrome throws on reading window.localStorage / window.sessionStorage itself.
+    Object.defineProperty(window, "localStorage", { configurable: true, get: blocked });
+    Object.defineProperty(window, "sessionStorage", { configurable: true, get: blocked });
   });
   const errors: string[] = [];
   page.on("console", (m) => {
@@ -51,6 +54,7 @@ test("the framed demo works when the browser blocks storage in the frame (Incogn
   await expect(app.getByRole("region", { name: "Read-only demo" })).toBeVisible();
   await expect(app.getByText("Pneumonia detection from chest X-rays").locator("visible=true").first()).toBeVisible();
   await expect(app.getByText(/Application error/)).toHaveCount(0);
+  await expect(app.getByText(/Something went wrong/)).toHaveCount(0);
   expect(errors).toEqual([]);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/framed-demo-storage-blocked.png` });
 });

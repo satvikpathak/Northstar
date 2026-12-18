@@ -3,6 +3,7 @@
 /** Safety net for any page: a calm message and a retry instead of the browser's bare "Application error". */
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 
 export default function PageError({
   reset,
@@ -10,6 +11,7 @@ export default function PageError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-3 px-6 text-center">
       <h1 className="text-lg font-medium">Something went wrong on this page</h1>
@@ -19,7 +21,12 @@ export default function PageError({
       <div className="mt-2 flex gap-2">
         <button
           type="button"
-          onClick={() => reset()}
+          onClick={() =>
+            React.startTransition(() => {
+              router.refresh(); // fetch the page's server data again, then render it
+              reset();
+            })
+          }
           className="rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background"
         >
           Try again
