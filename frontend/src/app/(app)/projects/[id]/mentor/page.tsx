@@ -110,7 +110,7 @@ function TracePanel({ selected, turns, projectId, live }: { selected: Selected; 
             {Object.values(AGENTS).map((a) => (
               <li key={a.key} className="flex items-baseline gap-2.5 py-2 text-[13px]">
                 <AgentCursor className="translate-y-0.5 opacity-70" />
-                <span className="font-medium">{a.name}</span>
+                <span className="shrink-0 font-medium whitespace-nowrap">{a.name}</span>
                 <span className="min-w-0 truncate text-muted-foreground" title={a.role}>
                   {a.role}
                 </span>
