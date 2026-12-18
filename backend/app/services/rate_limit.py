@@ -128,7 +128,18 @@ def limit_agent_runs_by_ip(request: Request) -> None:
 
     with Session(engine) as session:
         if _public_demo_session(request, session):
-            return  # the read-only demo only replays recorded runs: no model call to protect
+            # Replays cost no model call, but each holds a stream: a looser limit of their own.
+            from app.services.public_demo import REPLAY_LIMIT_MESSAGE
+
+            limit = get_settings().demo_replay_rate_limit_ip
+            retry = hit(session, "demo-replay-ip", client_ip(request), limit=limit, window=HOUR)
+            if retry is not None:
+                raise HTTPException(
+                    status.HTTP_429_TOO_MANY_REQUESTS,
+                    REPLAY_LIMIT_MESSAGE,
+                    headers={"Retry-After": str(retry)},
+                )
+            return
         enforce(
             session, [("agent-run-ip", client_ip(request), effective_limit("agent_run_rate_limit_ip"), HOUR)]
         )

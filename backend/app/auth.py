@@ -64,6 +64,10 @@ def get_current_user(
     if public_demo.is_demo_user(user) and not public_demo.write_allowed(request.method, request.url.path):
         # The public demo is read-only: one place refuses every write, whatever route it reaches.
         raise HTTPException(status.HTTP_403_FORBIDDEN, public_demo.READ_ONLY_MESSAGE)
+    if not public_demo.is_demo_user(user) and public_demo.writes_to_demo_project(
+        session, request.method, request.url.path
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, public_demo.READ_ONLY_PROJECT_MESSAGE)
     if public_demo.is_demo_user(user) and request.url.path.startswith("/api/admin/"):
         raise HTTPException(status.HTTP_403_FORBIDDEN, public_demo.ADMIN_ONLY_MESSAGE)
     return user

@@ -2,14 +2,15 @@
 
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from sqlmodel import Session, SQLModel
 
 from app.auth import get_current_user, get_project_for_user, require_role
 from app.config import get_settings
 from app.db import engine, get_session
 from app.models import Project, Role, User
-from app.services.rate_limit import enforce
+from app.services import public_demo
+from app.services.rate_limit import client_ip, enforce
 
 SessionDep = Annotated[Session, Depends(get_session)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -25,14 +26,16 @@ def _project_for_request(project_id: int, session: SessionDep, user: CurrentUser
 ProjectDep = Annotated[Project, Depends(_project_for_request)]
 
 
-def limit_ml_by_user(user: CurrentUser) -> None:
+def limit_ml_by_user(request: Request, user: CurrentUser) -> None:
     """Per-user budget for the endpoints that run the local models: local_model_rate_limit_user requests per
     local_model_rate_window_s (app/config.py), then 429 with Retry-After. Counted in its own session, so the
     endpoint's session is untouched."""
     s = get_settings()
     with Session(engine) as session:
         limit, window = s.local_model_rate_limit_user, s.local_model_rate_window_s
-        enforce(session, [("ml-user", str(user.id), limit, window)])
+        # Every demo visitor shares the demo accounts, so they are counted per client IP instead.
+        ident = f"ip:{client_ip(request)}" if public_demo.is_demo_user(user) else str(user.id)
+        enforce(session, [("ml-user", ident, limit, window)])
 
 
 # Add to a route as dependencies=[MLRateLimit].

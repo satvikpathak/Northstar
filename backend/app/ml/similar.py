@@ -53,7 +53,11 @@ _cache_lock = threading.Lock()
 
 
 def _newest_project_ids(session: Session, limit: int) -> list[int]:
-    return list(session.exec(select(Project.id).order_by(col(Project.id).desc()).limit(limit)))
+    # The public demo's project is not part of the cohort (real staff never see it as a match).
+    from app.services.public_demo import real_projects_clause
+
+    query = select(Project.id).where(real_projects_clause()).order_by(col(Project.id).desc()).limit(limit)
+    return list(session.exec(query))
 
 
 def cohort(session: Session, model: str) -> Cohort:
@@ -167,7 +171,10 @@ def stale_project_ids(session: Session, limit: int | None = None) -> list[int]:
     """Projects (newest first, bounded) whose stored embedding is missing or older than their text."""
     model = get_encoder().name
     limit = limit or get_ml_settings().similar_max_projects
-    projects = list(session.exec(select(Project).order_by(col(Project.id).desc()).limit(limit)))
+    from app.services.public_demo import real_projects_clause
+
+    query = select(Project).where(real_projects_clause()).order_by(col(Project.id).desc()).limit(limit)
+    projects = list(session.exec(query))
     items = [(p.id, project_text(session, p)) for p in projects]
     _, stale = stored_vectors(session, "project", items, model)
     return [pid for pid, _ in stale]

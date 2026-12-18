@@ -19,6 +19,7 @@ from sqlmodel import Session, col, select
 from app.config import Settings
 from app.db import engine
 from app.models import Project, ProjectStatus
+from app.services import public_demo
 from app.services.checkin import run_checkin
 
 log = logging.getLogger(__name__)
@@ -35,7 +36,9 @@ async def run_all_checkins(now: datetime | None = None) -> int:
     created = 0
     with Session(engine) as session:
         projects = session.exec(
-            select(Project).where(Project.status != ProjectStatus.completed).order_by(col(Project.id))
+            select(Project)
+            .where(Project.status != ProjectStatus.completed, public_demo.real_projects_clause())
+            .order_by(col(Project.id))
         ).all()
         cutoff = moment - timedelta(hours=RECENT_CHECKIN_HOURS)
         for project in projects:
