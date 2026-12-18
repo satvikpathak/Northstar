@@ -45,7 +45,7 @@ export interface Shortcut {
   href: string;
 }
 
-type Ctx = { open: (initial?: string) => void; shortcuts: Shortcut[] };
+type Ctx = { open: (initial?: string, opener?: HTMLElement | null) => void; shortcuts: Shortcut[] };
 const CommandContext = React.createContext<Ctx>({ open: () => {}, shortcuts: [] });
 
 export function useCommandMenu() {
@@ -83,12 +83,15 @@ export function CommandProvider({ children }: { children: React.ReactNode }) {
   // Where focus goes back to when the menu closes: whatever had it when the menu opened (the dialog has no trigger
   // element of its own, since it opens from several buttons and from the keyboard).
   const returnFocus = React.useRef<HTMLElement | null>(null);
-  const remember = React.useCallback(() => {
-    returnFocus.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+  // A button that opened it is passed in: Safari on macOS does not focus a button on click, so activeElement would
+  // point at an earlier control.
+  const remember = React.useCallback((opener?: HTMLElement | null) => {
+    const active = document.activeElement;
+    returnFocus.current = opener ?? (active instanceof HTMLElement && active !== document.body ? active : null);
   }, []);
   const open = React.useCallback(
-    (initial = "") => {
-      remember();
+    (initial = "", opener?: HTMLElement | null) => {
+      remember(opener);
       setState({ open: true, loaded: true, initial });
     },
     [remember],

@@ -119,9 +119,9 @@ function SearchButton({ wide, onNavigate }: { wide?: boolean; onNavigate?: () =>
     return (
       <button
         type="button"
-        onClick={() => {
+        onClick={(e) => {
           onNavigate?.();
-          open();
+          open("", e.currentTarget);
         }}
         className="flex h-9 w-full items-center gap-2 rounded-md border bg-background/60 px-2.5 text-[13px] text-muted-foreground transition-colors outline-none hover:border-foreground/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -135,7 +135,7 @@ function SearchButton({ wide, onNavigate }: { wide?: boolean; onNavigate?: () =>
   return (
     <button
       type="button"
-      onClick={() => open()}
+      onClick={(e) => open("", e.currentTarget)}
       aria-label="Search or jump to a page"
       className="touch-target hidden size-9 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:grid lg:hidden"
     >
