@@ -10,7 +10,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, col, select
 
-from app.models import Checklist, Milestone, Review, utcnow
+from app.models import Checklist, Milestone, Project, Review, utcnow
 from app.schemas import ChecklistIn
 from app.seeds.demo import seed_demo
 
@@ -67,8 +67,9 @@ def rename_legacy_checklists(session: Session) -> list[str]:
     """Move rows seeded under an old slug to the new slug, so seeding updates them instead of adding a copy.
 
     The row keeps its id, so projects, reviews and milestones still point at it. When its item ids changed
-    and the row was not edited in the app, the ids are renamed in the row, in its reviews and in every
-    milestone, so past reviews keep matching the checklist. An edited row keeps its own items and ids.
+    and the row was not edited in the app, the ids are renamed in the row, in its reviews and in the
+    milestones of projects that use it, so past reviews keep matching the checklist. An edited row keeps its
+    own items and ids.
     Idempotent; skipped when a row with the new slug already exists. The caller commits.
     """
     renamed = []
@@ -88,7 +89,10 @@ def rename_legacy_checklists(session: Session) -> list[str]:
                     for item in review.items or []
                 ]
                 session.add(review)
-            for milestone in session.exec(select(Milestone)).all():
+            projects = select(Project.id).where(Project.checklist_id == row.id)
+            for milestone in session.exec(
+                select(Milestone).where(col(Milestone.project_id).in_(projects))
+            ).all():
                 old_ids = list(milestone.checklist_item_ids or [])
                 ids = [_rename_id(i, old_prefix, new_prefix) for i in old_ids]
                 if ids != old_ids:

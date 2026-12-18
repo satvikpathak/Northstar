@@ -227,7 +227,20 @@ def test_legacy_course_checklist_is_renamed_with_its_reviews_and_milestones(sess
         due_date=date(2026, 2, 1),
         checklist_item_ids=["nndl-mvp-scope", "cap-demo"],
     )
-    session.add_all([review, milestone])
+    other_project = Project(
+        owner_id=owner.id, title="Q", idea="j", start_date=date(2026, 1, 1), deadline=date(2026, 6, 1)
+    )
+    session.add_all([review, milestone, other_project])
+    session.commit()
+    unrelated = Milestone(
+        project_id=other_project.id,
+        key="M1",
+        title="m",
+        start_date=date(2026, 1, 1),
+        due_date=date(2026, 2, 1),
+        checklist_item_ids=["nndl-own-item"],
+    )
+    session.add(unrelated)
     session.commit()
 
     seed_checklists(session)
@@ -241,4 +254,6 @@ def test_legacy_course_checklist_is_renamed_with_its_reviews_and_milestones(sess
     session.refresh(milestone)
     assert review.items[0]["item_id"] == "ess-ml-capability"
     assert milestone.checklist_item_ids == ["ess-mvp-scope", "cap-demo"]
+    session.refresh(unrelated)
+    assert unrelated.checklist_item_ids == ["nndl-own-item"]  # another checklist's ids
     assert seed_checklists(session) == 0  # idempotent
