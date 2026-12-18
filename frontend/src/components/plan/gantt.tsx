@@ -93,10 +93,12 @@ export function Gantt({
     const s = scroller.current;
     if (!s) return;
     measureMore();
+    // The box and its content: a replan changes the timeline's width without resizing the scroller.
     const ro = new ResizeObserver(measureMore);
     ro.observe(s);
+    for (const c of Array.from(s.children)) ro.observe(c);
     return () => ro.disconnect();
-  }, [measureMore]);
+  }, [measureMore, items]); // new items (a replan) can change the timeline width without resizing the scroller
   const rows = React.useMemo(() => [...items].sort((a, b) => a.start_date.localeCompare(b.start_date) || a.key.localeCompare(b.key)), [items]);
   if (!rows.length) return null;
 

@@ -68,7 +68,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       )
       .catch((err) =>
         settle(() => {
-          if (isApiError(err, 401)) setToken(null);
+          if (isApiError(err, 401)) {
+            setToken(null);
+            known.current = null; // a later sign-in elsewhere with any token is then a change
+          }
           setUser(null);
           setStatus("anonymous");
         }),
@@ -96,6 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     onUnauthorized(() => {
+      known.current = null;
       setUser(null);
       setStatus("anonymous");
       queryClient.clear();

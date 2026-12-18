@@ -137,8 +137,10 @@ export default function ActivityPage() {
                 <Link
                   prefetch={false}
                   href={`/runs/${r.id}`}
-                  onClick={() => startRouteProgress()}
-                  aria-label={`Open ${agentMeta(r.agent).name} run ${r.id}`}
+                  onClick={(e) => {
+                    // A modified click opens a new tab: this one does not navigate, so no progress bar here.
+                    if (e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) startRouteProgress();
+                  }}
                   className="grid gap-2 px-4 py-3.5 outline-none transition-colors active:bg-muted/60 focus-visible:bg-muted/60"
                   style={{ paddingLeft: 16 + depth * 16 }}
                 >

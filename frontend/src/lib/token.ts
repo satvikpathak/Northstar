@@ -41,6 +41,7 @@ export function storageChangesSession(
     return false; // storage blocked: this tab's token lives in memory and no other tab can change it
   }
   if (e.storageArea !== local) return false;
+  if (!storageInSync) return false; // a write here failed: memory holds this tab's session, not storage
   if (e.key !== TOKEN_KEY && e.key !== null) return false;
   const next = e.key === null ? null : e.newValue;
   return next !== known;

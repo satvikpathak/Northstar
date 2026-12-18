@@ -97,7 +97,8 @@ function Summary({ list }: { list: ProjectSummary[] }) {
   const attention = list.filter((p) => p.health === "at_risk" || p.health === "behind").length;
   const unread = list.reduce((s, p) => s + p.open_nudges, 0);
   const open = list.filter((p) => p.status !== "completed");
-  const soonest = [...(open.length ? open : list)].sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
+  // Only projects still running have a deadline ahead of them; with all of them completed the cell says so.
+  const soonest = [...open].sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
   const cells: { label: string; value: string; note?: string; tone?: string }[] = [
     { label: "Projects", value: String(list.length), note: `${open.length} active` },
     {
@@ -107,7 +108,7 @@ function Summary({ list }: { list: ProjectSummary[] }) {
       tone: attention ? "text-red-600 dark:text-red-400" : undefined,
     },
     { label: "Unread nudges", value: String(unread), note: unread ? "from check-ins and reviews" : "all read" },
-    { label: "Next deadline", value: soonest ? countdown(soonest.deadline) : "-", note: soonest?.title },
+    { label: "Next deadline", value: soonest ? countdown(soonest.deadline) : "-", note: soonest ? soonest.title : "all projects completed" },
   ];
   return (
     <dl className="mt-8 grid grid-cols-2 border-y border-foreground/15 lg:grid-cols-4" aria-label="Summary">
