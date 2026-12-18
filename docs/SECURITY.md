@@ -117,8 +117,8 @@ On a custom domain on Cloudflare's free plan (DEPLOYMENT.md, section 9), in the 
 1. **Look:** Cloudflare dashboard > Workers & Pages > `northstar-edge` > Metrics/Logs (requests, errors, paths).
    Render > `northstar-api` > Logs (JSON lines with request ids). Anthropic Console > Usage.
 2. **Protect the Claude credit first:** lower `AGENT_RUN_RATE_LIMIT_IP` and `MAX_RUNS_PER_HOUR_PER_USER` in the
-   Render dashboard (Environment; it redeploys), or remove `ANTHROPIC_API_KEY` there to stop all agent runs. The
-   Console's monthly limit is the backstop.
+   Render dashboard (Environment; it redeploys). Agent runs spend each user's own key, never the owner's; to stop
+   all live runs, remove `KEY_ENCRYPTION_SECRET` there (saved keys become unreadable and everyone gets demo mode).
 3. **Slow everyone down:** with a custom domain, turn on Security > Settings > **I'm Under Attack** mode for the
    zone. On `workers.dev` use step 4.
 4. **Take the site offline:** Workers & Pages > `northstar-edge` > Settings > Domains & Routes > disable the

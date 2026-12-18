@@ -84,7 +84,9 @@ _MOST_EXPENSIVE = Price(
 
 
 def _price(model: str) -> Price:
-    return PRICES.get(model) or FALLBACK_PRICES.get(model) or _MOST_EXPENSIVE
+    from app.agents.providers.catalog import model_price
+
+    return PRICES.get(model) or FALLBACK_PRICES.get(model) or model_price(model) or _MOST_EXPENSIVE
 
 
 _DEAREST_FALLBACK = Price(
@@ -139,6 +141,8 @@ async def reservation(client: Any, model: str, request: dict[str, Any]) -> float
         key: request[key] for key in ("model", "system", "tools", "messages", "thinking") if key in request
     }
     fields.setdefault("model", model)
+    if not callable(getattr(getattr(client, "messages", None), "count_tokens", None)):
+        return worst_case_cost(model, request)  # OpenAI and Gemini clients: no free count, use the bound
     key = hashlib.sha256(json.dumps(fields, sort_keys=True, default=str).encode()).hexdigest()
     counted = _COUNT_CACHE.get(key)
     if counted is None:
@@ -214,13 +218,15 @@ def reserve(
     project_id: int | None,
     user_id: int | None,
     run_id: int | None = None,
+    include_global: bool = True,
 ) -> tuple[int | None, LimitExceeded | None]:
     """Reserve ``amount`` for one call: ``(entry_id, None)``, or ``(None, problem)`` if a cap would pass."""
     with _locked(engine) as conn:
         now = clock()  # after the lock: a call that waited across midnight counts on the new day
         start = start_of_utc_day(now)
         global_cap = effective_limit("max_daily_cost_usd_global", now)
-        if global_cap > 0:
+        # The global cap protects a shared server key; a call on the user's own key skips it.
+        if include_global and global_cap > 0:
             spent = spent_since(conn, start)
             if spent + amount > global_cap:
                 log.warning(
