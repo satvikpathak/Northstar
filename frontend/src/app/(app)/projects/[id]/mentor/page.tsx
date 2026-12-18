@@ -2,6 +2,8 @@
 
 /** Mentor chat page: streams the mentor agent via useAgentStream and shows the live trace beside the chat. */
 
+import { RecordedBanner } from "@/components/trace/recorded-banner";
+import type { RecordedInfo } from "@/lib/types";
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,6 +33,7 @@ interface Turn {
   usage: Usage;
   status: "streaming" | "done" | "error" | "aborted" | "idle";
   error: string | null;
+  recorded?: RecordedInfo | null;
 }
 
 const SUGGESTIONS = [
@@ -108,7 +111,7 @@ function TracePanel({ selected, turns, projectId, live }: { selected: Selected; 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <RunStatusBadge status={isLive ? "running" : root.status === "pending" ? "running" : root.status} />
         {root.model && <span className="font-mono text-muted-foreground">{root.model}</span>}
-        {root.runId && (
+        {root.runId != null && root.runId > 0 && (
           <Link prefetch={false} href={`/runs/${root.runId}`} className="ml-auto text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
             See every step
           </Link>
@@ -133,7 +136,7 @@ export default function MentorPage() {
 
   const stream = useAgentStream({
     onDone: (s) => {
-      setTurns((prev) => prev.map((t) => (t.id === liveTurnIdRef.current ? { ...t, root: s.root, usage: s.usage, status: s.status, error: s.error } : t)));
+      setTurns((prev) => prev.map((t) => (t.id === liveTurnIdRef.current ? { ...t, root: s.root, usage: s.usage, status: s.status, error: s.error, recorded: s.recorded } : t)));
       setLiveTurnId(null);
       // Specialists may have created proposals, datasets or reviews.
       qc.invalidateQueries({ queryKey: qk.project(id) });
@@ -271,6 +274,7 @@ export default function MentorPage() {
                       onShowTrace={() => showTrace({ type: "turn", id: t.id })}
                       footer={<UsageMeter usage={isLive ? stream.usage : t.usage} />}
                     >
+                      {(isLive ? stream.recorded : t.recorded) && <RecordedBanner info={(isLive ? stream.recorded : t.recorded)!} className="mb-3" />}
                       {root ? <Trace node={root} projectId={id} streaming={isLive && status === "streaming"} /> : null}
                       {(isLive ? stream.error : t.error) && !traceShowsError(root, isLive ? stream.error : t.error) && (
                         <p role="alert" className="mt-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">

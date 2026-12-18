@@ -63,8 +63,15 @@ class TokenUsage:
         self.cache_creation_input_tokens += int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
 
 
+def _provider_price(model: str) -> Price | None:
+    """OpenAI and Gemini models a user may pick with their own key (app.agents.providers.catalog)."""
+    from app.agents.providers.catalog import model_price  # imported here: the catalog imports this module
+
+    return model_price(model)
+
+
 def _raw_cost(model: str, usage: TokenUsage) -> float:
-    price = PRICES.get(model) or FALLBACK_PRICES.get(model)
+    price = PRICES.get(model) or FALLBACK_PRICES.get(model) or _provider_price(model)
     if price is None:
         log.warning("No price known for model %r; recording cost 0", model)
         return 0.0

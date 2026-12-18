@@ -40,7 +40,7 @@ def test_off_by_default(monkeypatch):
 
 def test_health_reports_fake_model(client, demo_llm):
     body = client.get("/api/health").json()
-    assert body["llm_configured"] is True and body["llm_fake"] is True
+    assert body["llm_fake"] is True and "byok" in body and "llm_configured" not in body
 
 
 def test_mentor_delegates_to_scope_and_proposes(client, session, project, student, demo_llm):

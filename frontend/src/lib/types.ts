@@ -470,7 +470,46 @@ export interface EventTag {
   agent?: string;
 }
 
+/** Demo mode: the run that follows is a replay of a recorded real run (no API key is saved for the user). */
+export interface RecordedInfo {
+  label: string;
+  agent: string;
+  question: string;
+  project_title: string;
+  model: string;
+  recorded_at: string;
+  original_cost_usd: number;
+  note: string;
+  redactions_note?: string;
+}
+
+/** Your own model API key: only the provider, model and last 4 characters ever reach the browser. */
+export interface AiKeyStatus {
+  storage_configured: boolean;
+  key: { provider: AiProvider["id"]; model: string; last4: string; created_at: string | null; updated_at: string | null } | null;
+}
+
+export interface AiModelOption {
+  id: string;
+  label: string;
+  note: string;
+  input_per_mtok: number;
+  output_per_mtok: number;
+}
+
+export interface AiProvider {
+  id: "anthropic" | "openai" | "gemini";
+  name: string;
+  default_model: string;
+  key_url: string;
+  key_hint: string;
+  steps: string[];
+  degraded: string[];
+  models: AiModelOption[];
+}
+
 export type AgentEvent =
+  | { type: "recorded"; data: RecordedInfo }
   | { type: "run_started"; data: { run_id: number; agent: string; model: string; parent_run_id?: number | null; review_id?: number } }
   | { type: "thinking"; data: EventTag & { text: string } }
   | { type: "text"; data: EventTag & { delta: string } }

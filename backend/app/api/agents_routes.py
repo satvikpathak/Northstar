@@ -28,9 +28,10 @@ from app.agents.tools.registry import all_tools, list_tools
 from app.auth import can_access_project, get_current_user, get_project_for_user, require_role
 from app.config import get_settings
 from app.db import engine, get_session
+from app.demo import recorded
 from app.models import AgentConfig, AgentRun, AgentStep, ChatMessage, Review, Role, Submission, User, utcnow
 from app.schemas import StrictModel
-from app.services import spend_ledger
+from app.services import spend_ledger, user_keys
 from app.services.checkin import run_checkin
 from app.services.usage_limits import budget_exceeded
 
@@ -185,8 +186,10 @@ def enforce_run_limits(
     user's hourly runs are used up."""
     cfg = session.get(AgentConfig, agent)
     tokens = get_settings().agent_max_tokens if max_tokens is None else max_tokens
-    first_call = spend_ledger.least_reservation(cfg.model if cfg else "", tokens)
-    problem = budget_exceeded(session, project_id, next_call=first_call)
+    own = user_keys.load(session, user.id)  # runs on the user's own key skip the shared global cap
+    model = own.model if own is not None else (cfg.model if cfg else "")
+    first_call = spend_ledger.least_reservation(model, tokens)
+    problem = budget_exceeded(session, project_id, next_call=first_call, include_global=own is None)
     if problem is None:  # checks the hourly limit and counts this run in one locked step
         problem = spend_ledger.claim_run_slot(session.get_bind(), user_id=user.id, project_id=project_id)
     if problem is not None:
@@ -227,6 +230,8 @@ async def chat(
     project = get_project_for_user(project_id, session, user)
     if body.agent not in CHAT_AGENTS:
         raise HTTPException(422, f"agent must be one of {', '.join(CHAT_AGENTS)}")
+    if not llm.has_live_llm(session, user.id):  # demo mode: replay a recorded run, write nothing
+        return _stream(recorded.replay(recorded.pick_chat(body.message)))
     enforce_run_limits(session, project.id, user, body.agent)
     previous = session.exec(
         select(ChatMessage)
@@ -351,6 +356,8 @@ async def run_agent(
         )
     if agent not in RUN_AGENTS:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown agent '{agent}'")
+    if not llm.has_live_llm(session, user.id):  # demo mode
+        return _stream(recorded.replay(recorded.AGENT_RUNS[agent]))
     enforce_run_limits(session, project.id, user, agent)
     return _stream(
         runtime.run(agent, project_id=project.id, task=body.task.strip(), trigger="api", user_id=user.id)
@@ -374,6 +381,8 @@ async def review_submission(
     checklist = resolve_checklist(session, project, requested)
     if checklist is None or (requested is not None and checklist.id != requested):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Checklist not found")
+    if not llm.has_live_llm(session, user.id):  # demo mode: no review row is created
+        return _stream(recorded.replay(recorded.AGENT_RUNS["reviewer"]))
     enforce_run_limits(session, project.id, user, "reviewer")
     review = Review(
         project_id=project.id, submission_id=submission.id, checklist_id=checklist.id, status="running"
@@ -428,7 +437,7 @@ async def checkin_now(
     user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     project = get_project_for_user(project_id, session, user)
-    if llm.llm_configured():  # the template-only check-in costs nothing, so it is never limited
+    if llm.has_live_llm(session, user.id):  # the template-only check-in costs nothing: never limited
         enforce_run_limits(session, project.id, user, "mentor", get_settings().nudge_max_tokens)
     nudge = await run_checkin(session, project, user_id=user.id)
     return {

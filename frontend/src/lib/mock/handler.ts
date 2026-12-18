@@ -301,6 +301,10 @@ route("POST", "/projects/:id/duplicate", (m) => {
   for (const pp of db.papers.filter((x) => x.project_id === src.id)) db.papers.push({ ...clone(pp), id: nextId(), project_id: copy.id });
   return copy;
 });
+/* ---------- your own model API key: the offline mock has none, so agent actions use the mock script ---------- */
+route("GET", "/account/ai-key", () => ({ storage_configured: false, key: null }));
+route("GET", "/account/ai-providers", () => []);
+
 /* ---------- your account: export and deletion (GET/DELETE /api/account) ---------- */
 route("GET", "/account/export", () => {
   const user = currentUser();

@@ -1,4 +1,9 @@
-"""Claude client factory and the one way to open a model stream.
+"""Model clients (each user's own key) and the one way to open a model stream.
+
+A web request never uses a server key: ``client_for_user`` builds the client from the signed-in user's own
+Anthropic, OpenAI or Gemini key (``app.services.user_keys``) and raises ``NoUserKeyError`` when there is none
+(the routes then replay a recorded run instead). ``server_client`` reads ANTHROPIC_API_KEY for the offline
+owner tools in ``app.cli`` only.
 
 Everything that talks to the model goes through ``get_client()`` so tests (and the demo, if ever needed) can
 inject a fake with the same ``client.messages.stream(...)`` / ``client.beta.messages.stream(...)`` interface
@@ -18,6 +23,7 @@ from typing import Any
 
 import anthropic
 
+from app.agents.providers.common import ProviderAPIError
 from app.config import get_settings
 
 log = logging.getLogger(__name__)
@@ -31,8 +37,18 @@ FALLBACK_MODELS = frozenset({"claude-opus-5-5", "claude-sonnet-5-5"})
 MISSING_KEY_MESSAGE = "ANTHROPIC_API_KEY is not set. Add it to the backend environment to enable the agents."
 
 
+NO_USER_KEY_MESSAGE = (
+    "No API key is saved for your account. Add your own Claude, OpenAI or Gemini key in Settings to run the "
+    "agents live."
+)
+
+
 class LLMNotConfiguredError(RuntimeError):
     """Raised when an agent run is requested but no API key is configured."""
+
+
+class NoUserKeyError(LLMNotConfiguredError):
+    """The signed-in user has saved no API key (or it cannot be read): demo mode."""
 
 
 ClientFactory = Callable[[], Any]
@@ -47,6 +63,10 @@ def set_client_factory(factory: ClientFactory | None) -> None:
     _factory_override = factory
 
 
+def factory_installed() -> bool:
+    return _factory_override is not None
+
+
 def llm_configured() -> bool:
     return _factory_override is not None or bool(get_settings().anthropic_api_key)
 
@@ -57,16 +77,94 @@ def is_scripted(client: Any) -> bool:
 
 
 def get_client() -> Any:
-    """Return an ``anthropic.AsyncAnthropic`` (one per API key, reused) or the installed fake."""
-    global _cached
+    """The installed fake, else the owner's server client (owner tools only; see ``server_client``)."""
     if _factory_override is not None:
         return _factory_override()
+    return server_client()
+
+
+def server_client() -> Any:
+    """``anthropic.AsyncAnthropic`` on ANTHROPIC_API_KEY (reused per key). Only ``app.cli`` uses it."""
+    global _cached
     key = get_settings().anthropic_api_key
     if not key:
         raise LLMNotConfiguredError(MISSING_KEY_MESSAGE)
     if _cached is None or _cached[0] != key:
         _cached = (key, _build_client(key))
     return _cached[1]
+
+
+class UserAnthropicClient:
+    """The Anthropic SDK client on a user's own key, with the model they picked."""
+
+    provider = "anthropic"
+    own_key = True
+
+    def __init__(self, api_key: str, model: str):
+        sdk = _build_client(api_key)
+        self.messages = sdk.messages
+        self.beta = sdk.beta
+        self.model_override = model
+
+
+def has_live_llm(session: Any, user_id: int | None) -> bool:
+    """True when ``user_id``'s runs can call a model: they saved a key (or a test/LLM_FAKE client is in)."""
+    from app.services import user_keys
+
+    return _factory_override is not None or user_keys.has_key(session, user_id)
+
+
+def client_for_user(session: Any, user_id: int | None) -> Any:
+    """A client on the user's own key and provider, with their model as ``model_override``.
+
+    Never falls back to a server key: with no saved key this raises NoUserKeyError.
+    """
+    if _factory_override is not None:
+        return _factory_override()
+    from app.services import user_keys
+
+    stored = user_keys.load(session, user_id)
+    if stored is None:
+        raise NoUserKeyError(NO_USER_KEY_MESSAGE)
+    return build_user_client(stored.provider, stored.api_key, stored.model)
+
+
+def build_user_client(provider: str, api_key: str, model: str) -> Any:
+    if provider == "anthropic":
+        return UserAnthropicClient(api_key, model)
+    if provider == "openai":
+        from app.agents.providers.openai_client import OpenAIClient
+
+        client: Any = OpenAIClient(api_key, model)
+    elif provider == "gemini":
+        from app.agents.providers.gemini_client import GeminiClient
+
+        client = GeminiClient(api_key, model)
+    else:
+        raise NoUserKeyError(f"Unknown provider {provider!r}. Save your key again in Settings.")
+    client.own_key = True
+    return client
+
+
+async def validate_key(provider: str, api_key: str, model: str) -> None:
+    """Check a key with one free metadata call (retrieve the chosen model). Raises ProviderAPIError."""
+    if provider == "openai":
+        from app.agents.providers import openai_client
+
+        await openai_client.validate(api_key, model)
+        return
+    if provider == "gemini":
+        from app.agents.providers import gemini_client
+
+        await gemini_client.validate(api_key, model)
+        return
+    client = anthropic.AsyncAnthropic(api_key=api_key, max_retries=0, timeout=20)
+    try:
+        await client.models.retrieve(model)
+    except anthropic.APIError as exc:
+        raise ProviderAPIError(
+            "anthropic", describe_api_error(exc), getattr(exc, "status_code", None)
+        ) from None
 
 
 def forget_client() -> None:
@@ -85,8 +183,12 @@ def _build_client(key: str, **options: Any) -> Any:
 
 def describe_api_error(exc: Exception) -> str:
     """A short, user-safe message for an SDK error (most specific class first)."""
+    if isinstance(exc, ProviderAPIError):
+        return exc.message
     if isinstance(exc, anthropic.AuthenticationError):
-        return "The Anthropic API rejected the API key (authentication failed). Check ANTHROPIC_API_KEY."
+        return "The Anthropic API rejected the API key (authentication failed). Check your key in Settings."
+    if isinstance(exc, anthropic.NotFoundError):
+        return "The Anthropic API does not know this model, or your key has no access to it."
     if isinstance(exc, anthropic.RateLimitError):
         return "The Anthropic API is rate limiting requests. Wait a minute and try again."
     if isinstance(exc, anthropic.APIStatusError):
@@ -114,6 +216,8 @@ def rejected_unprocessed(exc: BaseException) -> bool:
     without SDK retries; the header check still treats any retried request (``x-stainless-retry-count``
     above 0) as possibly following a billed attempt.
     """
+    if isinstance(exc, ProviderAPIError):
+        return exc.unbilled
     if not isinstance(exc, anthropic.APIStatusError) or exc.status_code not in UNPROCESSED_STATUSES:
         return False
     return exc.response.request.headers.get("x-stainless-retry-count") == "0"
@@ -166,6 +270,7 @@ class message_stream:  # noqa: N801 - used like the SDK's own ``async with clien
 
 # Errors the runtime catches around a model call, most specific first.
 API_ERRORS: tuple[type[Exception], ...] = (
+    ProviderAPIError,
     anthropic.AuthenticationError,
     anthropic.RateLimitError,
     anthropic.APIStatusError,

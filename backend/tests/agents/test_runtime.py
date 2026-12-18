@@ -218,9 +218,9 @@ async def test_missing_api_key_fails_fast(session, project, agents, monkeypatch)
     monkeypatch.setattr(llm.get_settings(), "anthropic_api_key", None)
     events = await collect(AgentRuntime().run("mentor", project_id=project.id, task="hello"))
     assert types(events) == ["run_started", "error", "run_finished"]
-    assert events[1]["data"]["message"].startswith("ANTHROPIC_API_KEY is not set")
+    assert events[1]["data"]["message"].startswith("No API key is saved for your account")
     run = session.get(AgentRun, events[0]["data"]["run_id"])
-    assert run.status == "failed" and "ANTHROPIC_API_KEY" in run.error
+    assert run.status == "failed" and "No API key" in run.error
 
 
 async def test_api_errors_are_reported(session, project, agents):

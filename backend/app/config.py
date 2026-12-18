@@ -46,7 +46,13 @@ class Settings(BaseSettings):
     faculty_invite_code: str = "faculty-demo"  # required to self-register as faculty
 
     # ---- Claude and external API keys ----
-    anthropic_api_key: str | None = None  # the Claude key; only the server ever sees it
+    # The owner's Claude key, read ONLY by offline owner tools (python -m app.cli demo-run). The web app never
+    # uses it: agent runs use the signed-in user's own key (app.services.user_keys) or replay a recording.
+    anthropic_api_key: str | None = None
+    # Encrypts users' own API keys at rest (Fernet; any random string of 32+ characters). Unset: key storage
+    # is off and every visitor gets demo mode. Changing it makes saved keys unreadable (users save them
+    # again).
+    key_encryption_secret: str | None = None
     # Default model of a new AgentConfig row (models.py) and of the check-in when the mentor row is missing;
     # the seeded agents set their own model in agents.yaml / the Admin page.
     default_model: str = "claude-opus-5-5"
