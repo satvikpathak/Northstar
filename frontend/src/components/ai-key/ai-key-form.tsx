@@ -156,7 +156,7 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
           runs. Paste the key again to keep using it.
         </p>
       )}
-      <div role="radiogroup" aria-label="Provider" className="grid gap-2 sm:grid-cols-3">
+      <div role="radiogroup" aria-label="Provider" className="grid gap-1 rounded-xl border bg-muted/50 p-1 sm:grid-cols-3">
         {list.map((p) => (
           <button
             key={p.id}
@@ -169,10 +169,17 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
               setError(null);
             }}
             className={cn(
-              "rounded-lg border px-3 py-2.5 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              p.id === provider.id ? "border-foreground bg-accent/60" : "hover:bg-accent/40",
+              "flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-[background-color,box-shadow,color] duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              p.id === provider.id ? "bg-card font-medium text-foreground shadow-sm ring-1 ring-foreground/10" : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
             )}
           >
+            {/* A radio dot: the choice reads as a choice, not as a text field. */}
+            <span
+              aria-hidden
+              className={cn("grid size-3.5 shrink-0 place-items-center rounded-full border transition-colors", p.id === provider.id ? "border-foreground" : "border-foreground/30")}
+            >
+              <span className={cn("size-1.5 rounded-full bg-foreground transition-transform duration-200", p.id === provider.id ? "scale-100" : "scale-0")} />
+            </span>
             {p.name}
           </button>
         ))}

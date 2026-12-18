@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { downloadMyData, typedConfirmMatches } from "@/lib/account";
+import { cn } from "@/lib/utils";
 import { api, isApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { DELETE_ACCOUNT_PHRASE, PASSWORD_MAX_CHARS } from "@/lib/limits";
@@ -194,9 +195,9 @@ function DeleteAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 function DeleteAccountSection() {
   const [open, setOpen] = React.useState(false);
   return (
-    <Card>
+    <Card className="border-destructive/30 bg-destructive/[0.03]">
       <CardHeader>
-        <CardTitle>Delete my account</CardTitle>
+        <CardTitle className="text-destructive">Delete my account</CardTitle>
         <CardDescription>Removes your account and the projects you own. You will be asked for your password.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -209,14 +210,66 @@ function DeleteAccountSection() {
   );
 }
 
+const SECTIONS = [
+  { id: "account", label: "Account" },
+  { id: "ai-key", label: "AI model key" },
+  { id: "my-data", label: "Your data" },
+  { id: "projects", label: "Projects you own" },
+  { id: "delete-account", label: "Delete account" },
+] as const;
+
+/**
+ * The sections as a list beside them on wide screens (sticky, marks the one in view) and a row of chips above them
+ * on narrow ones. Plain anchor links: they work without JS and keep the URL hash.
+ */
+function SectionNav() {
+  const [current, setCurrent] = React.useState<string>(SECTIONS[0].id);
+  React.useEffect(() => {
+    const els = SECTIONS.map((s) => document.getElementById(s.id)).filter((e): e is HTMLElement => !!e);
+    const io = new IntersectionObserver(
+      (es) => {
+        const seen = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (seen) setCurrent(seen.target.id);
+      },
+      { rootMargin: "-20% 0px -70% 0px" },
+    );
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, []);
+  return (
+    <nav aria-label="Settings sections" className="lg:sticky lg:top-24 lg:self-start">
+      <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
+        {SECTIONS.map((s) => (
+          <li key={s.id} className="shrink-0">
+            <a
+              href={`#${s.id}`}
+              aria-current={current === s.id ? "location" : undefined}
+              onClick={() => setCurrent(s.id)}
+              className={cn(
+                "relative block rounded-md px-3 py-1.5 text-[13px] whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:border",
+                current === s.id && "bg-accent/60 font-medium text-foreground lg:before:absolute lg:before:inset-y-1.5 lg:before:-left-px lg:before:w-0.5 lg:before:rounded-full lg:before:bg-foreground",
+                s.id === "delete-account" && "lg:mt-3",
+              )}
+            >
+              {s.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export default function SettingsPage() {
   const { user } = useAuth();
   if (!user) return null; // RequireAuth shows the sign-in page first
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:py-10">
       <PageHeader title="Settings" description="Your account, your AI model key and your data." />
-      <div className="mt-8 grid gap-2">
-        <Card>
+      <div className="mt-8 grid gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-10">
+      <SectionNav />
+      <div className="grid max-w-3xl gap-2">
+        <Card id="account" className="scroll-mt-24">
           <CardHeader>
             <CardTitle>Account</CardTitle>
           </CardHeader>
@@ -243,9 +296,16 @@ export default function SettingsPage() {
             <AiKeyForm />
           </CardContent>
         </Card>
-        <ExportSection />
-        <ProjectsSection userId={user.id} />
-        <DeleteAccountSection />
+        <div id="my-data" className="scroll-mt-24">
+          <ExportSection />
+        </div>
+        <div id="projects" className="scroll-mt-24">
+          <ProjectsSection userId={user.id} />
+        </div>
+        <div id="delete-account" className="mt-4 scroll-mt-24">
+          <DeleteAccountSection />
+        </div>
+      </div>
       </div>
     </div>
   );
