@@ -22,18 +22,23 @@ for (const size of SIZES) {
       await page.goto("/");
       const button = page.locator("[data-hero-copy]").getByRole("button", { name: "Try the demo, no sign-up" });
       await expect(button).toBeAttached();
-      // Wait until the hero interface is half faded in (or the page skipped the intro): what a visitor sees as a button.
-      await page.waitForFunction(() => {
+      // The bug only shows while the particle intro plays, so the intro must really play (WebGL2, engine mode): a
+      // page that fell back to the static wordmark fails here instead of passing without testing anything.
+      const mode = await page.waitForFunction(() => {
         const root = document.querySelector<HTMLElement>("[data-mode]");
-        if (!root) return false;
-        if (root.dataset.mode === "static") return true;
+        if (!root || root.dataset.mode === "boot" || root.dataset.mode === "hold") return false;
+        if (root.dataset.mode !== "engine") return root.dataset.mode;
         const ui = parseFloat(getComputedStyle(root).getPropertyValue("--ui"));
-        return Number.isFinite(ui) && ui >= 0.6;
+        return Number.isFinite(ui) && ui >= 0.6 ? "engine" : false;
       });
+      expect(await mode.jsonValue(), "the particle intro must play for this test").toBe("engine");
+      expect(await page.evaluate(() => performance.getEntriesByName("tessa:intro-start").length)).toBeGreaterThan(0);
       const box = await button.boundingBox();
       expect(box).not.toBeNull();
       // What sits under the button's centre and edges must be the button itself (no overlay, not inert).
       const blocked = await page.evaluate(() => {
+        // Still inside the intro (its timeline has not ended): this is the moment the button used to ignore clicks.
+        if (performance.getEntriesByName("tessa:intro-end").length) return ["intro already ended"];
         const b = document.querySelector("[data-hero-copy] button");
         if (!b) return ["no button"];
         const r = b.getBoundingClientRect();
