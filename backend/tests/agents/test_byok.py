@@ -563,6 +563,23 @@ async def test_gemini_malformed_tool_call_fails_the_run_instead_of_an_empty_answ
     assert "malformed tool call" in (run.error or "")
 
 
+async def test_gemini_malformed_tool_call_after_some_text_is_still_an_error():
+    sdk = FakeGeminiSDK(
+        [
+            _gchunk(
+                [SimpleNamespace(text="I will update it.", thought=False, function_call=None)],
+                "MALFORMED_FUNCTION_CALL",
+            )
+        ]
+    )
+    client = GeminiClient("k", "gemini-4-hydrogen", sdk=sdk)
+    with pytest.raises(ProviderAPIError, match="malformed tool call"):
+        async with llm.message_stream(
+            client, {"model": "gemini-4-hydrogen", "max_tokens": 50, "messages": []}
+        ) as stream:
+            await stream.get_final_message()
+
+
 async def test_gemini_counts_tool_use_prompt_tokens_as_input():
     usage = _gusage(100, 5)
     usage.tool_use_prompt_token_count = 40
