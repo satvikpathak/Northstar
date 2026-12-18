@@ -135,6 +135,7 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
       className="grid gap-5"
       onSubmit={(e) => {
         e.preventDefault();
+        if (save.isPending || removeUnreadable.isPending) return; // never a save and a delete at once
         if (!apiKey.trim()) return setError("Paste your API key first.");
         save.mutate();
       }}
@@ -204,7 +205,7 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
       {provider.degraded.length > 0 && <p className="text-xs text-muted-foreground">{provider.degraded.join(" ")}</p>}
       {storageOff && <p className="text-xs text-warning">Saving keys is turned off on this server, so the agents show recorded runs.</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" loading={save.isPending} disabled={storageOff}>
+        <Button type="submit" loading={save.isPending} disabled={storageOff || removeUnreadable.isPending}>
           Check and save key
         </Button>
         {actions.cancel && (
@@ -213,7 +214,7 @@ export function AiKeyForm({ onSaved }: { onSaved?: () => void }) {
           </Button>
         )}
         {actions.remove && (
-          <Button type="button" variant="ghost" loading={removeUnreadable.isPending} onClick={() => removeUnreadable.mutate()}>
+          <Button type="button" variant="ghost" loading={removeUnreadable.isPending} disabled={save.isPending} onClick={() => removeUnreadable.mutate()}>
             <Trash2 /> Delete saved key
           </Button>
         )}
