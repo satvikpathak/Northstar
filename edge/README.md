@@ -8,8 +8,8 @@ Every public request passes through this Worker:
 - It adds the `x-pp-edge-secret` header the API and the web Worker require, so the public onrender.com URL refuses
   direct traffic (only the exact `/api/health` is open, for Render's health check and the keep-warm cron).
 - It passes the visitor IP as `x-pp-client-ip` and a fresh `x-request-id` (client values are overwritten).
-- It sets the security headers (HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, COOP; a strict CSP
-  on non-HTML; the page CSP with its nonce comes from the Next middleware and is kept as is) and strips origin banners.
+- It sets the security headers (HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP; a strict CSP
+  on non-HTML, which nothing may frame; the page CSP with its nonce comes from the Next middleware and is kept as is) and strips origin banners.
 - Scanner paths (`/.env`, `/wp-admin`, `*.php`, ...) get a 404 here and never reach an origin. `http` gets a 301.
 - Pages and `/api` are passed through with `cache: "no-store"`. Only hashed build assets, fonts and images may be cached.
   An `/api` answer without its own `Cache-Control` leaves with `no-store`, so signed-in JSON is never kept on disk.

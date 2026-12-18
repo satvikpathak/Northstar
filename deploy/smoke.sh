@@ -53,6 +53,8 @@ c="$(code "$API/docs")";                      [ "$c" = 403 ] && ok "API origin /
 c="$(with_secret -o /dev/null -w '%{http_code}' "$API/api/auth/me")"; [ "$c" = 401 ] && ok "API origin with secret -> 401 (gate passes, login needed)" || bad "API origin with secret -> $c"
 c="$(with_secret -o /dev/null -w '%{http_code}' "$API/openapi.json")"; [ "$c" = 404 ] && ok "no OpenAPI schema in production" || bad "API origin /openapi.json with secret -> $c"
 c="$(code "$PUBLIC/api/auth/me")";   [ "$c" = 401 ] && ok "/api/auth/me -> 401" || bad "/api/auth/me -> $c"
+acsp="$(curl -sS -D - -o /dev/null --max-time 60 "$PUBLIC/api/health" | grep -i '^content-security-policy:' || true)"
+grep -q "frame-ancestors 'none'" <<<"$acsp" && ok "API answers may not be framed" || bad "API frame-ancestors is not 'none'"
 fi  # end of the API checks
 
 if [ -n "${WEB_WORKERS_DEV_URL:-}" ]; then
@@ -65,7 +67,15 @@ grep -qi '^HTTP/[0-9.]* 200' <<<"$hdr" && ok "/ -> 200" || bad "/ is not 200"
 csp="$(grep -i '^content-security-policy:' <<<"$hdr")"
 grep -q "nonce-" <<<"$csp" && ok "nonce CSP on /" || bad "no nonce CSP on /"
 grep -Eq "script-src[^;]*'unsafe-inline'" <<<"$csp" && bad "script-src allows unsafe-inline" || ok "no unsafe-inline scripts"
-for h in 'strict-transport-security: max-age=63072000' 'x-frame-options: DENY' 'x-content-type-options: nosniff' \
+# Framing: only the app and the owner's portfolio may frame pages; key, account and admin pages and API answers
+# nobody else. X-Frame-Options is not sent (it cannot name an allowed site; frame-ancestors decides).
+grep -q "frame-ancestors 'self' https://portfolio-n-lilac.vercel.app;" <<<"$csp" && ok "/ may be framed by the portfolio only" \
+  || bad "/ frame-ancestors is not 'self' + the portfolio"
+grep -qi '^x-frame-options:' <<<"$hdr" && bad "x-frame-options present (it would override the portfolio allowance)" \
+  || ok "no x-frame-options"
+scsp="$(curl -sS -D - -o /dev/null --max-time 30 "$PUBLIC/settings" | grep -i '^content-security-policy:')"
+grep -q "frame-ancestors 'self';" <<<"$scsp" && ok "/settings may not be framed by other sites" || bad "/settings frame-ancestors is not 'self'"
+for h in 'strict-transport-security: max-age=63072000' 'x-content-type-options: nosniff' \
          'referrer-policy:' 'permissions-policy:' 'cross-origin-opener-policy:'; do
   grep -qi "^$h" <<<"$hdr" && ok "header $h" || bad "missing header $h"
 done
