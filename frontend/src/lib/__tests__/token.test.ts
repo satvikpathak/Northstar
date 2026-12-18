@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emitUnauthorized, getToken, onUnauthorized, setToken } from "../token";
+import { emitUnauthorized, getToken, onUnauthorized, setToken, storageChangesSession } from "../token";
 
 function storage(blocked: boolean) {
   const data = new Map<string, string>();
@@ -78,5 +78,62 @@ describe("token", () => {
     expect(getToken()).toBe("framed");
     setToken(null);
     expect(getToken()).toBeNull();
+  });
+});
+
+describe("storageChangesSession", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  // A working localStorage, and storage in step with it (a failed write elsewhere would leave memory in charge).
+  const local = storage(false) as unknown as Storage;
+  const session = {} as Storage;
+  const ev = (key: string | null, newValue: string | null, storageArea: Storage | null = local) => ({ key, newValue, storageArea });
+
+  it("reacts to another account's token, a sign-out and a clear of localStorage", () => {
+    vi.stubGlobal("window", { localStorage: local });
+    setToken(null);
+    expect(storageChangesSession(ev("pp_token", "other"), "mine")).toBe(true);
+    expect(storageChangesSession(ev("pp_token", null), "mine")).toBe(true);
+    expect(storageChangesSession(ev(null, null), "mine")).toBe(true);
+    expect(storageChangesSession(ev("pp_token", "new"), null)).toBe(true);
+  });
+
+  it("ignores the same token written again, other keys and sessionStorage", () => {
+    vi.stubGlobal("window", { localStorage: local });
+    setToken(null);
+    expect(storageChangesSession(ev("pp_token", "mine"), "mine")).toBe(false);
+    expect(storageChangesSession(ev("theme", "dark"), "mine")).toBe(false);
+    expect(storageChangesSession(ev("pp_token", "other", session), "mine")).toBe(false);
+    expect(storageChangesSession(ev(null, null), null)).toBe(false);
+  });
+
+  it("ignores everything when storage is blocked (the token lives in memory)", () => {
+    vi.stubGlobal("window", {
+      get localStorage(): Storage {
+        throw new Error("SecurityError");
+      },
+    });
+    expect(storageChangesSession(ev("pp_token", "other"), "mine")).toBe(false);
+  });
+});
+
+describe("storageChangesSession while memory holds the session", () => {
+  afterEach(() => {
+    setToken(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("ignores other tabs when this tab's last write to storage failed", () => {
+    const data = new Map<string, string>();
+    const local = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+      removeItem: (k: string) => void data.delete(k),
+    } as unknown as Storage;
+    vi.stubGlobal("window", { localStorage: local });
+    setToken("mine");
+    expect(getToken()).toBe("mine");
+    expect(storageChangesSession({ key: "pp_token", newValue: "other", storageArea: local }, "mine")).toBe(false);
   });
 });

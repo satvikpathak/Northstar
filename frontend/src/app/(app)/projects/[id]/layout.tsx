@@ -101,7 +101,7 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
                   )}
                 </div>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex shrink-0 items-center justify-between gap-x-4 gap-y-2 md:justify-start">
                 <div className="flex items-center gap-2 border-l pl-4 text-xs">
                   <CalendarClock className="size-4 text-muted-foreground" />
                   <div>
@@ -113,11 +113,11 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
                 </div>
                 <div className="flex items-center gap-2">
                   <Button write variant="outline" size="sm" onClick={() => duplicate.mutate(p.id)} loading={duplicate.isPending} aria-label={`Duplicate project ${p.title}`}>
-                    <Copy /> Duplicate
+                    <Copy /> <span className="max-sm:hidden">Duplicate</span>
                   </Button>
                   {canDelete && (
                     <Button write variant="outline" size="sm" onClick={() => setDeleting({ id: p.id, title: p.title })} aria-label={`Delete project ${p.title}`}>
-                      <Trash2 /> Delete
+                      <Trash2 /> <span className="max-sm:hidden">Delete</span>
                     </Button>
                   )}
                 </div>
