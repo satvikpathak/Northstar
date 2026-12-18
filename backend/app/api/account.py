@@ -200,11 +200,27 @@ MAX_KEY_CHARS = 400
 KEY_SAVES_PER_WINDOW = 10  # per account, on top of the per-IP limit: each save calls the provider once
 
 
-class AiKeyIn(StrictModel):
-    # No length rules here: a validation error would echo the key back. The handler checks it instead.
-    provider: str
-    api_key: str
-    model: str | None = None
+AI_KEY_FIELDS = {"provider", "api_key", "model"}
+
+
+async def _read_key_body(request: Request) -> tuple[str, str, str | None]:
+    """The PUT body, checked by hand: FastAPI's validation errors echo the request body, so the key would come
+    back in a 422. Every error here names the problem, never a value."""
+    try:
+        raw = await request.json()
+    except ValueError:
+        raw = None
+    if (
+        not isinstance(raw, dict)
+        or set(raw) - AI_KEY_FIELDS
+        or not isinstance(raw.get("provider"), str)
+        or not isinstance(raw.get("api_key"), str)
+        or not isinstance(raw.get("model"), str | None)
+    ):
+        raise HTTPException(
+            422, "Send a JSON object with provider and api_key (and optionally model) as text."
+        )
+    return raw["provider"], raw["api_key"], raw.get("model")
 
 
 class AiModelIn(StrictModel):
@@ -240,14 +256,13 @@ def get_ai_key(user: CurrentUser, session: SessionDep) -> dict[str, Any]:
 
 
 @router.put("/ai-key")
-async def save_ai_key(
-    body: AiKeyIn, request: Request, user: CurrentUser, session: SessionDep
-) -> dict[str, Any]:
+async def save_ai_key(request: Request, user: CurrentUser, session: SessionDep) -> dict[str, Any]:
     """Check the key with one free call to the provider, then store it encrypted. Replaces any saved key."""
-    if body.provider not in PROVIDERS:
+    provider, api_key, requested_model = await _read_key_body(request)
+    if provider not in PROVIDERS:
         raise HTTPException(422, f"provider must be one of {', '.join(PROVIDERS)}")
-    model = _model_for(body.provider, body.model)
-    api_key = body.api_key.strip()
+    model = _model_for(provider, requested_model)
+    api_key = api_key.strip()
     # Printable ASCII only: nothing else is a key, and an HTTP library error about it could quote it.
     if (
         not 8 <= len(api_key) <= MAX_KEY_CHARS
@@ -268,10 +283,10 @@ async def save_ai_key(
         ],
     )
     try:
-        await llm.validate_key(body.provider, api_key, model)
+        await llm.validate_key(provider, api_key, model)
     except ProviderAPIError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"The key did not work: {exc.message}") from None
-    user_keys.save(session, user.id, body.provider, model, api_key)
+    user_keys.save(session, user.id, provider, model, api_key)
     return _key_status(session, user)
 
 

@@ -122,7 +122,45 @@ def test_rejected_or_malformed_keys_are_not_saved_or_echoed(client, session, stu
             "/api/account/ai-key", json={"provider": "openai", "api_key": odd}, headers=auth(student)
         )
         assert res.status_code == 422 and odd not in res.text
+    # Malformed bodies: FastAPI would echo the body in a 422; this route never does.
+    for body in (
+        {"api_key": KEY},
+        {"provider": "openai", "api_key": KEY, "extra": 1},
+        [KEY],
+        {"provider": 1, "api_key": KEY},
+    ):
+        res = client.put("/api/account/ai-key", json=body, headers=auth(student))
+        assert res.status_code == 422 and KEY not in res.text, res.text
     assert session.exec(select(UserApiKey)).all() == []
+
+
+async def test_a_caller_reading_only_the_final_message_still_gets_text_and_usage():
+    """The check-in calls get_final_message() without iterating: the adapters read the stream themselves."""
+    sdk = FakeOpenAISDK([_chunk(content="Keep going."), _chunk(finish="stop"), _chunk(usage=_usage(300, 12))])
+    client = OpenAIClient("sk-test", "gpt-6-luna", sdk=sdk)
+    async with llm.message_stream(
+        client, {"model": "gpt-6-luna", "max_tokens": 50, "messages": []}
+    ) as stream:
+        message = await stream.get_final_message()
+    assert message.content[0].text == "Keep going." and message.usage.input_tokens == 300
+    gemini = GeminiClient(
+        "k",
+        "gemini-4-hydrogen",
+        sdk=FakeGeminiSDK(
+            [
+                _gchunk(
+                    [SimpleNamespace(text="Fine.", thought=False, function_call=None)],
+                    finish="STOP",
+                    usage=_gusage(80, 5),
+                )
+            ]
+        ),
+    )
+    async with llm.message_stream(
+        gemini, {"model": "gemini-4-hydrogen", "max_tokens": 50, "messages": []}
+    ) as stream:
+        message = await stream.get_final_message()
+    assert message.content[0].text == "Fine." and message.usage.output_tokens == 5
 
 
 def test_without_a_secret_key_storage_is_off(client, student, accept_keys, monkeypatch):
