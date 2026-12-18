@@ -19,6 +19,17 @@ for (const size of SIZES) {
 
     test("the hero demo button opens the demo on the first click once it is visible", async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== "desktop", "sizes are set per test");
+      // Records, at the press itself (capture phase, before the page's own pointerdown handler skips the intro),
+      // whether the intro timeline had already ended: the click must land inside the intro.
+      await page.addInitScript(() => {
+        window.addEventListener(
+          "pointerdown",
+          () => {
+            (window as unknown as { __introEndedAtPress?: boolean }).__introEndedAtPress = performance.getEntriesByName("tessa:intro-end").length > 0;
+          },
+          { capture: true, once: true },
+        );
+      });
       await page.goto("/");
       const button = page.locator("[data-hero-copy]").getByRole("button", { name: "Try the demo, no sign-up" });
       await expect(button).toBeAttached();
@@ -54,6 +65,7 @@ for (const size of SIZES) {
       expect(blocked, "points of the button covered or not clickable").toEqual([]);
       // A real pointer click at the centre, not a synthetic element click.
       await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      expect(await page.evaluate(() => (window as unknown as { __introEndedAtPress?: boolean }).__introEndedAtPress), "pressed while the intro still ran").toBe(false);
       await page.waitForURL(/\/dashboard$/);
       await expect(page.getByRole("region", { name: "Read-only demo" })).toBeVisible();
     });
