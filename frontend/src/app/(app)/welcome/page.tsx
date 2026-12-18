@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { WELCOME_SKIPPED } from "@/lib/ai-key";
 import { homeFor, useAuth } from "@/lib/auth";
+import { safeStorage } from "@/lib/safe-storage";
 
 export default function WelcomePage() {
   const { user } = useAuth();
@@ -48,7 +49,7 @@ export default function WelcomePage() {
         <Button
           variant="outline"
           onClick={() => {
-            localStorage.setItem(WELCOME_SKIPPED, "1");
+            safeStorage.set("local", WELCOME_SKIPPED, "1");
             next();
           }}
           className="shrink-0"

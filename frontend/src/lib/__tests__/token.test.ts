@@ -36,6 +36,17 @@ describe("token", () => {
     expect(getToken()).toBeNull();
   });
 
+  it("never returns a stale stored token when saving the new one failed", () => {
+    const local = storage(false);
+    local.data.set("pp_token", "old");
+    local.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    vi.stubGlobal("window", { localStorage: local });
+    setToken("new");
+    expect(getToken()).toBe("new");
+  });
+
   it("keeps the session in memory when storage is blocked (a framed page with third-party storage off)", () => {
     vi.stubGlobal("window", { localStorage: storage(true) });
     setToken("framed");

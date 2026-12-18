@@ -16,10 +16,11 @@ import { api } from "@/lib/api";
 import { homeFor, safeNext, useAuth } from "@/lib/auth";
 import { MOCK } from "@/lib/config";
 import { useDemoMode } from "@/lib/demo";
+import { safeStorage } from "@/lib/safe-storage";
 
 /** The optional key step once after sign-in, until the user saves a key or skips it (see /welcome). */
 async function afterLogin(role: Parameters<typeof homeFor>[0]): Promise<string> {
-  if (MOCK || localStorage.getItem(WELCOME_SKIPPED) === "1") return homeFor(role);
+  if (MOCK || safeStorage.get("local", WELCOME_SKIPPED) === "1") return homeFor(role);
   try {
     const status = await api.account.aiKey();
     return keyUsable(status) || !status.storage_configured ? homeFor(role) : "/welcome";
