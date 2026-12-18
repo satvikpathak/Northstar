@@ -196,7 +196,7 @@ export default function OverviewPage() {
           <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Nudges</CardTitle>
-              <CardDescription>From autonomous check-ins and reviews</CardDescription>
+              <CardDescription>From autonomous check-ins</CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {unread.length > 1 && (
@@ -211,33 +211,16 @@ export default function OverviewPage() {
           </CardHeader>
           <CardContent>
             {nudges.length === 0 ? (
-              // Same editorial style as the mentor's first screen: left-aligned, display type, a numbered hairline list
-              // of where nudges come from (the card's own description), instead of a centred icon in a dashed box.
-              <div className="py-2">
-                <p className="motion-enter flex items-center gap-2 text-xs text-muted-foreground">
-                  <BellRing className="size-3.5" aria-hidden />
-                  Nudges
-                </p>
-                <h3 className="motion-enter mt-3 font-display-tight text-[clamp(1.5rem,2.4vw,2rem)]" style={{ "--i": 1 } as React.CSSProperties}>
+              // Same editorial style as the mentor's first screen: left-aligned display type on a hairline, instead of a
+              // centred icon in a dashed box. (Only check-ins create nudges, so there is nothing else to list.)
+              <div className="border-t pt-5 pb-2">
+                <h4 className="motion-enter flex items-center gap-2.5 font-display-tight text-[clamp(1.5rem,2.4vw,2rem)]">
+                  <BellRing className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                   No nudges yet
-                </h3>
-                <p className="motion-enter mt-2 max-w-md text-sm text-pretty text-muted-foreground" style={{ "--i": 2 } as React.CSSProperties}>
+                </h4>
+                <p className="motion-enter mt-2.5 max-w-md text-sm text-pretty text-muted-foreground" style={{ "--i": 1 } as React.CSSProperties}>
                   The scheduler checks in on your project every week. Run a check-in now to get the first one.
                 </p>
-                <ol className="mt-5 divide-y border-y text-sm">
-                  {[
-                    { title: "Check-ins", body: "Every week, or now with Run check-in now" },
-                    { title: "Reviews", body: "When you submit progress for a review" },
-                  ].map((r, i) => (
-                    <li key={r.title} className="motion-enter flex items-baseline gap-4 py-2.5" style={{ "--i": i + 3 } as React.CSSProperties}>
-                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums" aria-hidden>
-                        0{i + 1}
-                      </span>
-                      <span className="w-24 shrink-0 font-medium">{r.title}</span>
-                      <span className="min-w-0 text-muted-foreground">{r.body}</span>
-                    </li>
-                  ))}
-                </ol>
               </div>
             ) : (
               <ul className="-mx-2 grid gap-1">
