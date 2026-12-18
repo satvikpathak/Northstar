@@ -49,5 +49,5 @@ services:
       - { key: JWT_SECRET, sync: false }            # 32+ random characters
       - { key: EDGE_SECRET, sync: false }           # 32+ random characters; the same value as the Worker secret
       - { key: CRON_SECRET, sync: false }           # 32+ random characters; the same value as the Worker secret
-      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: KEY_ENCRYPTION_SECRET, sync: false } # 32+ random characters; encrypts users' own API keys
       - { key: FACULTY_INVITE_CODE, sync: false }   # anything but the public demo code

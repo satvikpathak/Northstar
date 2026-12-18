@@ -38,6 +38,7 @@ def test_good_production_config_passes(monkeypatch):
         ({"max_daily_cost_usd_global": 0}, "MAX_DAILY_COST_USD_GLOBAL"),
         ({"ml_encoder": "hash"}, "ML_ENCODER"),
         ({"ml_encoder": " HASH "}, "ML_ENCODER"),
+        ({"key_encryption_secret": "short"}, "KEY_ENCRYPTION_SECRET"),
     ],
 )
 def test_each_unsafe_value_is_named(override, needle):
@@ -85,3 +86,9 @@ def test_render_blueprint_sets_a_global_spend_cap():
     match = re.search(r"key: MAX_DAILY_COST_USD_GLOBAL, value: \"([0-9.]+)\"", blueprint.read_text())
     assert match and float(match.group(1)) > 0
     assert "max_daily_cost_usd_global" in Settings.model_fields
+
+
+def test_no_encryption_secret_is_allowed_it_only_means_demo_mode(monkeypatch):
+    monkeypatch.delenv("LLM_FAKE", raising=False)
+    assert production_problems(make(key_encryption_secret=None), env={}) == []
+    assert production_problems(make(key_encryption_secret="k" * 40), env={}) == []

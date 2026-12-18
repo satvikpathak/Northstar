@@ -73,5 +73,6 @@ towards `MAX_RUNS_PER_HOUR_PER_USER` and `MAX_DAILY_COST_USD_PER_PROJECT` (the f
 usage like the real one); a 429 means a cap was hit. Failure screenshots and traces go to
 `frontend/test-results/` (`npx playwright show-trace <trace.zip>`).
 
-Without `LLM_FAKE` and without `ANTHROPIC_API_KEY`, every agent run fails at once with
-"ANTHROPIC_API_KEY is not set": the UI shows that error in the trace and the run is marked failed.
+Without `LLM_FAKE`, a user who saved no API key gets demo mode: every agent action replays a recorded real run
+(`backend/app/demo/recordings.json`), labelled "Recorded run", and nothing is written to the project.
+`ANTHROPIC_API_KEY` is never used by the web app.

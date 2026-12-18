@@ -308,6 +308,9 @@ def production_problems(settings: Settings, env: Mapping[str, str] | None = None
         problems.append(f"JWT_SECRET is a default or shorter than {MIN_SECRET_LEN} characters")
     if len(settings.edge_secret) < MIN_SECRET_LEN:
         problems.append(f"EDGE_SECRET is missing or shorter than {MIN_SECRET_LEN} characters")
+    secret = settings.key_encryption_secret or ""
+    if secret and len(secret) < MIN_SECRET_LEN:  # unset is fine: key storage is off, demo mode only
+        problems.append(f"KEY_ENCRYPTION_SECRET is shorter than {MIN_SECRET_LEN} characters")
     if settings.seed_demo:
         problems.append("SEED_DEMO is on (the demo accounts have a public password); set SEED_DEMO=false")
     if settings.max_daily_cost_usd_global <= 0:
