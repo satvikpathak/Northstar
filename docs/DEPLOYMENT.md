@@ -115,7 +115,8 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 | `JWT_SECRET` | yes | Render | 32+ characters (the API refuses to start otherwise) |
 | `EDGE_SECRET` | yes | Render, `northstar-edge`, `northstar-web`, GitHub (smoke test) | the same value in all four; 32+ characters |
 | `CRON_SECRET` | yes | Render, `northstar-edge` | the same value in both; only used if the weekly check-in is on |
-| `ANTHROPIC_API_KEY` | yes | Render | the Claude key |
+| `KEY_ENCRYPTION_SECRET` | yes | Render | 32+ random characters; encrypts each user's own API key. Unset: nobody can save a key and every visitor gets demo mode. Changing it makes saved keys unreadable (users save them again) |
+| `ANTHROPIC_API_KEY` | no longer used | - | the web app never reads it: runs use each user's own key or replay recordings. Only `python -m app.cli demo-run` uses it, run by the owner, not on Render |
 | `FACULTY_INVITE_CODE` | yes | Render | what a lecturer types to register as faculty; the public demo code is refused in production |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | yes | GitHub | for the deploy workflow |
 | fixed settings (`ENVIRONMENT=production`, `SEED_DEMO=false`, spend guards, `PORT=8080`, ...) | no | `render.yaml` | change them there (a commit) or in the Render dashboard |
@@ -136,7 +137,7 @@ A refused start fails the Render deploy, and the previous version keeps serving.
    copy the connection string. Check that it ends with `sslmode=require` (add `?sslmode=require` if not).
 4. **Render** (signed in with GitHub): New > Blueprint > pick this repository and the `main` branch. Render reads
    `render.yaml` and proposes the service `northstar-api` (free, Singapore). Paste the six secret values it asks for
-   (`DATABASE_URL`, `JWT_SECRET`, `EDGE_SECRET`, `CRON_SECRET`, `ANTHROPIC_API_KEY`, `FACULTY_INVITE_CODE`) and apply.
+   (`DATABASE_URL`, `JWT_SECRET`, `EDGE_SECRET`, `CRON_SECRET`, `KEY_ENCRYPTION_SECRET`, `FACULTY_INVITE_CODE`) and apply.
    When the deploy is live, check:
    - `https://northstar-api-62wr.onrender.com/api/health` answers `{"status":"ok",...,"edge":false}`
    - `https://northstar-api-62wr.onrender.com/api/projects` answers 403 (the edge gate works)

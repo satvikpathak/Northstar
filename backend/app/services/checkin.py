@@ -278,7 +278,7 @@ async def llm_message(
 ) -> str:
     """Ask the mentor's model for the nudge text; the call is recorded as an agent run (trigger=checkin)."""
     cfg = session.get(AgentConfig, "mentor")
-    model = cfg.model if cfg else get_settings().default_model
+    model = getattr(client, "model_override", None) or (cfg.model if cfg else get_settings().default_model)
     scripted = llm.is_scripted(client)  # LLM_FAKE: no model is called, so nothing is billed
     prompt = json.dumps(
         {
@@ -374,9 +374,12 @@ async def run_checkin(
     over_budget = budget_exceeded(session, project.id)
     if over_budget is not None:
         log.info("Check-in nudge for project %s uses the template: %s", project.id, over_budget.message)
-    elif llm.llm_configured():
+    elif llm.has_live_llm(session, user_id):
+        # Only a check-in a user asks for uses a model, on that user's own key. The weekly scheduled one
+        # (no user) is the template: nobody's key is spent without them pressing the button.
         try:
-            body = await llm_message(session, project, facts, assessment, llm.get_client(), user_id)
+            client = llm.client_for_user(session, user_id)
+            body = await llm_message(session, project, facts, assessment, client, user_id)
             source = "llm"
         except Exception as exc:  # the deterministic message is always a valid fallback
             log.warning("Check-in nudge for project %s fell back to the template: %s", project.id, exc)

@@ -14,6 +14,8 @@ from pydantic import Field
 from sqlalchemy import delete, update
 from sqlmodel import Session, SQLModel, col, select
 
+from app.agents import llm
+from app.agents.providers import PROVIDERS, ProviderAPIError, public_catalog
 from app.api.deps import CurrentUser, SessionDep
 from app.api.projects import delete_project_rows, project_run_ids, remove_project_uploads
 from app.auth import verify_password
@@ -36,9 +38,10 @@ from app.models import (
     ScopeVersion,
     Submission,
     User,
+    UserApiKey,
 )
 from app.schemas import StrictModel
-from app.services import spend_ledger
+from app.services import spend_ledger, user_keys
 from app.services.rate_limit import client_ip, enforce
 
 router = APIRouter(prefix="/api/account", tags=["account"])
@@ -132,6 +135,8 @@ def build_export(session: Session, user: User) -> dict[str, Any]:
         else [],
         # Content-free spend accounting of the runs and model calls you started (no prompt or text).
         "spend_ledger": _rows(session, ModelCallLedger, ModelCallLedger.user_id == user.id),
+        # Your saved model API key: provider, model and last four characters only, never the key.
+        "ai_key": user_keys.public_view(user_keys.get_row(session, user.id)),
     }
 
 
@@ -175,6 +180,7 @@ def delete_my_account(
     for project in session.exec(select(Project).where(Project.owner_id == uid)).all():
         removed.append((project.id, delete_project_rows(session, project)))
     session.exec(delete(ProjectMember).where(col(ProjectMember.user_id) == uid))
+    session.exec(delete(UserApiKey).where(col(UserApiKey.user_id) == uid))  # your encrypted API key
     session.exec(update(AgentRun).where(col(AgentRun.user_id) == uid).values(user_id=None))
     session.exec(update(Submission).where(col(Submission.created_by) == uid).values(created_by=None))
     session.exec(update(Proposal).where(col(Proposal.decided_by) == uid).values(decided_by=None))
@@ -185,4 +191,117 @@ def delete_my_account(
     session.commit()
     for project_id, files in removed:  # files only after the rows are gone for good
         remove_project_uploads(project_id, files)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------- your own model API key (BYOK)
+
+MAX_KEY_CHARS = 400
+KEY_SAVES_PER_WINDOW = 10  # per account, on top of the per-IP limit: each save calls the provider once
+
+
+AI_KEY_FIELDS = {"provider", "api_key", "model"}
+
+
+async def _read_key_body(request: Request) -> tuple[str, str, str | None]:
+    """The PUT body, checked by hand: FastAPI's validation errors echo the request body, so the key would come
+    back in a 422. Every error here names the problem, never a value."""
+    try:
+        raw = await request.json()
+    except ValueError:
+        raw = None
+    if (
+        not isinstance(raw, dict)
+        or set(raw) - AI_KEY_FIELDS
+        or not isinstance(raw.get("provider"), str)
+        or not isinstance(raw.get("api_key"), str)
+        or not isinstance(raw.get("model"), str | None)
+    ):
+        raise HTTPException(
+            422, "Send a JSON object with provider and api_key (and optionally model) as text."
+        )
+    return raw["provider"], raw["api_key"], raw.get("model")
+
+
+class AiModelIn(StrictModel):
+    model: str
+
+
+def _key_status(session: Session, user: User) -> dict[str, Any]:
+    return {
+        "storage_configured": user_keys.storage_configured(),
+        "key": user_keys.public_view(user_keys.get_row(session, user.id)),
+    }
+
+
+def _model_for(provider_id: str, model: str | None) -> str:
+    provider = PROVIDERS[provider_id]
+    chosen = model or provider.default_model
+    if provider.model(chosen) is None:
+        allowed = ", ".join(m.id for m in provider.models)
+        raise HTTPException(422, f"model must be one of {allowed}")
+    return chosen
+
+
+@router.get("/ai-providers")
+def ai_providers(user: CurrentUser) -> list[dict[str, Any]]:
+    """The providers and models you may pick, with list prices and the steps to get a key."""
+    return public_catalog()
+
+
+@router.get("/ai-key")
+def get_ai_key(user: CurrentUser, session: SessionDep) -> dict[str, Any]:
+    """Whether you saved a key: provider, model and its last four characters. The key itself is never sent."""
+    return _key_status(session, user)
+
+
+@router.put("/ai-key")
+async def save_ai_key(request: Request, user: CurrentUser, session: SessionDep) -> dict[str, Any]:
+    """Check the key with one free call to the provider, then store it encrypted. Replaces any saved key."""
+    provider, api_key, requested_model = await _read_key_body(request)
+    if provider not in PROVIDERS:
+        raise HTTPException(422, f"provider must be one of {', '.join(PROVIDERS)}")
+    model = _model_for(provider, requested_model)
+    api_key = api_key.strip()
+    # Printable ASCII only: nothing else is a key, and an HTTP library error about it could quote it.
+    if (
+        not 8 <= len(api_key) <= MAX_KEY_CHARS
+        or not (api_key.isascii() and api_key.isprintable())
+        or " " in api_key
+    ):
+        raise HTTPException(422, "That does not look like an API key.")
+    if not user_keys.storage_configured():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Saving API keys is not configured on this server."
+        )
+    settings = get_settings()
+    enforce(
+        session,
+        [
+            ("ai-key-ip", client_ip(request), settings.auth_rate_limit_ip, settings.auth_rate_window_s),
+            ("ai-key-user", str(user.id), KEY_SAVES_PER_WINDOW, settings.auth_rate_window_s),
+        ],
+    )
+    try:
+        await llm.validate_key(provider, api_key, model)
+    except ProviderAPIError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"The key did not work: {exc.message}") from None
+    user_keys.save(session, user.id, provider, model, api_key)
+    return _key_status(session, user)
+
+
+@router.patch("/ai-key")
+def set_ai_model(body: AiModelIn, user: CurrentUser, session: SessionDep) -> dict[str, Any]:
+    """Pick another model of the same provider without entering the key again."""
+    row = user_keys.get_row(session, user.id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No API key is saved")
+    user_keys.set_model(session, row, _model_for(row.provider, body.model))
+    return _key_status(session, user)
+
+
+@router.delete("/ai-key", status_code=status.HTTP_204_NO_CONTENT)
+def delete_ai_key(user: CurrentUser, session: SessionDep) -> Response:
+    """Delete your saved key. Agent actions go back to replaying recorded runs."""
+    user_keys.delete(session, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

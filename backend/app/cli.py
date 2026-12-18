@@ -470,6 +470,19 @@ def demo_run(
         out("Refusing to run: the scripted fake model is installed. The demo needs the real model.")
         return EXIT_REFUSED
     _bootstrap(out)
+    # This owner command runs on the owner's key from the environment. The web app never does: there a
+    # run uses the signed-in user's own key or replays a recording. Installed for this process only.
+    ours = not llm.factory_installed()  # a test may have installed its own billed fake
+    if ours:
+        llm.set_client_factory(llm.server_client)
+    try:
+        return _demo_run(out, max_usd, shortlist, max_tokens)
+    finally:
+        if ours:
+            llm.set_client_factory(None)
+
+
+def _demo_run(out: Callable[[str], None], max_usd: float, shortlist: int, max_tokens: int | None) -> int:
     with Session(engine) as db:
         student = db.exec(select(User).where(User.email == DEMO_STUDENT)).first()
         project = (

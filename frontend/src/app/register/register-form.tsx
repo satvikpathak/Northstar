@@ -33,14 +33,15 @@ export function RegisterForm() {
     setError(null);
     setPending(true);
     try {
-      const u = await register({
+      await register({
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
         role,
         ...(role === "faculty" && form.invite ? { invite_code: form.invite.trim() } : {}),
       });
-      router.replace(homeFor(u.role));
+      // The optional bring-your-own-key step; it can be skipped.
+      router.replace("/welcome");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
       setPending(false);

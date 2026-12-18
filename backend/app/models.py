@@ -68,6 +68,19 @@ class User(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 
 
+class UserApiKey(SQLModel, table=True):
+    """A user's own model API key, encrypted at rest (app.services.user_keys). One per user."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", unique=True, index=True)
+    provider: str  # anthropic | openai | gemini
+    model: str
+    ciphertext: str = Field(default="", sa_column=Column(Text, nullable=False))
+    last4: str = ""
+    created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+    updated_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
+
+
 class Project(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     owner_id: int = Field(foreign_key="user.id", index=True)

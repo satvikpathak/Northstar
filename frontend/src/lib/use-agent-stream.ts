@@ -6,7 +6,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { isApiError } from "./api";
 import { TraceBuilder, snapshot, type RunNode, type Usage } from "./trace";
-import type { AgentEvent } from "./types";
+import type { AgentEvent, RecordedInfo } from "./types";
 
 export type StreamStatus = "idle" | "streaming" | "done" | "error" | "aborted";
 
@@ -16,6 +16,8 @@ export interface AgentStreamState {
   usage: Usage;
   error: string | null;
   proposals: { proposalId: number; kind: "scope" | "plan"; title: string }[];
+  /** Demo mode: this run is a replay of a recorded real run (no API key saved). */
+  recorded?: RecordedInfo | null;
   /** The server refused to start the run (429 cost or rate guard); already shown as a toast. */
   rateLimited?: boolean;
 }
@@ -42,11 +44,12 @@ export function useAgentStream(opts: { onEvent?: (ev: AgentEvent) => void; onDon
     const proposals: AgentStreamState["proposals"] = [];
     let error: string | null = null;
     let rateLimited = false;
+    let recorded: RecordedInfo | null = null;
     let frame = 0;
     const publish = (status: StreamStatus) => {
       // A run replaced by a newer start() must not overwrite the newer run's state.
       if (abortRef.current !== controller) return null;
-      const next: AgentStreamState = { status, root: snapshot(builder.root), usage: builder.totalUsage(), error, proposals: [...proposals], rateLimited };
+      const next: AgentStreamState = { status, root: snapshot(builder.root), usage: builder.totalUsage(), error, proposals: [...proposals], rateLimited, recorded };
       setState(next);
       return next;
     };
@@ -54,6 +57,7 @@ export function useAgentStream(opts: { onEvent?: (ev: AgentEvent) => void; onDon
     let final: StreamStatus = "done";
     try {
       for await (const ev of factory(controller.signal)) {
+        if (ev.type === "recorded") recorded = ev.data;
         builder.apply(ev);
         if (ev.type === "proposal") proposals.push({ proposalId: ev.data.proposal_id, kind: ev.data.kind, title: ev.data.title });
         if (ev.type === "error") {

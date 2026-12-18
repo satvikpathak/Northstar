@@ -1,4 +1,7 @@
 anthropic>=1.0
+openai>=3.73,<4
+google-genai>=3.11,<4
+cryptography>=44
 fastapi>=0.115
 uvicorn[standard]>=0.32
 sqlmodel>=0.0.22

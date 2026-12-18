@@ -84,19 +84,18 @@ def test_chat_passes_recent_history(client, project, student):
     assert sent[2]["content"].endswith("two")
 
 
-def test_chat_without_api_key_reports_error(client, project, student, monkeypatch):
+def test_chat_without_a_user_key_replays_a_recording_even_with_a_server_key(
+    client, project, student, monkeypatch
+):
     llm.set_client_factory(None)
-    monkeypatch.setattr(llm.get_settings(), "anthropic_api_key", None)
+    monkeypatch.setattr(
+        llm.get_settings(), "anthropic_api_key", "sk-ant-server-key-never-used-by-the-web-app"
+    )
     res = client.post(f"/api/projects/{project.id}/chat", json={"message": "hi"}, headers=auth(student))
     events = parse_sse(res.text)
-    assert [n for n, _ in events] == ["run_started", "error", "run_finished"]
-    assert "ANTHROPIC_API_KEY is not set" in events[1][1]["message"]
-    history = client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json()
-    # A failed run still answers the student's message, with the reason, linked to the failed run.
-    assert [m["role"] for m in history] == ["user", "assistant"]
-    assert "could not answer" in history[1]["content"]
-    assert "ANTHROPIC_API_KEY is not set" in history[1]["content"]
-    assert history[1]["run_id"] == events[0][1]["run_id"]
+    assert events[0][0] == "recorded" and events[-1][0] == "run_finished"
+    # Demo mode writes nothing: the chat history stays empty.
+    assert client.get(f"/api/projects/{project.id}/chat", headers=auth(student)).json() == []
 
 
 def test_chat_refusal_still_gets_an_assistant_reply(client, project, student):
