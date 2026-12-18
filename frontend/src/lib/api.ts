@@ -80,9 +80,8 @@ function buildUrl(path: string, query?: RequestOptions["query"]): string {
   return s ? `${url}?${s}` : url;
 }
 
-function headers(opts: RequestOptions): HeadersInit {
+function headers(opts: RequestOptions, token: string | null): HeadersInit {
   const h: Record<string, string> = { Accept: opts.accept ?? "application/json" };
-  const token = getToken();
   if (token) h.Authorization = `Bearer ${token}`;
   if (opts.body !== undefined && !opts.form) h["Content-Type"] = "application/json";
   return h;
@@ -150,15 +149,17 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
 
 async function send(method: Method, path: string, opts: RequestOptions = {}): Promise<Response> {
   let res: Response;
+  let usedToken: string | null = null; // the token the answer below was sent with
   const started = Date.now();
   // Shows the "waking up" banner if the answer takes long (for a stream: until its first bytes arrive).
   const done = trackRequest();
   try {
     for (;;) {
       try {
+        usedToken = getToken();
         res = await fetch(buildUrl(path, opts.query), {
           method,
-          headers: headers(opts),
+          headers: headers(opts, usedToken),
           body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
           signal: opts.signal,
         });
@@ -187,7 +188,7 @@ async function send(method: Method, path: string, opts: RequestOptions = {}): Pr
     } catch {
       /* non-JSON error */
     }
-    if (res.status === 401 && !path.startsWith("/auth/login")) emitUnauthorized();
+    if (res.status === 401 && !path.startsWith("/auth/login")) emitUnauthorized(usedToken);
     let message = errorMessage(res.status, body);
     let retryAfter: number | undefined;
     if (res.status === 429) {
@@ -204,10 +205,11 @@ async function send(method: Method, path: string, opts: RequestOptions = {}): Pr
 export async function request<T>(method: Method, path: string, opts: RequestOptions = {}): Promise<T> {
   if (MOCK) {
     const { mockRequest } = await import("./mock/handler");
+    const usedToken = getToken();
     try {
       return await mockRequest<T>(method, path, opts);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401 && !path.startsWith("/auth/login")) emitUnauthorized();
+      if (err instanceof ApiError && err.status === 401 && !path.startsWith("/auth/login")) emitUnauthorized(usedToken);
       throw err;
     }
   }

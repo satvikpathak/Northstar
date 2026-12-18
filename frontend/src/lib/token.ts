@@ -21,6 +21,8 @@ export function setToken(token: string | null): void {
   if (typeof window === "undefined") return;
   memoryToken = token;
   storageInSync = token ? safeStorage.set("local", TOKEN_KEY, token) : safeStorage.remove("local", TOKEN_KEY);
+  // A new token that could not be stored: drop the older stored one, so a reload cannot bring that account back.
+  if (token && !storageInSync) safeStorage.remove("local", TOKEN_KEY);
 }
 
 type Listener = () => void;
@@ -30,7 +32,11 @@ export function onUnauthorized(listener: Listener | null): void {
   unauthorizedListener = listener;
 }
 
-export function emitUnauthorized(): void {
+/** A request answered 401. ``usedToken`` is the token it was sent with: when the session has changed since (for
+ *  example "Try the demo" while a slow first request was waiting), the answer is about an old session and changes
+ *  nothing. */
+export function emitUnauthorized(usedToken?: string | null): void {
+  if (usedToken !== undefined && usedToken !== getToken()) return;
   setToken(null);
   unauthorizedListener?.();
 }

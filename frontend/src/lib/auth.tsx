@@ -37,19 +37,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     let cancelled = false;
-    if (!getToken()) {
+    const startToken = getToken();
+    if (!startToken) {
       setStatus("anonymous");
       return;
     }
+    // The answer is about startToken. If the session changed while it was on its way (a slow first answer while
+    // the API wakes up, and "Try the demo" meanwhile), it is ignored: the new session already set the user.
+    const stale = () => cancelled || getToken() !== startToken;
     api.auth
       .me()
       .then((u) => {
-        if (cancelled) return;
+        if (stale()) return;
         setUser(u);
         setStatus("authenticated");
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (stale()) return;
         if (isApiError(err, 401)) setToken(null);
         setUser(null);
         setStatus("anonymous");

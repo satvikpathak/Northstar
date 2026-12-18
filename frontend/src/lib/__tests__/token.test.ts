@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getToken, setToken } from "../token";
+import { emitUnauthorized, getToken, onUnauthorized, setToken } from "../token";
 
 function storage(blocked: boolean) {
   const data = new Map<string, string>();
@@ -34,6 +34,31 @@ describe("token", () => {
     setToken("abc");
     local.data.delete("pp_token"); // another tab logged out
     expect(getToken()).toBeNull();
+  });
+
+  it("a 401 for an older token neither clears the current one nor signs out", () => {
+    vi.stubGlobal("window", { localStorage: storage(false) });
+    const listener = vi.fn();
+    onUnauthorized(listener);
+    setToken("demo");
+    emitUnauthorized("old");
+    expect(getToken()).toBe("demo");
+    expect(listener).not.toHaveBeenCalled();
+    emitUnauthorized("demo");
+    expect(getToken()).toBeNull();
+    expect(listener).toHaveBeenCalledOnce();
+    onUnauthorized(null);
+  });
+
+  it("removes the stored token when saving a new one fails, so a reload cannot bring the old account back", () => {
+    const local = storage(false);
+    local.data.set("pp_token", "old");
+    local.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    vi.stubGlobal("window", { localStorage: local });
+    setToken("new");
+    expect(local.data.has("pp_token")).toBe(false);
   });
 
   it("never returns a stale stored token when saving the new one failed", () => {
