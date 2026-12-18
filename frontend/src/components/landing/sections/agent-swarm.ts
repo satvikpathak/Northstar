@@ -100,11 +100,22 @@ function makeCursor(layer: HTMLElement, agent: SwarmAgent, at: Pt) {
   };
 }
 
+/** Starts the build; if setting it up throws, takes its overlay away again before rethrowing (the caller reveals). */
 export function runAgentSwarm(list: HTMLElement, agents: SwarmAgent[]): () => void {
+  try {
+    return build(list, agents);
+  } catch (err) {
+    (list.closest("section") ?? list.parentElement)?.querySelectorAll(":scope > [data-agent-swarm]").forEach((n) => n.remove());
+    throw err;
+  }
+}
+
+function build(list: HTMLElement, agents: SwarmAgent[]): () => void {
   const section = list.closest("section") ?? list.parentElement!;
   const cards = [...list.children].filter((c): c is HTMLElement => c instanceof HTMLElement);
   const layer = el("div", { position: "absolute", inset: "0", overflow: "hidden", pointerEvents: "none", zIndex: "2" }, section);
   layer.setAttribute("aria-hidden", "true");
+  layer.dataset.agentSwarm = "";
   let stopped = false;
   const timers = new Set<number>();
   const observers: IntersectionObserver[] = [];

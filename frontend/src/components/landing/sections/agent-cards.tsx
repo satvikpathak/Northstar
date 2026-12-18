@@ -52,12 +52,13 @@ function useAgentSwarm(list: React.RefObject<HTMLOListElement | null>, agents: {
     // Per card: once half of it is on screen, it must be built within SAFETY ms or the whole build is finished at once.
     const watch = new IntersectionObserver((es) => {
       for (const e of es) {
-        if (!e.isIntersecting) continue;
+        // Half of the card, or half a screen of it for a card taller than the screen.
+        if (!e.isIntersecting || (e.intersectionRatio < 0.5 && e.intersectionRect.height < window.innerHeight / 2)) continue;
         watch.unobserve(e.target);
         const li = e.target as HTMLElement;
         timers.add(window.setTimeout(() => li.dataset.built !== "true" && finish(), SAFETY));
       }
-    }, { threshold: 0.5 });
+    }, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5] });
     for (const li of ol.children) watch.observe(li);
 
     const load = import("./agent-swarm");
