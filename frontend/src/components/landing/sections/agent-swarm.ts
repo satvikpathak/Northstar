@@ -155,12 +155,20 @@ export function runAgentSwarm(list: HTMLElement, agents: SwarmAgent[]): () => vo
     observers.forEach((o) => o.disconnect());
     cards.forEach((_, i) => reveal(i, true));
     list.removeEventListener("focusin", stop);
-    window.removeEventListener("resize", stop);
+    window.removeEventListener("resize", onResize);
+    window.removeEventListener("beforeprint", stop);
     layer.remove();
   };
   list.addEventListener("focusin", stop);
-  // Positions are measured once; a resize mid-build finishes everything rather than drawing in the wrong place.
-  window.addEventListener("resize", stop);
+  // Positions are measured once; a width change mid-build finishes everything rather than drawing in the wrong place.
+  // Height alone changes when a phone's address bar slides in or out while scrolling, which must not end the build.
+  const width0 = window.innerWidth;
+  const onResize = () => {
+    if (window.innerWidth !== width0) stop();
+  };
+  window.addEventListener("resize", onResize);
+  // Printing gets the finished cards and no overlay.
+  window.addEventListener("beforeprint", stop);
 
   /** Resolves when the card is at least half on screen; starts its failsafe then. */
   const inView = (i: number) =>

@@ -11,9 +11,14 @@ import styles from "./sections.module.css";
 
 /**
  * Arms the agent swarm (agent-swarm.ts) for the card list: only with motion allowed and while the list is still below
- * the fold, so cards already on screen never go faint. The swarm's code loads when the list comes within a screen of
- * the viewport and starts when a third of it is visible.
+ * the fold, so cards already on screen never go faint. The swarm's code loads at once (it is small) and starts when the
+ * top of the list is a fifth of the way up the screen.
+ *
+ * The safety net lives here, not in the swarm, so it holds even if the swarm's code never loads or stalls: any card
+ * still faint SAFETY ms after it came into view, focus inside the list, or a width change finishes everything.
  */
+const SAFETY = 3400;
+
 function useAgentSwarm(list: React.RefObject<HTMLOListElement | null>, agents: { key: string; name: string }[] | undefined) {
   React.useEffect(() => {
     const ol = list.current;
@@ -22,29 +27,62 @@ function useAgentSwarm(list: React.RefObject<HTMLOListElement | null>, agents: {
     ol.dataset.build = "wait";
     let stop: (() => void) | null = null;
     let cancelled = false;
-    const load = import("./agent-swarm");
-    load.catch(() => undefined);
-    const io = new IntersectionObserver(
-      (es) => {
-        if (!es.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        load.then(
-          ({ runAgentSwarm }) => {
-            if (!cancelled) stop = runAgentSwarm(ol, agents.map((a) => ({ name: a.name, color: agentMeta(a.key).hex })));
-          },
-          () => {
-            ol.dataset.build = "done";
-          },
-        );
-      },
-      { threshold: 0.2 },
-    );
-    io.observe(ol);
-    return () => {
+    const timers = new Set<number>();
+    const width0 = window.innerWidth;
+
+    const finish = () => {
+      if (cancelled) return;
       cancelled = true;
-      io.disconnect();
+      start.disconnect();
+      watch.disconnect();
+      timers.forEach((t) => window.clearTimeout(t));
+      ol.removeEventListener("focusin", finish);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("beforeprint", finish);
       stop?.();
       ol.dataset.build = "done";
+    };
+    const onResize = () => {
+      if (window.innerWidth !== width0) finish();
+    };
+    ol.addEventListener("focusin", finish);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("beforeprint", finish);
+
+    // Per card: once half of it is on screen, it must be built within SAFETY ms or the whole build is finished at once.
+    const watch = new IntersectionObserver((es) => {
+      for (const e of es) {
+        if (!e.isIntersecting) continue;
+        watch.unobserve(e.target);
+        const li = e.target as HTMLElement;
+        timers.add(window.setTimeout(() => li.dataset.built !== "true" && finish(), SAFETY));
+      }
+    }, { threshold: 0.5 });
+    for (const li of ol.children) watch.observe(li);
+
+    const load = import("./agent-swarm");
+    load.catch(finish);
+    // Starts on the list's top edge crossing 80% of the viewport height, whatever the list's own height.
+    const start = new IntersectionObserver(
+      (es) => {
+        if (!es.some((e) => e.isIntersecting)) return;
+        start.disconnect();
+        load.then(({ runAgentSwarm }) => {
+          if (cancelled) return;
+          try {
+            stop = runAgentSwarm(ol, agents.map((a) => ({ name: a.name, color: agentMeta(a.key).hex })));
+          } catch {
+            finish(); // never leave the cards faint
+          }
+        }, finish);
+      },
+      { rootMargin: "0px 0px -20% 0px" },
+    );
+    start.observe(ol);
+    return () => {
+      finish();
+      // A refetch can re-arm the swarm over the same keyed nodes: they start unbuilt again.
+      for (const li of ol.children) if (li instanceof HTMLElement) delete li.dataset.built;
     };
   }, [list, agents]);
 }

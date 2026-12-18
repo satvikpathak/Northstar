@@ -761,7 +761,7 @@
   opacity: 0.05;
 }
 @media print {
-  .agents[data-build="wait"] > li > * {
+  .agents[data-build="wait"] > li:not([data-built="true"]) > * {
     opacity: 1;
   }
 }
