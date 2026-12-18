@@ -139,14 +139,14 @@ class Settings(BaseSettings):
     # Local-model endpoints (trained classifiers, novelty insights, similar projects): CPU work per request.
     local_model_rate_limit_user: int = 120  # requests per user per window, all of them together
     local_model_rate_window_s: int = 600
-    # GET /api/health on a demo stack: how long the "demo accounts exist" answer is kept (0 = ask every time),
-    # so keep-warm pings do not each query the database.
-    health_demo_cache_s: int = 30
 
     # ---- Weekly check-in (app/services/checkin.py: assess_health). Health: behind / at risk / on track ----
     checkin_cron: str = "0 9 * * MON"  # weekly autonomous check-in
     scheduler_enabled: bool = True
     seed_demo: bool = True
+    # The public read-only demo (app/services/public_demo.py): safe in production. Off unless PUBLIC_DEMO=1.
+    public_demo: bool = False
+    demo_session_rate_limit_ip: int = 30  # one-click demo sessions per client IP per hour
     checkin_gap_behind_pct: int = 30  # behind: work done trails time elapsed by this many percentage points
     checkin_gap_at_risk_pct: int = 15  # at risk: ... by this many points
     checkin_overdue_behind_count: int = 2  # behind: this many milestones overdue

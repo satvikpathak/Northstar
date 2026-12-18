@@ -73,13 +73,13 @@ export function ScopeProposalReview({
           </div>
           {!editing && (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="success" loading={accept.isPending} disabled={busy} onClick={() => accept.mutate({ id: proposal.id })}>
+              <Button write size="sm" variant="success" loading={accept.isPending} disabled={busy} onClick={() => accept.mutate({ id: proposal.id })}>
                 <Check /> Accept
               </Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => setEditing(true)}>
+              <Button write size="sm" variant="outline" disabled={busy} onClick={() => setEditing(true)}>
                 <PencilLine /> Edit
               </Button>
-              <Button size="sm" variant="ghost" loading={reject.isPending} disabled={busy} onClick={() => reject.mutate(proposal.id)}>
+              <Button write size="sm" variant="ghost" loading={reject.isPending} disabled={busy} onClick={() => reject.mutate(proposal.id)}>
                 <X /> Reject
               </Button>
             </div>

@@ -132,7 +132,7 @@ function UserMenu() {
         <DropdownMenuLabel className="truncate">{user.email}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <SettingsItem />
-        <DropdownMenuItem onSelect={logout}>
+        <DropdownMenuItem onSelect={() => logout()}>
           <LogOut /> Log out
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -167,7 +167,7 @@ function AccountButton() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <SettingsItem />
-        <DropdownMenuItem onSelect={logout}>
+        <DropdownMenuItem onSelect={() => logout()}>
           <LogOut /> Log out
         </DropdownMenuItem>
       </DropdownMenuContent>

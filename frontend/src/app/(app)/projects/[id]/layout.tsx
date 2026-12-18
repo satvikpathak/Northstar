@@ -112,11 +112,11 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => duplicate.mutate(p.id)} loading={duplicate.isPending} aria-label={`Duplicate project ${p.title}`}>
+                  <Button write variant="outline" size="sm" onClick={() => duplicate.mutate(p.id)} loading={duplicate.isPending} aria-label={`Duplicate project ${p.title}`}>
                     <Copy /> Duplicate
                   </Button>
                   {canDelete && (
-                    <Button variant="outline" size="sm" onClick={() => setDeleting({ id: p.id, title: p.title })} aria-label={`Delete project ${p.title}`}>
+                    <Button write variant="outline" size="sm" onClick={() => setDeleting({ id: p.id, title: p.title })} aria-label={`Delete project ${p.title}`}>
                       <Trash2 /> Delete
                     </Button>
                   )}

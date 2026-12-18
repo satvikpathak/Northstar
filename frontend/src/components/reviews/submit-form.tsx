@@ -160,7 +160,7 @@ export function SubmitForm({
           </Select>
         </Field>
       </div>
-      <Button type="submit" loading={busy}>
+      <Button write type="submit" loading={busy}>
         {!busy && <Send />} Submit and run the reviewer
       </Button>
     </form>

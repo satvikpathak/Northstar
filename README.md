@@ -118,6 +118,16 @@ docker run --rm -v $PWD:/work -w /work -v ~/data/projectpilot:/data projectpilot
 Northstar never spends the owner's API key on visitors. Each user brings their own key, and everyone can explore
 without one.
 
+- **Try it in one click, no sign-up.** With `PUBLIC_DEMO=true` (on in production) the landing page's "Try the demo,
+  no sign-up" button and the sign-in page open a **read-only demo** as a student or a faculty member
+  (`POST /api/demo/session`, rate-limited per IP; no password exists for these accounts and none is in the web
+  app). The demo project is a real one: its scope, datasets, papers, plan, review, check-in, chat and the eight
+  agent runs with every step were written by the agents on Claude (`backend/app/demo/workspace.json`, exported
+  with `backend/scripts/export_demo_workspace.py`; dates move so it always started yesterday). The server refuses
+  every write by a demo account with a friendly 403, the app disables those buttons and says why, the agent
+  buttons replay recorded runs (no model is ever called, nothing is charged) and the trained classifiers run
+  live. Demo accounts only ever see the demo project, also in the faculty view.
+
 - **Bring your own key (optional).** Right after sign-up (and on sign-in until you save or skip it), and at any
   time in Settings, you can add a key for **Anthropic (Claude)**, **OpenAI** or **Google Gemini**. Each provider
   has step-by-step instructions for getting a key. You pick a model from an allow-list that shows list prices,

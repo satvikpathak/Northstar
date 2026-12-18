@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlmodel import Session, col, select
+from sqlmodel import Session
 
 from app.agents import fake_llm
 from app.agents.runtime import fail_interrupted_runs, sweep_interrupted
@@ -27,6 +27,7 @@ from app.api import (
     auth,
     checklists,
     datasets,
+    demo,
     faculty,
     ops,
     plan,
@@ -45,10 +46,8 @@ from app.edge import EdgeMiddleware
 from app.logging_setup import configure_logging
 from app.ml.schema import upgrade_ml_tables
 from app.ml.warmup import start_warmup
-from app.models import User
-from app.seeds.demo import DEMO_USERS
 from app.seeds.loader import seed_checklists, seed_demo
-from app.services import spend_ledger, user_keys
+from app.services import public_demo, spend_ledger, user_keys
 from app.services.rate_limit import limit_agent_runs_by_ip
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 
@@ -73,6 +72,7 @@ def bootstrap_database(current: Settings) -> None:
                     log.warning("SEED_DEMO is ignored when ENVIRONMENT=production")
                 else:
                     seed_demo(session)  # only when the database has no users yet
+            public_demo.ensure_public_demo(session)  # PUBLIC_DEMO=1 only; safe in production
             ensure_agent_configs(session)
 
 
@@ -119,46 +119,10 @@ def ping_database() -> None:
         session.exec(text("SELECT 1"))
 
 
-_demo_cache: tuple[float, bool] | None = None  # (when it was checked, the answer)
-
-
-def clear_demo_cache() -> None:
-    global _demo_cache
-    _demo_cache = None
-
-
 def demo_available() -> bool:
-    """One-click demo sign-in is offered only outside production, with SEED_DEMO on, while every seeded demo
-    account exists (a database that already had users is never seeded). Passwords are not checked here: bcrypt
-    on a public, unauthenticated endpoint would be a cheap way to load the server.
-
-    The answer is kept for health_demo_cache_s (30 s) so every keep-warm ping does not query the database; a
-    demo account deleted in that time still shows the button until the cache runs out (sign-in then fails).
-    """
-    global _demo_cache
-    s = get_settings()
-    if not s.seed_demo or s.is_production:
-        return False
-    now = time.monotonic()
-    if _demo_cache is not None and now - _demo_cache[0] < s.health_demo_cache_s:
-        return _demo_cache[1]
-    available = _demo_accounts_exist()
-    if available is None:  # a database hiccup: answer no, and ask again on the next ping
-        return False
-    _demo_cache = (now, available)
-    return available
-
-
-def _demo_accounts_exist() -> bool | None:
-    """True or False, or None when the database could not be asked."""
-    emails = [email for email, _, _ in DEMO_USERS]
-    try:
-        with Session(engine) as session:
-            found = session.exec(select(User.id).where(col(User.email).in_(emails))).all()
-    except Exception:  # liveness must not fail on a database hiccup; the flag only hides the demo button
-        log.warning("Could not check the demo accounts", exc_info=True)
-        return None
-    return len(found) == len(emails)
+    """Whether the landing and sign-in pages offer the one-click public demo (POST /api/demo/session): only
+    while PUBLIC_DEMO is on. A settings read, no database query: keep-warm pings never wake the database."""
+    return public_demo.enabled()
 
 
 def create_app() -> FastAPI:
@@ -194,6 +158,7 @@ def create_app() -> FastAPI:
     # Lane A REST routers (every router carries its own /api prefix).
     for _router in (
         auth.router,
+        demo.router,
         account.router,
         checklists.router,
         projects.router,
@@ -224,7 +189,7 @@ def create_app() -> FastAPI:
             # Agents run on each user's own key; without one they replay recorded runs (demo mode).
             "byok": user_keys.storage_configured(),
             "llm_fake": fake_llm.fake_enabled() and not get_settings().is_production,
-            # The landing and login pages offer one-click demo sign-in only while the demo accounts exist.
+            # The landing and login pages offer the one-click public demo only while PUBLIC_DEMO is on.
             "demo": demo_available(),
         }
 

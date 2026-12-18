@@ -78,7 +78,7 @@ export function ProposalCard({
           <p className="mt-0.5 text-sm font-medium">{title}</p>
           {status === "draft" && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="xs" variant="success" loading={accept.isPending} disabled={reject.isPending} onClick={() => accept.mutate({ id: proposalId })}>
+              <Button write size="xs" variant="success" loading={accept.isPending} disabled={reject.isPending} onClick={() => accept.mutate({ id: proposalId })}>
                 <Check /> Accept
               </Button>
               <Button size="xs" variant="outline" asChild>
@@ -86,7 +86,7 @@ export function ProposalCard({
                   <PencilLine /> Review &amp; edit
                 </Link>
               </Button>
-              <Button size="xs" variant="ghost" loading={reject.isPending} disabled={accept.isPending} onClick={() => reject.mutate(proposalId)}>
+              <Button write size="xs" variant="ghost" loading={reject.isPending} disabled={accept.isPending} onClick={() => reject.mutate(proposalId)}>
                 <X /> Reject
               </Button>
             </div>

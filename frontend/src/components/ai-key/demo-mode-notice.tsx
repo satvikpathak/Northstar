@@ -12,19 +12,20 @@ import { useAuth } from "@/lib/auth";
 const DISMISSED = "northstar.demo-notice.dismissed";
 
 export function DemoModeNotice() {
-  const { status: auth } = useAuth();
+  const { status: auth, user } = useAuth();
   const pathname = usePathname();
-  const key = useAiKey(auth === "authenticated");
+  const key = useAiKey(auth === "authenticated" && !user?.demo);
   const [dismissed, setDismissed] = React.useState(true);
   React.useEffect(() => setDismissed(sessionStorage.getItem(DISMISSED) === "1"), []);
 
+  if (user?.demo) return null; // the read-only demo has its own bar
   if (dismissed || !key.data || keyUsable(key.data) || pathname.startsWith("/settings") || pathname.startsWith("/welcome")) return null;
   const unreadable = Boolean(key.data.key); // a key is saved but the server can no longer decrypt it
   return (
     <div className="border-b bg-muted/40">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 text-xs text-muted-foreground sm:px-6">
         <p className="flex-1">
-          <span className="font-medium text-foreground">Demo mode.</span>{" "}
+          <span className="font-medium text-foreground">{unreadable ? "Your AI key needs saving again." : "No AI key yet."}</span>{" "}
           {unreadable ? "Your saved API key can no longer be used, so agent actions replay recorded real runs." : "Agent actions replay recorded real runs."} The
           trained models, search and ranking run live.{" "}
           <Link href="/settings#ai-key" className="font-medium text-foreground underline underline-offset-2">

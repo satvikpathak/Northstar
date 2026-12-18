@@ -22,9 +22,3 @@ export const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5
 // Must match backend app/agents/seed.py EFFORTS.
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
-export const DEMO_ACCOUNTS = [
-  { email: "student@demo.edu", role: "student" },
-  { email: "faculty@demo.edu", role: "faculty" },
-  { email: "admin@demo.edu", role: "admin" },
-] as const;
-export const DEMO_PASSWORD = "demo1234";

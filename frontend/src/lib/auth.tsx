@@ -6,6 +6,7 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, isApiError } from "./api";
+import { ReadOnlyContext, setReadOnlySession } from "./read-only";
 import { getToken, onUnauthorized, setToken } from "./token";
 import type { RegisterInput, Role, User } from "./types";
 
@@ -16,7 +17,10 @@ interface AuthContextValue {
   status: Status;
   login: (email: string, password: string) => Promise<User>;
   register: (input: RegisterInput) => Promise<User>;
-  logout: () => void;
+  /** Open (or switch) a public read-only demo session; no password. */
+  startDemo: (role: "student" | "faculty") => Promise<User>;
+  /** Sign out, then open ``to`` (default /login). */
+  logout: (to?: string) => void;
   isStaff: boolean;
 }
 
@@ -84,20 +88,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }, []);
 
-  const logout = React.useCallback(() => {
-    setToken(null);
-    setUser(null);
-    setStatus("anonymous");
-    queryClient.clear();
-    router.replace("/login");
-  }, [router, queryClient]);
-
-  const value = React.useMemo<AuthContextValue>(
-    () => ({ user, status, login, register, logout, isStaff: user?.role === "faculty" || user?.role === "admin" }),
-    [user, status, login, register, logout],
+  const startDemo = React.useCallback(
+    async (role: "student" | "faculty") => {
+      const res = await api.demo.session(role);
+      setToken(res.token);
+      queryClient.clear(); // switching views: nothing cached from the other account
+      setUser(res.user);
+      setStatus("authenticated");
+      return res.user;
+    },
+    [queryClient],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  const logout = React.useCallback(
+    (to: string = "/login") => {
+      if (to !== "/login") {
+        // Leaving for a public page (exit the demo, or sign up): load it fresh, so the signed-in pages never
+        // see the signed-out state first and bounce to /login.
+        setToken(null);
+        queryClient.clear();
+        window.location.assign(to);
+        return;
+      }
+      setToken(null);
+      setUser(null);
+      setStatus("anonymous");
+      queryClient.clear();
+      router.replace(to);
+    },
+    [router, queryClient],
+  );
+
+  const readOnly = user?.demo === true;
+  setReadOnlySession(readOnly); // read by request(); set during render so the first request already sees it
+
+  const value = React.useMemo<AuthContextValue>(
+    () => ({ user, status, login, register, startDemo, logout, isStaff: user?.role === "faculty" || user?.role === "admin" }),
+    [user, status, login, register, startDemo, logout],
+  );
+
+  return (
+    <AuthContext.Provider value={value}>
+      <ReadOnlyContext.Provider value={readOnly}>{children}</ReadOnlyContext.Provider>
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {

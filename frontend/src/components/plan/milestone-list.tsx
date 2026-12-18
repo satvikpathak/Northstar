@@ -6,6 +6,7 @@ import { Check, Circle, CircleDot, Clock, Flame, GitMerge, Package } from "lucid
 import { Badge } from "@/components/ui/badge";
 import type { Milestone, MilestoneStatus } from "@/lib/types";
 import { cn, countdown, daysUntil, formatShortDate } from "@/lib/utils";
+import { READ_ONLY_HINT, useReadOnly } from "@/lib/read-only";
 
 const STATUSES: { value: MilestoneStatus; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { value: "todo", label: "To do", icon: Circle },
@@ -14,8 +15,9 @@ const STATUSES: { value: MilestoneStatus; label: string; icon: React.ComponentTy
 ];
 
 function StatusToggle({ value, onChange, disabled, label }: { value: MilestoneStatus; onChange: (s: MilestoneStatus) => void; disabled?: boolean; label: string }) {
+  const readOnly = useReadOnly();
   return (
-    <div role="radiogroup" aria-label={`Status of ${label}`} className="inline-flex rounded-lg border bg-muted/40 p-0.5">
+    <div role="radiogroup" aria-label={`Status of ${label}`} title={readOnly ? READ_ONLY_HINT : undefined} className="inline-flex rounded-lg border bg-muted/40 p-0.5">
       {STATUSES.map((s) => {
         const active = s.value === value;
         const Icon = s.icon;
@@ -24,7 +26,7 @@ function StatusToggle({ value, onChange, disabled, label }: { value: MilestoneSt
             key={s.value}
             role="radio"
             aria-checked={active}
-            disabled={disabled}
+            disabled={disabled || readOnly}
             onClick={() => !active && onChange(s.value)}
             className={cn(
               "touch-target inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 max-sm:h-10 max-sm:min-w-11 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",

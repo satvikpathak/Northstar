@@ -100,7 +100,7 @@ function ProjectsSection({ userId }: { userId: number }) {
             {owned.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 border-t border-foreground/10 py-2.5 first:border-t-0">
                 <span className="min-w-0 truncate text-sm">{p.title}</span>
-                <Button variant="outline" size="sm" className="shrink-0" onClick={() => setDeleting(p)} aria-label={`Delete project ${p.title}`}>
+                <Button write variant="outline" size="sm" className="shrink-0" onClick={() => setDeleting(p)} aria-label={`Delete project ${p.title}`}>
                   <FolderX /> Delete project
                 </Button>
               </li>
@@ -200,7 +200,7 @@ function DeleteAccountSection() {
         <CardDescription>Removes your account and the projects you own. You will be asked for your password.</CardDescription>
       </CardHeader>
       <CardContent>
-        <Button variant="destructive" onClick={() => setOpen(true)}>
+        <Button write variant="destructive" onClick={() => setOpen(true)}>
           <UserX /> Delete my account
         </Button>
       </CardContent>

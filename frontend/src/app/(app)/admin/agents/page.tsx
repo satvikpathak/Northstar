@@ -329,7 +329,7 @@ function AgentEditor({ agent, tools, toolsError, isAdmin, draft, setDraft }: {
           <Button variant="ghost" size="sm" disabled={!dirty || save.isPending} onClick={() => setDraft(toDraft(agent))}>
             <Undo2 /> Discard
           </Button>
-          <Button size="sm" disabled={!canSave} loading={save.isPending} onClick={() => save.mutate(draft)}>
+          <Button write size="sm" disabled={!canSave} loading={save.isPending} onClick={() => save.mutate(draft)}>
             {!save.isPending && <Save />} Save
             <Kbd className="ml-1 hidden border-primary-foreground/30 bg-primary-foreground/15 text-primary-foreground sm:inline-flex">⌘S</Kbd>
           </Button>

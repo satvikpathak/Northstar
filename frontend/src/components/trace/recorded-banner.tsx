@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { History } from "lucide-react";
 import { agentMeta } from "@/lib/agents";
+import { useReadOnly } from "@/lib/read-only";
 import type { RecordedInfo } from "@/lib/types";
 
 function shortDate(iso: string): string {
@@ -11,6 +12,7 @@ function shortDate(iso: string): string {
 }
 
 export function RecordedBanner({ info, className }: { info: RecordedInfo; className?: string }) {
+  const readOnly = useReadOnly();
   const question = info.question.length > 180 ? `${info.question.slice(0, 177)}…` : info.question;
   return (
     <div role="note" className={`rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs ${className ?? ""}`}>
@@ -22,12 +24,19 @@ export function RecordedBanner({ info, className }: { info: RecordedInfo; classN
         project &ldquo;{info.project_title}&rdquo; (it cost ${info.original_cost_usd.toFixed(2)} then; this replay costs nothing).
       </p>
       <p className="mt-1 text-muted-foreground">Recorded question: &ldquo;{question}&rdquo;</p>
-      <p className="mt-1 text-muted-foreground">
-        {info.note}{" "}
-        <Link href="/settings#ai-key" className="font-medium text-foreground underline underline-offset-2">
-          Add your key
-        </Link>
-      </p>
+      {readOnly ? (
+        <p className="mt-1 text-muted-foreground">
+          This is the read-only demo: you are seeing a real run of the same agent. Nothing was changed and nothing was charged. Sign up free to run
+          the agents live on your own project.
+        </p>
+      ) : (
+        <p className="mt-1 text-muted-foreground">
+          {info.note}{" "}
+          <Link href="/settings#ai-key" className="font-medium text-foreground underline underline-offset-2">
+            Add your key
+          </Link>
+        </p>
+      )}
       {info.redactions_note && <p className="mt-1 text-[11px] text-muted-foreground/80">{info.redactions_note}</p>}
     </div>
   );

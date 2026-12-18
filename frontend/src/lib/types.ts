@@ -14,6 +14,8 @@ export interface User {
   email: string;
   name: string;
   role: Role;
+  /** A public read-only demo account (POST /api/demo/session). */
+  demo?: boolean;
 }
 
 export interface AuthResponse {

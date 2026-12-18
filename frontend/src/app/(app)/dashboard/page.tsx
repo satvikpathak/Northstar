@@ -109,7 +109,7 @@ export default function DashboardPage() {
             : "Your projects at a glance"
         }
         actions={
-          <Button onClick={() => setOpen(true)}>
+          <Button write onClick={() => setOpen(true)}>
             <Plus /> New project
           </Button>
         }

@@ -85,7 +85,7 @@ function NudgeItem({ n, onRead, pending }: { n: Nudge; onRead: () => void; pendi
         <p className="mt-1.5 text-[11px] text-muted-foreground/80">{timeAgo(n.created_at)}</p>
       </div>
       {!n.read && (
-        <Button size="xs" variant="ghost" onClick={onRead} disabled={pending} className="shrink-0 self-start" aria-label={`Mark "${n.title}" as read`}>
+        <Button write size="xs" variant="ghost" onClick={onRead} disabled={pending} className="shrink-0 self-start" aria-label={`Mark "${n.title}" as read`}>
           <Check /> <span className="hidden sm:inline">Mark read</span>
         </Button>
       )}
@@ -200,11 +200,11 @@ export default function OverviewPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {unread.length > 1 && (
-                <Button size="xs" variant="ghost" onClick={() => unread.forEach((n) => markRead.mutate(n.id))}>
+                <Button write size="xs" variant="ghost" onClick={() => unread.forEach((n) => markRead.mutate(n.id))}>
                   <CheckCheck /> Mark all read
                 </Button>
               )}
-              <Button size="sm" variant="outline" onClick={() => checkin.mutate()} loading={checkin.isPending}>
+              <Button write size="sm" variant="outline" onClick={() => checkin.mutate()} loading={checkin.isPending}>
                 {!checkin.isPending && <RefreshCw />} Run check-in now
               </Button>
             </div>

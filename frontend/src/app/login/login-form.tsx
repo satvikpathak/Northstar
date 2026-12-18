@@ -1,19 +1,20 @@
 "use client";
 
-/** Login form: signs in with useAuth().login, then opens ?next= or the role's home; lists the demo accounts when the API runs in demo mode. */
+/** Login form: signs in with useAuth().login, then opens ?next= or the role's home; offers the one-click read-only demo when the API has it on. */
 
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { GraduationCap, ShieldCheck, UserRound } from "lucide-react";
+import { GraduationCap, UserRound } from "lucide-react";
 import { AuthShell } from "@/components/auth-shell";
+import { TryDemo } from "@/components/landing/try-demo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { WELCOME_SKIPPED, keyUsable } from "@/lib/ai-key";
 import { api } from "@/lib/api";
 import { homeFor, safeNext, useAuth } from "@/lib/auth";
-import { DEMO_ACCOUNTS, DEMO_PASSWORD, MOCK } from "@/lib/config";
+import { MOCK } from "@/lib/config";
 import { useDemoMode } from "@/lib/demo";
 
 /** The optional key step once after sign-in, until the user saves a key or skips it (see /welcome). */
@@ -27,7 +28,10 @@ async function afterLogin(role: Parameters<typeof homeFor>[0]): Promise<string> 
   }
 }
 
-const DEMO_ICONS = { student: UserRound, faculty: GraduationCap, admin: ShieldCheck } as const;
+const DEMO_VIEWS = [
+  { role: "student", label: "Student view", Icon: UserRound },
+  { role: "faculty", label: "Faculty view", Icon: GraduationCap },
+] as const;
 
 export function LoginForm() {
   const { login, status, user } = useAuth();
@@ -104,32 +108,25 @@ export function LoginForm() {
         </Button>
       </form>
       {demo && (
-      <div className="mt-6 border-t pt-5">
-        <p className="mb-2.5 text-xs font-medium text-muted-foreground">
-          Demo accounts
-          {MOCK && <span className="ml-1 rounded bg-amber-500/15 px-1 text-amber-600 dark:text-amber-400">mock mode</span>}
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          {DEMO_ACCOUNTS.map((a) => {
-            const Icon = DEMO_ICONS[a.role];
-            return (
-              <button
-                key={a.email}
-                type="button"
-                onClick={() => {
-                  setEmail(a.email);
-                  setPassword(DEMO_PASSWORD);
-                  setError(null);
-                }}
-                className="flex flex-col items-center gap-1 rounded-lg border bg-background px-2 py-2.5 text-xs capitalize transition-colors outline-none hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        <div className="mt-6 border-t pt-5">
+          <p className="text-sm font-medium">
+            Just looking? Try the demo, no sign-up
+            {MOCK && <span className="ml-1 rounded bg-amber-500/15 px-1 text-xs text-amber-600 dark:text-amber-400">mock mode</span>}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">A real project, read-only. Agent buttons replay real recorded runs.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {DEMO_VIEWS.map(({ role, label, Icon }) => (
+              <TryDemo
+                key={role}
+                role={role}
+                className="flex flex-col items-center gap-1 rounded-lg border bg-background px-2 py-2.5 text-xs transition-colors outline-none hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
               >
-                <Icon className="size-4 text-muted-foreground" />
-                {a.role}
-              </button>
-            );
-          })}
+                <Icon className="size-4 text-muted-foreground" aria-hidden />
+                {label}
+              </TryDemo>
+            ))}
+          </div>
         </div>
-      </div>
       )}
     </AuthShell>
   );

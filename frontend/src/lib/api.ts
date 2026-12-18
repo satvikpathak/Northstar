@@ -1,5 +1,6 @@
 /** REST client for the backend: request() with auth, wake-up retries and errors, stream() for SSE, and api.*. */
 
+import { READ_ONLY_MESSAGE, demoMaySend, readOnlySession } from "./read-only";
 import { API_BASE, MOCK } from "./config";
 import { emitUnauthorized, getToken } from "./token";
 import { readAgentEvents } from "./sse";
@@ -210,6 +211,10 @@ export async function request<T>(method: Method, path: string, opts: RequestOpti
       throw err;
     }
   }
+  if (readOnlySession() && !demoMaySend(method, path)) {
+    // The server would refuse it (403): say so without sending it. Write controls are disabled anyway.
+    throw new ApiError(403, READ_ONLY_MESSAGE);
+  }
   const res = await send(method, path, opts);
   if (res.status === 204) return undefined as T;
   const type = res.headers.get("content-type") ?? "";
@@ -275,6 +280,10 @@ export const api = {
     login: (email: string, password: string) => request<AuthResponse>("POST", "/auth/login", { body: { email, password } }),
     register: (input: RegisterInput) => request<AuthResponse>("POST", "/auth/register", { body: input }),
     me: () => request<User>("GET", "/auth/me"),
+  },
+  /** One click into the public read-only demo: a session for the demo student or faculty, no password. */
+  demo: {
+    session: (role: "student" | "faculty") => request<AuthResponse>("POST", "/demo/session", { body: { role } }),
   },
   /** Your own data (GDPR): everything about you as JSON, and account deletion (password required). */
   account: {

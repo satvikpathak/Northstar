@@ -109,8 +109,10 @@ class UserAnthropicClient:
 
 def has_live_llm(session: Any, user_id: int | None) -> bool:
     """True when ``user_id``'s runs can call a model: they saved a key (or a test/LLM_FAKE client is in)."""
-    from app.services import user_keys
+    from app.services import public_demo, user_keys
 
+    if public_demo.is_demo_user_id(session, user_id):  # the public demo replays recordings, never a model
+        return False
     return _factory_override is not None or user_keys.has_key(session, user_id)
 
 
@@ -119,10 +121,12 @@ def client_for_user(session: Any, user_id: int | None) -> Any:
 
     Never falls back to a server key: with no saved key this raises NoUserKeyError.
     """
+    from app.services import public_demo, user_keys
+
+    if public_demo.is_demo_user_id(session, user_id):
+        raise NoUserKeyError(NO_USER_KEY_MESSAGE)
     if _factory_override is not None:
         return _factory_override()
-    from app.services import user_keys
-
     stored = user_keys.load(session, user_id)
     if stored is None:
         raise NoUserKeyError(NO_USER_KEY_MESSAGE)

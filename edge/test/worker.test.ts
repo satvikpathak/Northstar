@@ -198,6 +198,20 @@ describe("blocked before the origin", () => {
     await handle(req("/api/projects", { method: "POST", body: "{}" }), env, o.upstream);
     expect(keys).toHaveLength(1);
   });
+
+  it("rate-limits the one-click demo session like sign-in", async () => {
+    const o = origin();
+    const keys: string[] = [];
+    const env: Env = { ...ENV, RATE_LIMITER: { limit: async ({ key }) => (keys.push(key), { success: false }) } };
+    const res = await handle(
+      req("/api/demo/session", { method: "POST", body: "{}", headers: { "cf-connecting-ip": "203.0.113.7" } }),
+      env,
+      o.upstream,
+    );
+    expect(res.status).toBe(429);
+    expect(keys).toEqual(["203.0.113.7"]);
+    expect(o.calls).toHaveLength(0);
+  });
 });
 
 describe("response headers", () => {

@@ -231,7 +231,8 @@ export async function handle(request: Request, env: Env, upstream: typeof fetch 
   }
 
   const clientIp = request.headers.get("cf-connecting-ip");
-  if (env.RATE_LIMITER && request.method === "POST" && path.startsWith("/api/auth/")) {
+  // Sign-in, sign-up and the one-click demo session: a burst limit per client IP before the API is reached.
+  if (env.RATE_LIMITER && request.method === "POST" && (path.startsWith("/api/auth/") || path === "/api/demo/session")) {
     const { success } = await env.RATE_LIMITER.limit({ key: clientIp ?? "unknown" });
     if (!success) return done(json(429, { detail: "Too many attempts, try again shortly" }, { "retry-after": "10" }));
   }

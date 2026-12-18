@@ -313,7 +313,7 @@ export default function AdminChecklistsPage() {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[16rem_1fr]">
       <div className="grid gap-2 lg:sticky lg:top-20">
-        <Button variant="outline" className="justify-start" onClick={() => choose("new")}>
+        <Button write variant="outline" className="justify-start" onClick={() => choose("new")}>
           <Plus /> New checklist
         </Button>
         <ul className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin lg:grid lg:overflow-visible lg:pb-0" aria-label="Checklists">
@@ -359,7 +359,7 @@ export default function AdminChecklistsPage() {
           title="No checklists yet"
           description="Checklists define what the Progress Reviewer assesses at each stage, and how much each item counts."
           action={
-            <Button onClick={() => choose("new")}>
+            <Button write onClick={() => choose("new")}>
               <Plus /> Create a checklist
             </Button>
           }
@@ -471,7 +471,7 @@ export default function AdminChecklistsPage() {
                 >
                   <Undo2 /> Discard
                 </Button>
-                <Button type="submit" size="sm" loading={save.isPending} disabled={(!dirty && draft.id !== null) || save.isPending}>
+                <Button write type="submit" size="sm" loading={save.isPending} disabled={(!dirty && draft.id !== null) || save.isPending}>
                   {!save.isPending && <Save />} {draft.id === null ? "Create checklist" : "Save"}
                 </Button>
               </div>

@@ -28,6 +28,7 @@ from app.ml.settings import get_ml_settings, ml_parameters
 from app.ml.similar import refresh_project_vectors, shared_terms, similar_pairs, similar_to
 from app.ml.warmup import model_status, wait_for_model
 from app.models import Project, Role, User
+from app.services import public_demo
 
 router = APIRouter(prefix="/api", tags=["ml"])
 log = logging.getLogger(__name__)
@@ -80,7 +81,7 @@ def project_insights(
     if novelty.pop("needs_refresh"):
         background.add_task(refresh_project_ml, project.id)
     similar: dict[str, Any] = {"threshold": settings.similar_threshold, "count": len(hits)}
-    if user.role in STAFF and hits:
+    if user.role in STAFF and hits and not public_demo.is_demo_user(user):
         sims = dict(hits[:STAFF_LIST_LIMIT])
         others = session.exec(select(Project).where(col(Project.id).in_(list(sims)))).all()
         mine = project_text(session, project)
@@ -127,7 +128,7 @@ def project_scores(project: ProjectDep, session: SessionDep, background: Backgro
 @router.get("/faculty/similar-projects", dependencies=[MLRateLimit])
 def faculty_similar_projects(
     session: SessionDep,
-    _: StaffUser,
+    user: StaffUser,
     background: BackgroundTasks,
     threshold: float | None = Query(default=None, ge=0.0, le=1.0),
 ) -> dict[str, Any]:
@@ -142,6 +143,9 @@ def faculty_similar_projects(
     if result["pending"]:  # edits refresh their own project; only never-indexed projects need this
         background.add_task(refresh_project_vectors)
     pairs = result["pairs"]
+    if public_demo.is_demo_user(user):  # the demo faculty compares demo projects only
+        demo_ids = set(public_demo.demo_user_ids(session))
+        pairs = [p for p in pairs if p["a"]["owner_id"] in demo_ids and p["b"]["owner_id"] in demo_ids]
     owner_ids = {p[side]["owner_id"] for p in pairs for side in ("a", "b")}
     names = (
         {u.id: u.name for u in session.exec(select(User).where(col(User.id).in_(owner_ids)))}

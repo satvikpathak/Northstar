@@ -98,6 +98,15 @@ class UserOut(ORMModel):
     email: str
     name: str
     role: Role
+    # True for the public demo accounts: the app shows the read-only demo bar and disables writes.
+    demo: bool = False
+
+    @model_validator(mode="after")
+    def _mark_demo(self) -> UserOut:
+        from app.services.public_demo import DEMO_EMAILS
+
+        self.demo = self.email in DEMO_EMAILS
+        return self
 
 
 class RegisterIn(StrictModel):

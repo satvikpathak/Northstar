@@ -1,20 +1,20 @@
 "use client";
 
-/** Try the demo button: one-click sign-in to the seeded demo account, used on the landing page. */
+/** Try the demo button: one click into the public read-only demo (no sign-up, no password, no key). */
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
-import { demoCredentials, useDemoMode } from "@/lib/demo";
+import { useDemoMode } from "@/lib/demo";
 
 /**
- * One-click sign-in to the seeded student demo account. Rendered only while the API reports demo mode
- * (SEED_DEMO on, not production); the credentials are never shown on the page.
+ * Opens a read-only demo session as the demo student (or faculty) through POST /api/demo/session. Rendered only
+ * while the API reports the public demo (PUBLIC_DEMO on). No credentials are in the page or the bundle.
  */
 export function TryDemo({
   className,
-  children = "Try the demo",
+  children = "Try the demo, no sign-up",
   role = "student",
   to,
   ...rest
@@ -27,9 +27,10 @@ export function TryDemo({
   ref?: React.Ref<HTMLButtonElement>;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "type" | "className" | "children" | "role">) {
   const demo = useDemoMode();
-  const { login } = useAuth();
+  const { startDemo } = useAuth();
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
   if (!demo) return null;
   return (
     <button
@@ -38,25 +39,26 @@ export function TryDemo({
       className={className}
       disabled={pending}
       aria-busy={pending}
+      title={failed ? "The demo did not open. Please try again in a moment." : undefined}
       onClick={async () => {
         setPending(true);
+        setFailed(false);
         try {
-          const { email, password } = demoCredentials(role);
-          const user = await login(email, password);
+          const user = await startDemo(role);
           let next = to ?? homeFor(user.role);
           if (next.includes("{project}")) {
-            // Signed in already: if the project list fails, land on the home page, not back on /login.
+            // Signed in already: if the project list fails, land on the home page.
             const first = await api.projects.list().then((l) => l[0], () => undefined);
             next = first ? next.replace("{project}", String(first.id)) : homeFor(user.role);
           }
           router.push(next);
         } catch {
           setPending(false);
-          router.push("/login");
+          setFailed(true);
         }
       }}
     >
-      {pending ? "Signing in…" : children}
+      {pending ? "Opening the demo…" : failed ? "Try again" : children}
     </button>
   );
 }

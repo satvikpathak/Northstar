@@ -9,13 +9,14 @@ from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import Session, select
 
 from app.config import get_settings
 from app.db import get_session
 from app.models import Project, ProjectMember, Role, User
+from app.services import public_demo
 
 _bearer = HTTPBearer(auto_error=False)
 ALGORITHM = "HS256"
@@ -45,6 +46,7 @@ def create_token(user: User) -> str:
 
 
 def get_current_user(
+    request: Request,
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
     session: Session = Depends(get_session),
 ) -> User:
@@ -59,6 +61,9 @@ def get_current_user(
     user = session.get(User, user_id)
     if user is None:
         raise unauthorized
+    if public_demo.is_demo_user(user) and not public_demo.write_allowed(request.method, request.url.path):
+        # The public demo is read-only: one place refuses every write, whatever route it reaches.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, public_demo.READ_ONLY_MESSAGE)
     return user
 
 
@@ -72,6 +77,8 @@ def require_role(*roles: Role):
 
 
 def can_access_project(session: Session, user: User, project: Project) -> bool:
+    if public_demo.is_demo_user(user):  # demo accounts see demo projects only, also as faculty
+        return public_demo.demo_owned(session, project)
     if user.role in (Role.faculty, Role.admin) or project.owner_id == user.id:
         return True
     member = session.exec(
