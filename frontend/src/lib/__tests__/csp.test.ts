@@ -23,7 +23,8 @@ describe("pageCsp", () => {
   });
 
   it("locks framing, base, objects, forms and frames", () => {
-    expect(directive(prod, "frame-ancestors")).toBe("frame-ancestors 'none'");
+    // Only the portfolio site may frame the app (and the app itself).
+    expect(directive(prod, "frame-ancestors")).toBe("frame-ancestors 'self' https://portfolio-n-lilac.vercel.app");
     expect(directive(prod, "frame-src")).toBe("frame-src 'none'");
     expect(directive(prod, "base-uri")).toBe("base-uri 'none'");
     expect(directive(prod, "object-src")).toBe("object-src 'none'");

@@ -10,7 +10,8 @@ const isProd = process.env.NODE_ENV === "production";
  */
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
+  // No X-Frame-Options: framing is decided by the page CSP's frame-ancestors (src/lib/csp.ts), which can allow the
+  // owner's portfolio site; X-Frame-Options can only say DENY or SAMEORIGIN.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",

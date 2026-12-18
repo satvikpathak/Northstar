@@ -11,8 +11,12 @@
  *   cannot run script; the script policy above is what stops XSS.
  * - connect-src 'self': in production the API is same-origin (/api through the Cloudflare Worker). A build with an
  *   absolute NEXT_PUBLIC_API_URL (local development) adds exactly that origin.
- * - Nothing may frame the app (frame-ancestors 'none') and the app frames nothing (frame-src 'none').
+ * - Only the app itself and the owner's portfolio site may frame it (frame-ancestors); the app frames nothing
+ *   (frame-src 'none'). X-Frame-Options is not sent: it cannot name an allowed site, and frame-ancestors wins.
  */
+
+/** The one outside site allowed to show the app in a frame (the owner's portfolio). */
+export const FRAME_ANCESTORS = "'self' https://portfolio-n-lilac.vercel.app";
 
 export type CspOptions = { nonce: string; dev: boolean; apiOrigin?: string | null };
 
@@ -28,7 +32,7 @@ export function pageCsp({ nonce, dev, apiOrigin = null }: CspOptions): string {
     "manifest-src 'self'",
     "media-src 'self'",
     "frame-src 'none'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${FRAME_ANCESTORS}`,
     "form-action 'self'",
     "base-uri 'none'",
     "object-src 'none'",
