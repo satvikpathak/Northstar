@@ -117,6 +117,11 @@ def test_rejected_or_malformed_keys_are_not_saved_or_echoed(client, session, stu
         "/api/account/ai-key", json={"provider": "openai", "api_key": "short"}, headers=auth(student)
     )
     assert res.status_code == 422
+    for odd in ("sk-with space-0123456789", "sk-\u00e9-0123456789abc", "sk-tab\t0123456789abc"):
+        res = client.put(
+            "/api/account/ai-key", json={"provider": "openai", "api_key": odd}, headers=auth(student)
+        )
+        assert res.status_code == 422 and odd not in res.text
     assert session.exec(select(UserApiKey)).all() == []
 
 

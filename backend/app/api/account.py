@@ -248,7 +248,12 @@ async def save_ai_key(
         raise HTTPException(422, f"provider must be one of {', '.join(PROVIDERS)}")
     model = _model_for(body.provider, body.model)
     api_key = body.api_key.strip()
-    if not 8 <= len(api_key) <= MAX_KEY_CHARS or any(c.isspace() for c in api_key):
+    # Printable ASCII only: nothing else is a key, and an HTTP library error about it could quote it.
+    if (
+        not 8 <= len(api_key) <= MAX_KEY_CHARS
+        or not (api_key.isascii() and api_key.isprintable())
+        or " " in api_key
+    ):
         raise HTTPException(422, "That does not look like an API key.")
     if not user_keys.storage_configured():
         raise HTTPException(
