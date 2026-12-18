@@ -2,7 +2,9 @@
 
 /** After sign-up: an optional step to bring your own API key. Skipping it is fine: agent actions then replay recorded runs. */
 
+import type * as React from "react";
 import { useRouter } from "next/navigation";
+import { KeyRound, ShieldCheck, Sparkles } from "lucide-react";
 import { AiKeyForm } from "@/components/ai-key/ai-key-form";
 import { PageHeader } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -17,24 +19,36 @@ export default function WelcomePage() {
   if (!user) return null;
   const next = () => router.replace(homeFor(user.role));
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:py-10">
       <PageHeader
         title="Add your AI key (optional)"
         description="You can skip this. Northstar works without a key; a key only lets the agents write new answers for your own project."
       />
-      <ul className="mt-4 grid gap-1.5 text-sm text-muted-foreground">
-        <li>
-          <span className="font-medium text-foreground">What it is for:</span> the agents (scope refiner, dataset scout, planner, reviewer and
-          mentor) use an AI model to write their answers. Without a key they replay real recorded runs.
-        </li>
-        <li>
-          <span className="font-medium text-foreground">Which providers:</span> Anthropic (Claude), OpenAI or Google Gemini. The steps and a link
-          to get a key are below.
-        </li>
-        <li>
-          <span className="font-medium text-foreground">Safe:</span> we check it with one tiny call, store it encrypted and only ever show its
-          last 4 characters. Your runs use only your key, and you pay your provider directly. Delete it any time in Settings.
-        </li>
+      {/* Three short answers side by side (stacked on phones) instead of one dense paragraph block. */}
+      <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+        {[
+          {
+            Icon: Sparkles,
+            title: "What it is for",
+            body: "The agents (scope refiner, dataset scout, planner, reviewer and mentor) use an AI model to write their answers. Without a key they replay real recorded runs.",
+          },
+          {
+            Icon: KeyRound,
+            title: "Which providers",
+            body: "Anthropic (Claude), OpenAI or Google Gemini. The steps and a link to get a key are below.",
+          },
+          {
+            Icon: ShieldCheck,
+            title: "Safe",
+            body: "We check it with one tiny call, store it encrypted and only ever show its last 4 characters. Your runs use only your key, and you pay your provider directly. Delete it any time in Settings.",
+          },
+        ].map(({ Icon, title, body }, i) => (
+          <li key={title} className="motion-enter rounded-xl border bg-card/60 p-4" style={{ "--i": i } as React.CSSProperties}>
+            <Icon className="size-4 text-muted-foreground" aria-hidden />
+            <p className="mt-2.5 text-sm font-medium">{title}</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{body}</p>
+          </li>
+        ))}
       </ul>
       <Card className="mt-6">
         <CardContent className="pt-6">

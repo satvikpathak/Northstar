@@ -99,7 +99,7 @@ function Summary({ list }: { list: ProjectSummary[] }) {
   const open = list.filter((p) => p.status !== "completed");
   // Only projects still running have a deadline ahead of them; with all of them completed the cell says so.
   const soonest = [...open].sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
-  const cells: { label: string; value: string; note?: string; tone?: string }[] = [
+  const cells: { label: string; value: string; note?: string; href?: string; tone?: string }[] = [
     { label: "Projects", value: String(list.length), note: `${open.length} active` },
     {
       label: "Need attention",
@@ -108,7 +108,13 @@ function Summary({ list }: { list: ProjectSummary[] }) {
       tone: attention ? "text-red-600 dark:text-red-400" : undefined,
     },
     { label: "Unread nudges", value: String(unread), note: unread ? "from check-ins and reviews" : "all read" },
-    { label: "Next deadline", value: soonest ? countdown(soonest.deadline) : "-", note: soonest ? soonest.title : "all projects completed" },
+    {
+      label: "Next deadline",
+      value: soonest ? countdown(soonest.deadline) : "-",
+      note: soonest ? soonest.title : "all projects completed",
+      // The project it belongs to is one click away (and its name is a link, like everywhere else it appears).
+      href: soonest ? `/projects/${soonest.id}` : undefined,
+    },
   ];
   return (
     <dl className="mt-8 grid grid-cols-2 border-y border-foreground/15 lg:grid-cols-4" aria-label="Summary">
@@ -124,7 +130,17 @@ function Summary({ list }: { list: ProjectSummary[] }) {
         >
           <dt className="label-muted">{c.label}</dt>
           <dd className={cn("mt-1.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-[28px]", c.tone)}>{c.value}</dd>
-          {c.note && <dd className="mt-0.5 truncate text-xs text-muted-foreground" title={c.note}>{c.note}</dd>}
+          {c.note && (
+            <dd className="mt-0.5 truncate text-xs text-muted-foreground" title={c.note}>
+              {c.href ? (
+                <Link prefetch={false} href={c.href} className="underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                  {c.note}
+                </Link>
+              ) : (
+                c.note
+              )}
+            </dd>
+          )}
         </div>
       ))}
     </dl>
