@@ -232,7 +232,8 @@ describe("response headers", () => {
     );
     const res = await handle(req("/api/projects"), ENV, o.upstream);
     expect(res.headers.get("strict-transport-security")).toBe("max-age=63072000; includeSubDomains; preload");
-    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    // Framing is governed by CSP frame-ancestors alone (X-Frame-Options cannot name an allowed site).
+    expect(res.headers.get("x-frame-options")).toBeNull();
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(res.headers.get("permissions-policy")).toContain("camera=()");
@@ -267,7 +268,16 @@ describe("response headers", () => {
   it("adds a script-safe fallback CSP to HTML that arrives without one", async () => {
     const o = origin(() => new Response("<html></html>", { headers: { "content-type": "text/html" } }));
     const res = await handle(req("/"), ENV, o.upstream);
-    expect(res.headers.get("content-security-policy")).toBe("frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+    expect(res.headers.get("content-security-policy")).toBe(
+      "frame-ancestors 'self' https://portfolio-n-lilac.vercel.app; base-uri 'none'; object-src 'none'",
+    );
+    expect(res.headers.get("x-frame-options")).toBeNull();
+  });
+
+  it("never lets anything frame an API answer", async () => {
+    const o = origin(() => new Response("{}", { headers: { "content-type": "application/json" } }));
+    const res = await handle(req("/api/health"), ENV, o.upstream);
+    expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
 });
 

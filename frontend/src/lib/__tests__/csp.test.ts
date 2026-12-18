@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiOriginFor, newNonce, pageCsp } from "../csp";
+import { apiOriginFor, newNonce, pageCsp, isFrameablePath } from "../csp";
 
 const directive = (csp: string, name: string) =>
   csp
@@ -23,13 +23,23 @@ describe("pageCsp", () => {
   });
 
   it("locks framing, base, objects, forms and frames", () => {
-    expect(directive(prod, "frame-ancestors")).toBe("frame-ancestors 'none'");
+    // Only the portfolio site may frame the app (and the app itself).
+    expect(directive(prod, "frame-ancestors")).toBe("frame-ancestors 'self' https://portfolio-n-lilac.vercel.app");
     expect(directive(prod, "frame-src")).toBe("frame-src 'none'");
     expect(directive(prod, "base-uri")).toBe("base-uri 'none'");
     expect(directive(prod, "object-src")).toBe("object-src 'none'");
     expect(directive(prod, "form-action")).toBe("form-action 'self'");
     expect(directive(prod, "default-src")).toBe("default-src 'self'");
     expect(directive(prod, "upgrade-insecure-requests")).toBe("upgrade-insecure-requests");
+  });
+
+  it("never lets another site frame the pages that change keys, accounts or admin settings", () => {
+    const locked = pageCsp({ nonce: "n", dev: false, frameable: false });
+    expect(directive(locked, "frame-ancestors")).toBe("frame-ancestors 'self'");
+    for (const path of ["/settings", "/settings/", "/admin/agents", "/welcome"]) expect(isFrameablePath(path)).toBe(false);
+    for (const path of ["/", "/login", "/register", "/dashboard", "/projects/4", "/faculty", "/settingsx"]) {
+      expect(isFrameablePath(path)).toBe(true);
+    }
   });
 
   it("keeps connect-src same-origin unless an absolute API origin is given", () => {

@@ -11,12 +11,24 @@
  *   cannot run script; the script policy above is what stops XSS.
  * - connect-src 'self': in production the API is same-origin (/api through the Cloudflare Worker). A build with an
  *   absolute NEXT_PUBLIC_API_URL (local development) adds exactly that origin.
- * - Nothing may frame the app (frame-ancestors 'none') and the app frames nothing (frame-src 'none').
+ * - Only the app itself and the owner's portfolio site may frame it (frame-ancestors); the app frames nothing
+ *   (frame-src 'none'). X-Frame-Options is not sent: it cannot name an allowed site, and frame-ancestors wins.
  */
 
-export type CspOptions = { nonce: string; dev: boolean; apiOrigin?: string | null };
+/** The one outside site allowed to show the app in a frame (the owner's portfolio). */
+export const FRAME_ANCESTORS = "'self' https://portfolio-n-lilac.vercel.app";
 
-export function pageCsp({ nonce, dev, apiOrigin = null }: CspOptions): string {
+export type CspOptions = { nonce: string; dev: boolean; apiOrigin?: string | null; frameable?: boolean };
+
+/** Pages that change a key, the account or admin settings: only the app itself may frame them (no clickjacking from
+ *  the portfolio site). In-app navigation to them inside a frame is client-side and unaffected. */
+const NOT_FRAMEABLE = /^\/(?:settings|admin|welcome)(?:\/|$)/;
+
+export function isFrameablePath(pathname: string): boolean {
+  return !NOT_FRAMEABLE.test(pathname);
+}
+
+export function pageCsp({ nonce, dev, apiOrigin = null, frameable = true }: CspOptions): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
@@ -28,7 +40,7 @@ export function pageCsp({ nonce, dev, apiOrigin = null }: CspOptions): string {
     "manifest-src 'self'",
     "media-src 'self'",
     "frame-src 'none'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameable ? FRAME_ANCESTORS : "'self'"}`,
     "form-action 'self'",
     "base-uri 'none'",
     "object-src 'none'",

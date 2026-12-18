@@ -73,12 +73,15 @@ const MIN_SECRET_LENGTH = 32;
 
 /** CSP for anything that is not an HTML page (JSON, SSE, files): nothing may load, frame or submit from it. */
 export const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
-/** Only for HTML that arrives without the Next middleware's nonce CSP: blocks framing, never blocks scripts. */
-const FALLBACK_HTML_CSP = "frame-ancestors 'none'; base-uri 'none'; object-src 'none'";
+/** The one outside site allowed to frame a page (the owner's portfolio); keep in step with frontend/src/lib/csp.ts. */
+export const FRAME_ANCESTORS = "'self' https://portfolio-n-lilac.vercel.app";
+/** Only for HTML that arrives without the Next middleware's nonce CSP: limits framing, never blocks scripts. */
+const FALLBACK_HTML_CSP = `frame-ancestors ${FRAME_ANCESTORS}; base-uri 'none'; object-src 'none'`;
 
 const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
-  "X-Frame-Options": "DENY",
+  // No X-Frame-Options: every answer carries a CSP frame-ancestors (pages: the portfolio site may frame them; API
+  // answers: 'none'), and X-Frame-Options cannot name an allowed site.
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy":

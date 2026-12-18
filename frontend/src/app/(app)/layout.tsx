@@ -3,6 +3,7 @@
 import { DemoModeNotice } from "@/components/ai-key/demo-mode-notice";
 import { AppShell } from "@/components/app-shell";
 import { DemoBar } from "@/components/demo-bar";
+import { FrameGuard } from "@/components/frame-guard";
 import { RequireAuth } from "@/components/require-auth";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -11,7 +12,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <AppShell>
         <DemoBar />
         <DemoModeNotice />
-        {children}
+        <FrameGuard>{children}</FrameGuard>
       </AppShell>
     </RequireAuth>
   );
