@@ -752,3 +752,16 @@
     height: 168px;
   }
 }
+
+/* ---- The agents build their cards (agent-swarm.ts): a card waits faint, never blank, until its agent has built it */
+.agents[data-build="wait"] > li > * {
+  transition: opacity 0.42s var(--ease-out);
+}
+.agents[data-build="wait"] > li:not([data-built="true"]) > * {
+  opacity: 0.05;
+}
+@media print {
+  .agents[data-build="wait"] > li:not([data-built="true"]) > * {
+    opacity: 1;
+  }
+}
