@@ -201,3 +201,20 @@ async def test_scheduled_checkin_over_budget_uses_the_template(session, project,
 
 async def _no_commits(url, since):
     return 0
+
+
+async def test_checkin_on_the_users_own_key_skips_the_shared_global_cap(session, project, student):
+    from app.services.checkin import run_checkin
+
+    session.add(spend(None, 5.0))  # every user together spent past the $3.00 shared cap today
+    session.commit()
+    server = FakeAnthropic(turn(text("Keep going.")))
+    llm.set_client_factory(lambda: server)  # a server-paid client is held to the shared cap
+    nudge = await run_checkin(session, project, commit_counter=_no_commits, user_id=student.id)
+    assert nudge.data["source"] == "template" and server.messages.calls == []
+
+    own = FakeAnthropic(turn(text("Keep going.")))
+    own.own_key = True  # the user's own key: their spend is theirs, the shared cap does not apply
+    llm.set_client_factory(lambda: own)
+    nudge = await run_checkin(session, project, commit_counter=_no_commits, user_id=student.id)
+    assert nudge.data["source"] == "llm" and len(own.messages.calls) == 1

@@ -33,6 +33,8 @@ from app.agents.providers.common import (
 PROVIDER = "gemini"
 
 REFUSALS = frozenset({"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"})
+# The model tried to call a tool but the call could not be used: an error, never an empty "done" answer.
+BAD_TOOL_CALLS = frozenset({"MALFORMED_FUNCTION_CALL", "UNEXPECTED_TOOL_CALL", "TOO_MANY_TOOL_CALLS"})
 
 
 def to_gemini_contents(messages: list[dict[str, Any]]) -> list[types.Content]:
@@ -150,8 +152,9 @@ class _Stream:
                     prompt = int(getattr(meta, "prompt_token_count", 0) or 0)
                     output = int(getattr(meta, "candidates_token_count", 0) or 0)
                     thoughts = int(getattr(meta, "thoughts_token_count", 0) or 0)
+                    tool_prompt = int(getattr(meta, "tool_use_prompt_token_count", 0) or 0)
                     self._usage = Usage(
-                        input_tokens=max(prompt - cached, 0),
+                        input_tokens=max(prompt - cached, 0) + tool_prompt,
                         output_tokens=output + thoughts,  # thinking tokens are billed as output
                         cache_read_input_tokens=cached,
                     )
@@ -190,6 +193,12 @@ class _Stream:
         if self._text:
             content.append(TextBlock("".join(self._text)))
         content.extend(self._calls)
+        if self._finish in BAD_TOOL_CALLS:
+            # Even with some text or a parsed call: the turn the model meant did not come through intact.
+            raise ProviderAPIError(
+                PROVIDER,
+                f"Gemini returned a malformed tool call ({self._finish}). Try again or pick another model.",
+            )
         if self._calls:
             stop = "tool_use"
         elif self._blocked or self._finish in REFUSALS:

@@ -6,7 +6,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
-import { useAiKey } from "@/lib/ai-key";
+import { keyUsable, useAiKey } from "@/lib/ai-key";
 import { useAuth } from "@/lib/auth";
 
 const DISMISSED = "northstar.demo-notice.dismissed";
@@ -18,15 +18,17 @@ export function DemoModeNotice() {
   const [dismissed, setDismissed] = React.useState(true);
   React.useEffect(() => setDismissed(sessionStorage.getItem(DISMISSED) === "1"), []);
 
-  if (dismissed || !key.data || key.data.key || pathname.startsWith("/settings") || pathname.startsWith("/welcome")) return null;
+  if (dismissed || !key.data || keyUsable(key.data) || pathname.startsWith("/settings") || pathname.startsWith("/welcome")) return null;
+  const unreadable = Boolean(key.data.key); // a key is saved but the server can no longer decrypt it
   return (
     <div className="border-b bg-muted/40">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 text-xs text-muted-foreground sm:px-6">
         <p className="flex-1">
-          <span className="font-medium text-foreground">Demo mode.</span> Agent actions replay recorded real runs. The trained models, search and
-          ranking run live.{" "}
+          <span className="font-medium text-foreground">Demo mode.</span>{" "}
+          {unreadable ? "Your saved API key can no longer be used, so agent actions replay recorded real runs." : "Agent actions replay recorded real runs."} The
+          trained models, search and ranking run live.{" "}
           <Link href="/settings#ai-key" className="font-medium text-foreground underline underline-offset-2">
-            Add your Claude, OpenAI or Gemini key
+            {unreadable ? "Save your key again" : "Add your Claude, OpenAI or Gemini key"}
           </Link>{" "}
           to run the agents on your own project.
         </p>

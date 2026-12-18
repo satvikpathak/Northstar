@@ -497,3 +497,107 @@ async def test_runtime_runs_a_tool_loop_on_gemini_and_returns_the_thought_signat
 def test_new_student_starts_in_demo_mode(session, client):
     user = make_user(session, "new@uni.test")
     assert client.get("/api/account/ai-key", headers=auth(user)).json()["key"] is None
+
+
+# ---------------------------------------------------------------- follow-ups: unreadable keys, Gemini
+
+
+def test_a_saved_key_the_server_cannot_open_is_reported_unusable(
+    client, session, student, secret, monkeypatch
+):
+    user_keys.save(session, student.id, "openai", "gpt-6-luna", KEY)
+    assert client.get("/api/account/ai-key", headers=auth(student)).json()["key"]["usable"] is True
+    # The secret changed since the key was saved: the row is there but nothing can decrypt it.
+    monkeypatch.setattr(llm.get_settings(), "key_encryption_secret", "another-secret-" + "y" * 40)
+    body = client.get("/api/account/ai-key", headers=auth(student)).json()
+    assert body["key"]["usable"] is False and body["key"]["last4"] == "WXYZ"
+    assert llm.has_live_llm(session, student.id) is False  # runs replay recordings, and the UI says why
+    # The secret was removed or is too short: storage is off, the saved key cannot be used either.
+    monkeypatch.setattr(llm.get_settings(), "key_encryption_secret", None)
+    body = client.get("/api/account/ai-key", headers=auth(student)).json()
+    assert body["storage_configured"] is False and body["key"]["usable"] is False
+
+
+def test_switching_model_checks_the_key_can_use_it(
+    client, session, student, secret, accept_keys, monkeypatch
+):
+    client.put("/api/account/ai-key", json={"provider": "gemini", "api_key": KEY}, headers=auth(student))
+    accept_keys.clear()
+    res = client.patch("/api/account/ai-key", json={"model": "gemini-3.5-flash-lite"}, headers=auth(student))
+    assert res.status_code == 200 and res.json()["key"]["model"] == "gemini-3.5-flash-lite"
+    assert accept_keys == [("gemini", "gemini-3.5-flash-lite")]
+
+    async def refuse(provider, api_key, model):
+        raise ProviderAPIError(
+            provider, "Gemini does not know this model, or your key has no access to it.", 404, True
+        )
+
+    monkeypatch.setattr(llm, "validate_key", refuse)
+    res = client.patch("/api/account/ai-key", json={"model": "gemini-3.8-flash"}, headers=auth(student))
+    assert res.status_code == 400 and "no access" in res.json()["detail"] and KEY not in res.text
+    session.expire_all()
+    assert user_keys.load(session, student.id).model == "gemini-3.5-flash-lite"  # unchanged
+
+
+def test_switching_model_of_an_unreadable_key_asks_to_save_it_again(
+    client, session, student, secret, monkeypatch
+):
+    user_keys.save(session, student.id, "gemini", "gemini-4-hydrogen", KEY)
+    monkeypatch.setattr(llm.get_settings(), "key_encryption_secret", "another-secret-" + "y" * 40)
+    res = client.patch("/api/account/ai-key", json={"model": "gemini-3.5-flash-lite"}, headers=auth(student))
+    assert res.status_code == 409 and "save it again" in res.json()["detail"]
+
+
+async def test_gemini_malformed_tool_call_fails_the_run_instead_of_an_empty_answer(session, project, agents):
+    sdk = FakeGeminiSDK([_gchunk([], finish="MALFORMED_FUNCTION_CALL", usage=_gusage(500, 0))])
+    client = GeminiClient("key", "gemini-4-hydrogen", sdk=sdk)
+    client.own_key = True
+    events = [
+        e
+        async for e in AgentRuntime(client_factory=lambda: client).run(
+            "mentor", project_id=project.id, task="?"
+        )
+    ]
+    run = session.get(AgentRun, events[0]["data"]["run_id"])
+    assert run.status != "done" and run.final_text in (None, "")
+    assert "malformed tool call" in (run.error or "")
+
+
+async def test_gemini_malformed_tool_call_after_some_text_is_still_an_error():
+    sdk = FakeGeminiSDK(
+        [
+            _gchunk(
+                [SimpleNamespace(text="I will update it.", thought=False, function_call=None)],
+                "MALFORMED_FUNCTION_CALL",
+            )
+        ]
+    )
+    client = GeminiClient("k", "gemini-4-hydrogen", sdk=sdk)
+    with pytest.raises(ProviderAPIError, match="malformed tool call"):
+        async with llm.message_stream(
+            client, {"model": "gemini-4-hydrogen", "max_tokens": 50, "messages": []}
+        ) as stream:
+            await stream.get_final_message()
+
+
+async def test_gemini_counts_tool_use_prompt_tokens_as_input():
+    usage = _gusage(100, 5)
+    usage.tool_use_prompt_token_count = 40
+    client = GeminiClient(
+        "k",
+        "gemini-4-hydrogen",
+        sdk=FakeGeminiSDK(
+            [_gchunk([SimpleNamespace(text="Ok.", thought=False, function_call=None)], "STOP", usage)]
+        ),
+    )
+    async with llm.message_stream(
+        client, {"model": "gemini-4-hydrogen", "max_tokens": 50, "messages": []}
+    ) as stream:
+        message = await stream.get_final_message()
+    assert message.usage.input_tokens == 140
+
+
+def test_recordings_show_no_course_details():
+    data = recorded.recordings()
+    assert "course" not in data["redactions_note"].lower()
+    assert "Course:" not in json.dumps(data)

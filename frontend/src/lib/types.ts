@@ -486,7 +486,15 @@ export interface RecordedInfo {
 /** Your own model API key: only the provider, model and last 4 characters ever reach the browser. */
 export interface AiKeyStatus {
   storage_configured: boolean;
-  key: { provider: AiProvider["id"]; model: string; last4: string; created_at: string | null; updated_at: string | null } | null;
+  key: {
+    provider: AiProvider["id"];
+    model: string;
+    last4: string;
+    /** False when the server can no longer decrypt the saved key (its secret changed): save it again. */
+    usable: boolean;
+    created_at: string | null;
+    updated_at: string | null;
+  } | null;
 }
 
 export interface AiModelOption {

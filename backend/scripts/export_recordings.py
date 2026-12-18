@@ -76,8 +76,8 @@ def main(db_path: str, redactions_path: str) -> int:
         "about": "Real runs of the Northstar agents on Claude, recorded on a sample project.",
         "project": {"title": project["title"], "idea": redact(project["idea"])},
         "redactions_note": (
-            "Text is as the model wrote it, except that the name of the course the sample project was "
-            "recorded for was replaced with a generic description."
+            "Text is as the model wrote it, except that a few details of the sample project were made "
+            "generic."
             if REDACTIONS
             else ""
         ),

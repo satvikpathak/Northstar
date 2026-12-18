@@ -54,14 +54,31 @@ def last4(api_key: str) -> str:
     return api_key[-4:] if len(api_key) >= 12 else ""
 
 
+def _decrypt(row: UserApiKey) -> str | None:
+    """The key in ``row``, or None when storage is off or the current secret cannot open it."""
+    fernet = _fernet()
+    if fernet is None:
+        return None
+    try:
+        return fernet.decrypt(row.ciphertext.encode()).decode()
+    except InvalidToken:
+        # The secret changed since the key was saved: treat it as no key (the user saves it again).
+        log.warning("The saved API key of user %s cannot be decrypted with the current secret", row.user_id)
+        return None
+
+
 def public_view(row: UserApiKey | None) -> dict[str, Any] | None:
-    """What the browser may see about a saved key: never the key itself."""
+    """What the browser may see about a saved key: never the key itself.
+
+    ``usable`` is False when the server cannot decrypt the saved key (its secret changed or is unset): runs
+    then replay recordings, and the page asks the user to save the key again."""
     if row is None:
         return None
     return {
         "provider": row.provider,
         "model": row.model,
         "last4": row.last4,
+        "usable": _decrypt(row) is not None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
@@ -112,14 +129,8 @@ def load(session: Session, user_id: int | None) -> StoredKey | None:
     row = get_row(session, user_id)
     if row is None:
         return None
-    fernet = _fernet()
-    if fernet is None:
-        return None
-    try:
-        api_key = fernet.decrypt(row.ciphertext.encode()).decode()
-    except InvalidToken:
-        # The secret changed since the key was saved: treat it as no key (the user saves it again).
-        log.warning("The saved API key of user %s cannot be decrypted with the current secret", user_id)
+    api_key = _decrypt(row)
+    if api_key is None:
         return None
     return StoredKey(provider=row.provider, model=row.model, api_key=api_key)
 
