@@ -1,9 +1,9 @@
-# Generic university student project checklist.
+# General project checklist (the default).
 # Item ids are stable: reviews and milestones refer to them, so rename titles freely but never reuse an id.
 slug: capstone-default
-name: Academic project (default)
+name: Capstone project (default)
 description: >-
-  A general checklist for a university student project, covering the proposal,
+  A general checklist for a capstone or team project, covering the proposal,
   the mid-term review and the final submission. Weights express how much each item counts
   towards the overall review score.
 is_default: true

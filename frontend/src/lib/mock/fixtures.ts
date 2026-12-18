@@ -180,7 +180,7 @@ const scopeV2: ScopeFields = {
     "Trained model + training notebook",
     "Web demo (React + ONNX runtime)",
     "Usability study report",
-    "Final report and viva slides",
+    "Final report and demo slides",
   ],
   success_metrics: [
     "Top-1 accuracy >= 85% on held-out signers",
@@ -255,7 +255,7 @@ export const proposals: Proposal[] = [
       ],
       feasibility_score: 81,
       feasibility_notes:
-        "Still feasible. The new benchmark split costs about 6 hours but makes the evaluation defensible at the viva.",
+        "Still feasible. The new benchmark split costs about 6 hours but makes the evaluation defensible at the final review.",
     },
   },
   {
@@ -360,7 +360,7 @@ export const milestones: Milestone[] = [
     slack_days: 8,
     checklist_item_ids: ["evaluation"],
   }),
-  ms(7, 1, "M7", "Final report & viva preparation", 47, 68, {
+  ms(7, 1, "M7", "Final report & demo preparation", 47, 68, {
     description: "Write the report, record the demo video, prepare slides.",
     deliverables: ["Final report", "Slides", "Demo video"],
     depends_on: ["M5", "M6"],
@@ -542,8 +542,8 @@ export const papers: Paper[] = [
 export const checklists: Checklist[] = [
   {
     id: 1,
-    slug: "nndl-final-year",
-    name: "NNDL academic project",
+    slug: "ai-ml-essentials",
+    name: "AI/ML project essentials",
     description: "Department rubric for Neural Networks & Deep Learning projects.",
     is_default: true,
     updated_at: ts(-20),
@@ -745,10 +745,10 @@ export const runs: AgentRun[] = [
   run(1, "scope", "api", "Refine the initial idea into a scope", -52, 41, [18200, 3900], 0.19),
   run(2, "datasets", "api", "Find datasets and prior work for ISL recognition", -44, 96, [52400, 6800], 0.42),
   run(3, "planner", "api", "Plan milestones to the deadline", -43, 38, [21000, 4200], 0.21),
-  run(4, "reviewer", "review", "Review submission #1 against NNDL checklist", -43, 64, [31000, 5200], 0.29),
+  run(4, "reviewer", "review", "Review submission #1 against the AI/ML checklist", -43, 64, [31000, 5200], 0.29),
   run(5, "mentor", "checkin", "Weekly autonomous check-in", -9, 12, [6400, 900], 0.03, { model: "claude-haiku-5-5" }),
   run(6, "mentor", "chat", "How should we split our data so the evaluation is fair?", -6, 18, [9800, 1400], 0.06),
-  run(7, "reviewer", "review", "Review submission #2 (GitHub) against NNDL checklist", -5, 88, [46800, 7100], 0.41),
+  run(7, "reviewer", "review", "Review submission #2 (GitHub) against the AI/ML checklist", -5, 88, [46800, 7100], 0.41),
   run(8, "mentor", "chat", "Can you tighten our scope for the evaluation?", -1, 9, [7200, 800], 0.04),
   run(9, "scope", "delegate", "Tighten the evaluation protocol and latency target", -1, 33, [19400, 3600], 0.18, { parent_run_id: 8 }),
   run(10, "planner", "api", "Re-plan after data collection slipped", -1, 29, [17600, 3100], 0.16),
@@ -758,7 +758,7 @@ export const runs: AgentRun[] = [
 export const steps: AgentStep[] = [
   step(7, 0, "thinking", { text: "I need the checklist first, then I will inspect the repository and match each checklist item to evidence." }),
   step(7, 1, "tool_call", { input: { checklist_id: 1 } }, "get_checklist"),
-  step(7, 2, "tool_result", { ok: true, summary: "NNDL academic project: 9 items, total weight 100", output: { items: 9 } }, "get_checklist", 42),
+  step(7, 2, "tool_result", { ok: true, summary: "AI/ML project essentials: 9 items, total weight 100", output: { items: 9 } }, "get_checklist", 42),
   step(7, 3, "tool_call", { input: { url: "https://github.com/demo-team/signbridge" } }, "inspect_github_repo"),
   step(7, 4, "tool_result", { ok: true, summary: "38 files, 47 commits, last push 1 day ago; README, docs/, data/splits.json, models/gru.py", output: { files: 38, commits: 47 } }, "inspect_github_repo", 1830),
   step(7, 5, "thinking", { text: "The split manifest is signer-independent, which satisfies the data item. The method item is only partially met: code exists but no written justification." }),
