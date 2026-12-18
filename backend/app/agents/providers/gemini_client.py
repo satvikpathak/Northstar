@@ -193,15 +193,16 @@ class _Stream:
         if self._text:
             content.append(TextBlock("".join(self._text)))
         content.extend(self._calls)
-        if self._calls:
-            stop = "tool_use"
-        elif self._blocked or self._finish in REFUSALS:
-            stop = "refusal"
-        elif self._finish in BAD_TOOL_CALLS and not self._text:
+        if self._finish in BAD_TOOL_CALLS:
+            # Even with some text or a parsed call: the turn the model meant did not come through intact.
             raise ProviderAPIError(
                 PROVIDER,
                 f"Gemini returned a malformed tool call ({self._finish}). Try again or pick another model.",
             )
+        if self._calls:
+            stop = "tool_use"
+        elif self._blocked or self._finish in REFUSALS:
+            stop = "refusal"
         elif self._finish == "MAX_TOKENS":
             stop = "max_tokens"
         else:
