@@ -21,9 +21,10 @@ function isFramed(): boolean {
 
 export function FrameGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [framed, setFramed] = React.useState(false);
+  const [framed, setFramed] = React.useState<boolean | null>(null); // null until checked after mount
   React.useEffect(() => setFramed(isFramed()), []);
-  if (!blockedInFrame(pathname, framed)) return <>{children}</>;
+  if (framed === null && !isFrameablePath(pathname)) return null; // never flash a guarded page before the check
+  if (!blockedInFrame(pathname, framed ?? false)) return <>{children}</>;
   return (
     <div className="mx-auto max-w-xl px-6 py-16 text-sm">
       <p className="font-medium">This page opens in its own tab.</p>
