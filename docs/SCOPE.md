@@ -2,7 +2,7 @@
 
 ## Problem
 
-Final-year student teams lose weeks to the same problems: an idea that is too vague or too big, datasets
+Student project teams lose weeks to the same problems: an idea that is too vague or too big, datasets
 found late or with unusable licences, plans that ignore the real deadline, and feedback that arrives only at
 the midterm. Supervisors cannot follow every team every week. Northstar is an autonomous mentor that works
 with a team for the whole project: it refines the scope, finds and ranks real datasets and papers, plans
@@ -31,7 +31,7 @@ journey) and runs with `docker compose up`.
 | Reviews | Submissions as PDF, text, link or GitHub repository; the Progress Reviewer assesses each checklist item with verbatim evidence and the system computes the score |
 | ML: evidence retrieval | The reviewer's `find_evidence` tool returns the best 150-word passages of the submission with page markers (embeddings + BM25) |
 | ML: checklist prior | A local, LLM-free pre-classifier labels each checklist item likely met / unclear / likely missing from keyword coverage, with the embedding model pointing to the best passage; shown to the reviewer as a hint and next to its verdict in the report |
-| Checklists | Faculty edit checklists; seeded with a capstone rubric, an ML rubric, an agentic-AI rubric and the NNDL lab guidelines (the course's four rules) |
+| Checklists | Faculty edit checklists; seeded with a capstone rubric, an ML rubric, an agentic-AI rubric, AI/ML project essentials and a hackathon rubric |
 | Autonomy | A weekly scheduled check-in rates each project's health and leaves a nudge |
 | Transparency | Every agent run is traced step by step with tokens and cost; prompts, models and tools are editable on the Admin page |
 | Evaluation | `evals/run_evals.py` measures the ML layer on hand-labelled gold sets; results are shown at `/evals` |

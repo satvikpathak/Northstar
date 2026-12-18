@@ -9,10 +9,10 @@ import sys
 from collections import Counter
 
 ITEMS = [
-    "nndl-ml-capability",
-    "nndl-model-choice",
-    "nndl-dependencies",
-    "nndl-mvp-scope",
+    "ess-ml-capability",
+    "ess-model-choice",
+    "ess-dependencies",
+    "ess-mvp-scope",
     "ml-data-splits",
     "ml-baselines",
 ]
@@ -43,16 +43,16 @@ Confusion is concentrated between early blight and target spot on tomato leaves,
 We will collect 200 field photos with a local farmers' cooperative to test how far accuracy drops outside the lab images, and we will write the report chapter on related work.
 """,
         "gold": {
-            "nndl-ml-capability": [
+            "ess-ml-capability": [
                 "met",
                 "We fine-tuned a ResNet-50 convolutional network, pretrained on ImageNet, to classify 15 leaf conditions",
             ],
-            "nndl-model-choice": [
+            "ess-model-choice": [
                 "met",
                 "We compared three open-source backbones before settling on ResNet-50",
             ],
-            "nndl-dependencies": ["partial", "distributed under a CC0 public-domain dedication"],
-            "nndl-mvp-scope": ["missing", None],
+            "ess-dependencies": ["partial", "distributed under a CC0 public-domain dedication"],
+            "ess-mvp-scope": ["missing", None],
             "ml-data-splits": [
                 "met",
                 "we grouped images by leaf identifier before splitting and used a fixed random seed of 42",
@@ -88,13 +88,13 @@ Timeline
 Weeks 1-3 design, weeks 4-8 building the page and server, weeks 9-10 testing and the demo. We finished on time.
 """,
         "gold": {
-            "nndl-ml-capability": ["missing", None],
-            "nndl-model-choice": [
+            "ess-ml-capability": ["missing", None],
+            "ess-model-choice": [
                 "partial",
                 "We use the hosted model because it gives good answers and was easy to set up with the free credits we received.",
             ],
-            "nndl-dependencies": ["missing", None],
-            "nndl-mvp-scope": [
+            "ess-dependencies": ["missing", None],
+            "ess-mvp-scope": [
                 "met",
                 "The minimum product was: sign in with the university account, ask a question, see the answer, and clear the history.",
             ],
@@ -129,19 +129,19 @@ As a reference we trained a support vector machine on averaged MFCC features, wh
 The planned minimum product was a model that predicts one of eight emotions from a recorded clip and a demo that shows the prediction live. Both are complete and were shown in the lab in week 11. Stretch goals not done: emotion intensity, and a multilingual model. Out of scope: video and facial expressions.
 """,
         "gold": {
-            "nndl-ml-capability": [
+            "ess-ml-capability": [
                 "met",
                 "A four-layer CNN with batch normalisation and dropout is trained from scratch with the Adam optimiser.",
             ],
-            "nndl-model-choice": [
+            "ess-model-choice": [
                 "partial",
                 "We kept the model small so that it runs on a laptop CPU in real time.",
             ],
-            "nndl-dependencies": [
+            "ess-dependencies": [
                 "met",
                 "released under the CC BY-NC-SA 4.0 licence, which allows our non-commercial coursework",
             ],
-            "nndl-mvp-scope": [
+            "ess-mvp-scope": [
                 "met",
                 "The planned minimum product was a model that predicts one of eight emotions from a recorded clip",
             ],
@@ -178,19 +178,19 @@ The extension uses the Chrome extension APIs, our own FastAPI server, and the Hu
 The minimum product is the badge working on three news sites. So far it works on one site; the other two use page layouts we cannot parse yet. We have not decided what is a stretch goal.
 """,
         "gold": {
-            "nndl-ml-capability": [
+            "ess-ml-capability": [
                 "partial",
                 "We have not trained or fine-tuned anything yet and we have not measured how often the badge is right.",
             ],
-            "nndl-model-choice": [
+            "ess-model-choice": [
                 "met",
                 "We chose an open-source zero-shot model rather than a hosted LLM API for three reasons",
             ],
-            "nndl-dependencies": [
+            "ess-dependencies": [
                 "partial",
                 "The extension uses the Chrome extension APIs, our own FastAPI server, and the Hugging Face Hub to download the model once.",
             ],
-            "nndl-mvp-scope": ["partial", "The minimum product is the badge working on three news sites."],
+            "ess-mvp-scope": ["partial", "The minimum product is the badge working on three news sites."],
             "ml-data-splits": ["missing", None],
             "ml-baselines": ["missing", None],
         },
@@ -220,19 +220,19 @@ A classifier that never predicts toxicity scores a macro-F1 of 0.0. A TF-IDF log
 The minimum product was the classifier and a moderation queue sorted by risk. The classifier is finished; the queue works but its reviewer actions are still being built, and the plan shows we need two weeks beyond the end of the lab period to finish them. Stretch goals: explanations for each flag, and support for Hindi comments.
 """,
         "gold": {
-            "nndl-ml-capability": [
+            "ess-ml-capability": [
                 "met",
                 "We fine-tuned DistilBERT as a multi-label classifier for six kinds of toxicity",
             ],
-            "nndl-model-choice": [
+            "ess-model-choice": [
                 "met",
                 "We chose DistilBERT (Apache 2.0) over BERT-base because it is 40 percent smaller",
             ],
-            "nndl-dependencies": [
+            "ess-dependencies": [
                 "met",
                 "Hosting needs one CPU server with 2 vCPUs and 2 GB of RAM for the classifier",
             ],
-            "nndl-mvp-scope": [
+            "ess-mvp-scope": [
                 "partial",
                 "the plan shows we need two weeks beyond the end of the lab period to finish them",
             ],
@@ -269,13 +269,13 @@ The minimum product for the lab period was: search for a room, see the route, an
 Students found their destination in a median of 4 minutes with CampusWay compared with 9 minutes with the paper map.
 """,
         "gold": {
-            "nndl-ml-capability": ["missing", None],
-            "nndl-model-choice": ["missing", None],
-            "nndl-dependencies": [
+            "ess-ml-capability": ["missing", None],
+            "ess-model-choice": ["missing", None],
+            "ess-dependencies": [
                 "partial",
                 "The app uses the Google Maps JavaScript API for the outdoor map tiles",
             ],
-            "nndl-mvp-scope": [
+            "ess-mvp-scope": [
                 "met",
                 "The minimum product for the lab period was: search for a room, see the route, and follow photo directions between two buildings.",
             ],
@@ -297,7 +297,7 @@ for s in S:
 out = {
     "description": "SYNTHETIC student reports written by the ProjectPilot team to mimic midterm and final "
     "reports, with hand-set gold labels (met / partial / missing) and one verbatim gold evidence sentence "
-    "for every met or partial item. Items come from the nndl-lab-guidelines and ml-project checklists.",
+    "for every met or partial item. Items come from the ai-ml-essentials and ml-project checklists.",
     "items": ITEMS,
     "submissions": S,
 }

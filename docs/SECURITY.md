@@ -84,7 +84,7 @@ local production-mode stack: two API containers (`ENVIRONMENT=production`, edge 
 ## 5. Accepted risks
 
 - **PostCSS advisories inside Next 15** (`npm audit`): PostCSS only processes our own CSS at build time; no
-  attacker input reaches it. The fix needs Next 16, a major upgrade, not worth the risk before the viva.
+  attacker input reaches it. The fix needs Next 16, a major upgrade, not worth the risk for now.
 - **Faculty can read every project.** That is the product design (lecturers supervise all teams); faculty
   registration is protected by the invite code.
 - **The sign-in token lives in `localStorage`.** An XSS would expose it; the nonce CSP and inert markdown are the

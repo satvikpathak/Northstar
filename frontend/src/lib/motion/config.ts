@@ -1,7 +1,7 @@
 /**
  * Landing motion, in one place. The CSS side (the same easings and the --motion switch) lives in
  * src/app/globals.css under "Motion"; keep the two in step. Set `enabled` to false to turn every JS effect off
- * (for a viva demo, say); prefers-reduced-motion and `--motion: 0` turn them off too.
+ * (for a live demo, say); prefers-reduced-motion and `--motion: 0` turn them off too.
  */
 export const MOTION = {
   enabled: true,

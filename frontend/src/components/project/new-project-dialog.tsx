@@ -114,7 +114,7 @@ export function NewProjectDialog({ open, onOpenChange }: { open: boolean; onOpen
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Course" htmlFor="np-course">
-              <Input id="np-course" value={form.course} onChange={set("course")} placeholder="Neural Networks & Deep Learning" />
+              <Input id="np-course" value={form.course} onChange={set("course")} placeholder="e.g. Capstone, ML course, hackathon" />
             </Field>
             <Field label="Domain" htmlFor="np-domain">
               <Input id="np-domain" value={form.domain} onChange={set("domain")} placeholder="Computer vision" />
